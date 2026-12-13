@@ -119,6 +119,7 @@ final class FakeGitHub: CommandRunner, @unchecked Sendable {
 func prJSON(_ number: Int, _ over: JSON = [:]) -> JSON {
     let base: JSON = [
         "number": number, "title": "PR \(number)", "url": "https://github.com/your-org/app/pull/\(number)",
+        "headRefName": "feature-\(number)", "baseRefName": "main",
         "isDraft": false, "createdAt": "2026-10-22T10:00:00Z", "reviewDecision": "REVIEW_REQUIRED",
         "author": ["__typename": "User", "login": "alice"], "comments": ["nodes": [JSON]()], "reviews": ["nodes": [JSON]()],
         "reviewRequests": ["nodes": [JSON]()],

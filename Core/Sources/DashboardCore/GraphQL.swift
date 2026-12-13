@@ -17,7 +17,7 @@ enum Queries {
         query($owner: String!, $name: String!, $cursor: String) { repository(owner: $owner, name: $name) { \
         pullRequests(states: OPEN, first: 25, after: $cursor, orderBy: {field: UPDATED_AT, direction: DESC}) { \
         pageInfo { hasNextPage endCursor } nodes { \
-        number title url isDraft createdAt reviewDecision author { __typename login } \
+        number title url headRefName baseRefName isDraft createdAt reviewDecision author { __typename login } \
         comments(last: 100) { nodes { author { __typename login } body createdAt } } \
         reviews(last: 50) { nodes { author { __typename login } state body submittedAt \
         comments(last: 1) { totalCount nodes { author { __typename login } body createdAt } } } } \
@@ -148,6 +148,8 @@ struct PullRequestNode: Decodable {
     var number: Int
     var title: String
     var url: URL
+    var headRefName: String
+    var baseRefName: String
     var isDraft: Bool
     var createdAt: Date
     var reviewDecision: String?
@@ -165,7 +167,8 @@ struct PullRequestNode: Decodable {
             isDraft: isDraft, reviewDecision: reviewDecision.flatMap(ReviewDecision.init), createdAt: createdAt,
             lastCommitAt: commit?.committedDate, comments: comments.found.map(\.message), reviews: reviews.found.map(\.review),
             reviewRequests: reviewRequests.found.compactMap(\.request),
-            checks: commit?.statusCheckRollup?.contexts.found.compactMap(\.check) ?? []
+            checks: commit?.statusCheckRollup?.contexts.found.compactMap(\.check) ?? [],
+            branch: headRefName, baseBranch: baseRefName
         )
     }
 }

@@ -122,6 +122,15 @@ private final class Received<Value: Sendable>: @unchecked Sendable {
         #expect(read.reviewRequests == [.team(slug: "ios"), .user(user("carol"))])
     }
 
+    @Test func aPRKnowsItsBranchAndTheBranchItMergesInto() async throws {
+        let github = FakeGitHub()
+        github.repos = [("app", [prJSON(7, ["headRefName": "fix/login", "baseRefName": "develop"])])]
+        let read = try #require(try await load(github).repositories.first?.prs.first)
+        #expect(read.branch == "fix/login")
+        #expect(read.baseBranch == "develop")
+        #expect(github.calls(with: "headRefName baseRefName").count == 1)
+    }
+
     @Test(arguments: [
         (["__typename": "CheckRun", "name": "c", "status": "COMPLETED", "conclusion": "SUCCESS"], Check.Result.success),
         (["__typename": "CheckRun", "name": "c", "status": "COMPLETED", "conclusion": "SKIPPED"], .success),

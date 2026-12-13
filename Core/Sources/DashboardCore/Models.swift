@@ -102,13 +102,17 @@ public struct PullRequest: Identifiable, Hashable, Sendable {
     public var reviews: [Review]
     public var reviewRequests: [ReviewRequest]
     public var checks: [Check]
+    /// The PR's own branch, GitHub's head ref.
+    public var branch: String
+    /// The branch the PR merges into.
+    public var baseBranch: String
 
     public var id: String { "\(owner)/\(repo)#\(number)" }
 
     public init(
         owner: String, repo: String, number: Int, title: String, url: URL, author: Actor, isDraft: Bool,
         reviewDecision: ReviewDecision?, createdAt: Date, lastCommitAt: Date?, comments: [Message],
-        reviews: [Review], reviewRequests: [ReviewRequest], checks: [Check]
+        reviews: [Review], reviewRequests: [ReviewRequest], checks: [Check], branch: String = "", baseBranch: String = ""
     ) {
         self.owner = owner
         self.repo = repo
@@ -124,6 +128,8 @@ public struct PullRequest: Identifiable, Hashable, Sendable {
         self.reviews = reviews
         self.reviewRequests = reviewRequests
         self.checks = checks
+        self.branch = branch
+        self.baseBranch = baseBranch
     }
 }
 
