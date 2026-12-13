@@ -40,6 +40,7 @@ struct ContentView: View {
 private struct DashboardView: View {
     @Environment(DashboardStore.self) private var store
     @Environment(ReminderStore.self) private var reminders
+    @Environment(ActionRunner.self) private var runner
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -66,6 +67,7 @@ private struct DashboardView: View {
         .navigationTitle(store.selectedRepository?.name ?? "Tug")
         .navigationSubtitle(store.snapshot.map { "Updated \(clockTime($0.fetchedAt))" } ?? "")
         .reminderDialogs(reminders, store)
+        .actionDialogs(runner)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { openWindow(id: "actions") } label: {

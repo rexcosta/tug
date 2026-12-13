@@ -4,6 +4,8 @@ import SwiftUI
 struct PRDetailView: View {
     @Environment(\.openURL) private var openURL
     @Environment(ReminderStore.self) private var reminders
+    @Environment(ActionStore.self) private var actionStore
+    @Environment(ActionRunner.self) private var runner
     let pr: PullRequest
     let viewer: String
     let now: Date
@@ -47,6 +49,12 @@ struct PRDetailView: View {
                 }
                 .keyboardShortcut("o")
                 RemindMenu(reminders: reminders, subject: ReminderSubject(pr)).fixedSize()
+                Menu {
+                    RunActionItems(target: .branch(pr), actions: actionStore, runner: runner)
+                } label: {
+                    Label("Run Action", systemImage: "terminal")
+                }
+                .fixedSize()
                 PingButton(pr: pr, viewer: viewer, now: now)
             }
             .controlSize(.large)
