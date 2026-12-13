@@ -6,6 +6,7 @@ A Mac app that shows the open pull requests of any GitHub user or organization y
 
 - macOS 14 or later
 - `gh`: `brew install gh`. The app checks for it at launch, and can log you in.
+- Claude Code, for actions only: `curl -fsSL https://claude.ai/install.sh | bash`, or one of the [other ways to install it](https://code.claude.com/docs/en/setup). The app checks for it when you open Actions.
 - Xcode 27 or later, to build it
 
 ## Run

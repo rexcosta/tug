@@ -56,6 +56,8 @@ struct NotificationScheduler: ReminderScheduler {
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     let dashboard = DashboardStore(client: .live)
     let reminders = ReminderStore(scheduler: NotificationScheduler())
+    let actions = ActionStore()
+    let claude = ClaudeStatus(locator: .live)
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         let center = UNUserNotificationCenter.current()

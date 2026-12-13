@@ -20,6 +20,15 @@ struct TugApp: App {
                 Divider()
             }
             ReminderCommands(dashboard: delegate.dashboard, reminders: delegate.reminders)
+            ActionCommands(actions: delegate.actions)
         }
+
+        Window("Actions", id: "actions") {
+            ActionsWindow()
+                .environment(delegate.actions)
+                .environment(delegate.claude)
+                .frame(minWidth: 680, minHeight: 420)
+        }
+        .defaultSize(width: 860, height: 560)
     }
 }

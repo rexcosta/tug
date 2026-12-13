@@ -40,6 +40,7 @@ struct ContentView: View {
 private struct DashboardView: View {
     @Environment(DashboardStore.self) private var store
     @Environment(ReminderStore.self) private var reminders
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         NavigationSplitView {
@@ -66,6 +67,12 @@ private struct DashboardView: View {
         .navigationSubtitle(store.snapshot.map { "Updated \(clockTime($0.fetchedAt))" } ?? "")
         .reminderDialogs(reminders, store)
         .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { openWindow(id: "actions") } label: {
+                    Label("Actions", systemImage: "terminal")
+                }
+                .help("Actions (⇧⌘A)")
+            }
             ToolbarItem(placement: .primaryAction) { RemindersButton() }
             ToolbarItem(placement: .primaryAction) {
                 Button { Task { await store.refresh() } } label: {
