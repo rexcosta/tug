@@ -1,0 +1,37 @@
+# Setup
+
+Tug reads GitHub through the [GitHub CLI](https://cli.github.com) (`gh`), with the login of `gh`. Tug never sees your password or token.
+
+## What you need
+
+- macOS 14 or later
+- `gh`: install it with `brew install gh`, or [another way](https://cli.github.com)
+- [Claude Code](https://code.claude.com/docs/en/setup), only if you use [actions](actions.md)
+
+## At launch
+
+Tug checks `gh` and its login each time it starts:
+
+- **If `gh` is missing,** Tug shows **Install the GitHub CLI** and the command to run in Terminal. Tug looks again when you come back to it, or when you click **Check Again**.
+- **If `gh` isn't logged in,** Tug shows **Log in to GitHub**. See [Log in](#log-in).
+- **If GitHub can't be reached,** Tug shows **Can't read GitHub** and the reason. Click **Try Again**.
+
+Otherwise, Tug shows the dashboard.
+
+An app opened from the Finder doesn't get the `PATH` of your shell. So besides the `PATH`, Tug looks for `gh` in the folders where Homebrew, MacPorts and other installers put it: `/opt/homebrew/bin`, `/usr/local/bin`, `/opt/local/bin`, `~/.local/bin` and `~/bin`.
+
+## Log in
+
+1. Click **Log In with GitHub**. Tug asks GitHub for a code.
+2. Click **Copy Code and Open GitHub**. The code goes on the clipboard, and your browser opens the page on GitHub where it goes.
+3. Paste the code there and allow the login. The code works for 15 minutes. Only enter it on github.com.
+
+Tug reads GitHub as soon as you are logged in. To stop waiting, click **Cancel**.
+
+You can also log in in Terminal with `gh auth login`, and then come back to Tug.
+
+## Which login Tug uses
+
+Tug uses the account that is active in `gh`, and only that one. To use another account, switch to it in Terminal with `gh auth switch`, then refresh Tug with ⌘R.
+
+If `gh` loses its login later, Tug shows the login step again at the next [refresh](refresh.md).

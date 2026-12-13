@@ -1,0 +1,57 @@
+# Reminders
+
+A reminder is a Mac notification that tells you to look at a PR or a repository later. It comes even when Tug is closed.
+
+## Set a reminder
+
+Choose **Remind Me** in one of these places:
+
+- the right-click menu of a PR or a repository
+- the details of a PR
+- the **Reminders** menu in the menu bar: **Remind Me About This PR** or **Remind Me About This Repository**, for the ones you selected
+
+Then choose a time:
+
+- **In 30 Minutes**, **In 1 Hour** or **In 3 Hours**
+- **Tomorrow at 9:00**
+- **In 3 Days**
+- **Custom…**: after a number of minutes, hours or days, from 1 to 999, or on a date and at a time you choose
+
+Each PR or repository has one reminder to come at most, so a new time replaces the old one. To delete a reminder, open **Remind Me** again and choose **Delete Reminder for** followed by its time.
+
+The first time, macOS asks whether Tug may send notifications. If you said no, Tug says that reminders need notifications, with a button that opens System Settings. Turn on notifications for Tug there, in **Notifications**, and set the reminder again.
+
+## See your reminders
+
+- An alarm clock next to a PR or a repository means that it has a reminder. The alarm clock is orange when the reminder went off and you haven't seen it yet. Hold the pointer over it to see the time.
+- The details of a PR say when its reminder goes off, or went off.
+- The alarm clock in the toolbar opens your reminders. When reminders went off that you haven't seen, it is orange and shows how many.
+
+## When a reminder goes off
+
+macOS shows a notification, such as **Look at app-ios #1831** with the title of the PR. You can:
+
+- click it to see the PR or the repository in Tug. Tug opens if it isn't open.
+- choose **Open in Browser** to see it on GitHub.
+- choose **Remind Me in 1 Hour**.
+
+If the PR was merged or closed, or the repository was archived or renamed, Tug says that it can't find it, and offers to open it in the browser.
+
+## The reminders panel
+
+Click the alarm clock in the toolbar. The panel has two tabs.
+
+**Upcoming** lists the reminders to come, the soonest first. Click one to see its PR or repository. **Change** gives it another time, and **Delete** removes it.
+
+**History** lists the reminders that went off in the last 90 days, the newest first.
+
+- The reminders in the history are unread until you open it. A dot marks them, and the toolbar counts them. While you have unread ones, the panel opens on the history.
+- Right-click a reminder to mark it as unread again.
+- **Remind Again** gives a reminder a new time, and moves it back to **Upcoming**.
+- **Clear History** deletes the history.
+
+The reminders you have seen in the history also leave Notification Center.
+
+## How many reminders
+
+You can have as many reminders as you like, but macOS lets an app have only 64 notifications waiting at once. Tug gives macOS the next 64, and adds more while it is open. So if you have more than 64 reminders, open Tug now and then.
