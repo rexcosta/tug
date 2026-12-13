@@ -39,15 +39,20 @@ struct CommentsSection: View {
 private struct CommentRow: View {
     private static let shortLines = 12
 
+    @Environment(\.openURL) private var openURL
+    @Environment(ActionStore.self) private var actions
+    @Environment(ActionRunner.self) private var runner
     let comment: PRComment
     let pr: PullRequest
     let now: Date
     @State private var isExpanded = false
+    /// The height of the text as shown, and of the whole text at the same width: the second is
+    /// greater when the line limit cuts the text, however its lines wrap.
+    @State private var shownHeight: CGFloat = 0
+    @State private var fullHeight: CGFloat = 0
 
     private var text: String { comment.body.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var isLong: Bool {
-        text.count > 1000 || text.split(separator: "\n", omittingEmptySubsequences: false).count > Self.shortLines
-    }
+    private var isCut: Bool { fullHeight > shownHeight + 1 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -55,7 +60,16 @@ private struct CommentRow: View {
             Text(text)
                 .lineLimit(isExpanded ? nil : Self.shortLines)
                 .textSelection(.enabled)
-            if isLong {
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(alignment: .topLeading) {
+                    Text(text)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .hidden()
+                        .background(HeightReader(height: $fullHeight))
+                }
+                .background(HeightReader(height: $shownHeight))
+            if isExpanded || isCut {
                 Button(isExpanded ? "Show Less" : "Show More") { isExpanded.toggle() }
                     .buttonStyle(.link)
             }
@@ -63,7 +77,12 @@ private struct CommentRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 8))
-        .contextMenu { CommentMenuItems(comment: comment, pr: pr) }
+        .contextMenu { menuItems }
+    }
+
+    /// The stores go in as values, as in every other menu of the app.
+    private var menuItems: some View {
+        CommentMenuItems(comment: comment, pr: pr, actions: actions, runner: runner, openURL: openURL)
     }
 
     private var header: some View {
@@ -80,7 +99,7 @@ private struct CommentRow: View {
             }
             Spacer(minLength: 4)
             // Right-clicking selectable text can show the text's own menu instead of this one.
-            Menu { CommentMenuItems(comment: comment, pr: pr) } label: {
+            Menu { menuItems } label: {
                 Image(systemName: "ellipsis.circle")
             }
             .menuStyle(.borderlessButton)
@@ -103,11 +122,11 @@ private struct CommentRow: View {
 }
 
 private struct CommentMenuItems: View {
-    @Environment(\.openURL) private var openURL
-    @Environment(ActionStore.self) private var actions
-    @Environment(ActionRunner.self) private var runner
     let comment: PRComment
     let pr: PullRequest
+    let actions: ActionStore
+    let runner: ActionRunner
+    let openURL: OpenURLAction
 
     var body: some View {
         Menu("Run Action") { RunActionItems(target: .comment(comment, on: pr), actions: actions, runner: runner) }
@@ -115,6 +134,19 @@ private struct CommentMenuItems: View {
         Button("Copy Link") {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(comment.url.absoluteString, forType: .string)
+        }
+    }
+}
+
+/// Writes the height that its view gets.
+private struct HeightReader: View {
+    @Binding var height: CGFloat
+
+    var body: some View {
+        GeometryReader { geometry in
+            Color.clear
+                .onAppear { height = geometry.size.height }
+                .onChange(of: geometry.size.height) { _, newHeight in height = newHeight }
         }
     }
 }
