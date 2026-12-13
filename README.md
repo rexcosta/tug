@@ -27,7 +27,7 @@ Don't run the app from a temporary folder such as `/tmp`. macOS refuses its noti
 - **Setup:** at launch, the app looks for `gh` and its login. If `gh` is missing, it shows how to install it and checks again when you come back to the app. If `gh` is logged out, **Log In with GitHub** gives you a code to enter on github.com. `gh` keeps the login.
 - **Accounts:** choose your own account, one of your organizations, or add any other by name.
 - **Repositories:** pin the ones you care about. Repositories where you are an author or reviewer are highlighted and come first. Archived ones are left out.
-- **PRs:** yours come first, drafts last, then by latest activity. Each shows its review status, checks, comment count without bots, and last message. For a repository with more than 100 open PRs, the app reads the 100 most recently updated.
+- **PRs:** yours come first, drafts last, then by latest activity. Each shows its review status, checks and comment count without bots. Its details list all its comments, oldest first: in the conversation, reviews with text, and comments on the code with their file and line. For a repository with more than 100 open PRs, the app reads the 100 most recently updated.
 - **Ping reviewers:** on someone else's PR with no activity for more than 48 hours, posts a comment that mentions its reviewers. It shows the comment and asks first. You can ping the same PR again after 2 days. If GitHub doesn't answer in time, the ping counts too, because it may have arrived. This comment is the only thing the app writes to GitHub.
 - **Reminders:** get a Mac notification to look at a PR or repository later. See below.
 - **Actions:** run Claude Code on a repository, the branch of a PR, or a comment, with prompts you write once. See below.
