@@ -97,19 +97,35 @@ var sampleComments: JSON {
         #expect(store.state(of: pr(12)) == .loaded([]))
     }
 
-    /// SwiftUI cancels the read when the details of the PR go away before it ends.
-    @Test func aReadThatIsCancelledLeavesNothingBehind() async {
+    /// SwiftUI cancels the task of the details when they go away. The read goes on, so the
+    /// comments are there when the person comes back.
+    @Test func aReadGoesOnWhenTheDetailsGoAway() async {
         github.beforeAnswer = { _ in try? await Task.sleep(for: .milliseconds(300)) }
         let store = CommentsStore(client: github.client)
         let task = Task { await store.load(pr(12)) }
         try? await Task.sleep(for: .milliseconds(50))
         task.cancel()
         await task.value
-        #expect(store.state(of: pr(12)) == .loading)
-
-        github.beforeAnswer = nil
-        await store.load(pr(12))
         #expect(store.state(of: pr(12)) == .loaded([]))
+        #expect(reads == 1)
+    }
+
+    /// When a refresh changes the PR during a read, SwiftUI cancels the task of the details and
+    /// starts a new one at once.
+    @Test func aLoadThatStartsWhileACancelledOneReadsStillEndsLoaded() async {
+        github.beforeAnswer = { _ in try? await Task.sleep(for: .milliseconds(200)) }
+        let store = CommentsStore(client: github.client)
+        let changed = pr(12, lastCommitAt: "2026-12-05T10:00:00Z")
+
+        let first = Task { await store.load(pr(12)) }
+        try? await Task.sleep(for: .milliseconds(50))
+        first.cancel()
+        let second = Task { await store.load(changed) }
+        await first.value
+        await second.value
+
+        #expect(store.state(of: changed) == .loaded([]))
+        #expect(reads == 2)
     }
 
     @Test func freshCommentsAreReadEvenWhenLoaded() async throws {

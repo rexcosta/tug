@@ -45,7 +45,9 @@ public final class CommentsStore {
     }
 
     private var entries: [PullRequest.ID: Entry] = [:]
-    private var reading: Set<PullRequest.ID> = []
+    /// The read of each PR that runs. The store owns it, so that a view whose task SwiftUI
+    /// cancels cannot stop it halfway.
+    private var running: [PullRequest.ID: Task<Void, Never>] = [:]
 
     @ObservationIgnored private let client: GitHubClient
 
@@ -58,15 +60,21 @@ public final class CommentsStore {
         entries[pr.id]?.state ?? .loading
     }
 
-    /// Reads the comments unless this version of the PR has them already, or is being read.
+    /// Reads the comments unless this version of the PR has them already. A read that runs is
+    /// waited for first: it may be of an older version.
     public func load(_ pr: PullRequest) async {
-        guard entries[pr.id]?.version != pr.lastChangeAt, !reading.contains(pr.id) else { return }
+        if let read = running[pr.id] { await read.value }
+        guard entries[pr.id]?.version != pr.lastChangeAt else { return }
         await read(pr)
     }
 
-    /// Reads the comments again, as after a failure.
+    /// Reads the comments again, as after a failure. A read that runs already is as fresh.
     public func reload(_ pr: PullRequest) async {
-        await read(pr)
+        if let read = running[pr.id] {
+            await read.value
+        } else {
+            await read(pr)
+        }
     }
 
     /// Reads the comments now, for a prompt that must have the latest ones.
@@ -77,17 +85,17 @@ public final class CommentsStore {
     }
 
     private func read(_ pr: PullRequest) async {
-        reading.insert(pr.id)
-        defer { reading.remove(pr.id) }
-
-        let state: State
-        do {
-            state = .loaded(try await client.comments(of: pr))
-        } catch {
-            state = .failed((error as? GitHubError)?.message ?? error.localizedDescription)
+        let read = Task {
+            let state: State
+            do {
+                state = .loaded(try await client.comments(of: pr))
+            } catch {
+                state = .failed((error as? GitHubError)?.message ?? error.localizedDescription)
+            }
+            entries[pr.id] = Entry(state: state, version: pr.lastChangeAt)
         }
-        // A read that SwiftUI cancelled is not a failure: the next load must read again.
-        guard !Task.isCancelled else { return }
-        entries[pr.id] = Entry(state: state, version: pr.lastChangeAt)
+        running[pr.id] = read
+        await read.value
+        if running[pr.id] == read { running[pr.id] = nil }
     }
 }
