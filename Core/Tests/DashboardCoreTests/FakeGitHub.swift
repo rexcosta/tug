@@ -21,6 +21,9 @@ final class FakeGitHub: CommandRunner, @unchecked Sendable {
     var brokenRepos: Set<String> = []
     var commentFails = false
     var commentTimesOut = false
+    /// The `pullRequest` node that the query for a PR's comments gets.
+    var prComments: JSON = ["comments": ["nodes": [JSON]()], "reviews": ["nodes": [JSON]()], "reviewThreads": ["nodes": [JSON]()]]
+    var commentsFail = false
     var slowRepos: Set<String> = []
     /// What `gh auth login --web` prints while it waits, from the source of `gh` 2.103.
     var loginLines = [
@@ -84,6 +87,11 @@ final class FakeGitHub: CommandRunner, @unchecked Sendable {
             let owner = value("owner", arguments) ?? ""
             let nodes = repos.map { ["name": $0.name, "url": "https://github.com/\(owner)/\($0.name)", "pullRequests": ["totalCount": $0.prs.count]] as JSON }
             return ok(["repositoryOwner": ["repositories": page(nodes, from: start)]])
+        }
+
+        if query.contains("pullRequest(number:") {
+            if commentsFail { return CommandResult(exitCode: 1, stderr: "gh: Something went wrong (HTTP 502)\n") }
+            return ok(["repository": ["pullRequest": prComments]])
         }
 
         if query.contains("repository(") {

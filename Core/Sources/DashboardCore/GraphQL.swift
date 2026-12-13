@@ -25,6 +25,15 @@ enum Queries {
         commits(last: 1) { nodes { commit { committedDate statusCheckRollup { contexts(first: 100) { nodes { \
         __typename ... on CheckRun { name status conclusion } ... on StatusContext { context state } } } } } } } } } } }
         """
+
+    /// The comments of one PR, in full: its conversation, the reviews, and the threads on its code.
+    static let comments = """
+        query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { \
+        comments(last: 100) { nodes { author { __typename login } body createdAt url } } \
+        reviews(last: 50) { nodes { author { __typename login } state body submittedAt url } } \
+        reviewThreads(last: 100) { nodes { isResolved isOutdated path line originalLine \
+        comments(first: 50) { nodes { author { __typename login } body createdAt url } } } } } } }
+        """
 }
 
 // The answers of the queries above, as far as the app reads them.
@@ -171,6 +180,43 @@ struct PullRequestNode: Decodable {
             branch: headRefName, baseBranch: baseRefName
         )
     }
+}
+
+struct CommentsData: Decodable {
+    struct Repository: Decodable { var pullRequest: PullRequest }
+
+    struct PullRequest: Decodable {
+        var comments: Nodes<CommentNode>
+        var reviews: Nodes<ReviewTextNode>
+        var reviewThreads: Nodes<ThreadNode>
+    }
+
+    var repository: Repository
+}
+
+struct CommentNode: Decodable {
+    var author: ActorNode?
+    var body: String
+    var createdAt: Date
+    var url: URL
+}
+
+/// A review with its own text, not its comments on code.
+struct ReviewTextNode: Decodable {
+    var author: ActorNode?
+    var state: String
+    var body: String
+    var submittedAt: Date?
+    var url: URL
+}
+
+struct ThreadNode: Decodable {
+    var isResolved: Bool
+    var isOutdated: Bool
+    var path: String
+    var line: Int?
+    var originalLine: Int?
+    var comments: Nodes<CommentNode>
 }
 
 /// The app shows the start of a message only.
