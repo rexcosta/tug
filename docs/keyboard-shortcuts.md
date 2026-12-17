@@ -1,0 +1,31 @@
+# Keyboard shortcuts and menus
+
+## Shortcuts
+
+| Keys | What it does |
+| --- | --- |
+| ⌘R | [Refresh](refresh.md) |
+| ⌘O | Open the selected PR in the browser |
+| ⇧⌘A | Show the [Actions](actions.md) window |
+
+## Menu bar
+
+Tug adds these commands to the menu bar. They act on the repository and the PR you selected.
+
+| Menu | Commands |
+| --- | --- |
+| View | **Refresh** |
+| Reminders | **Remind Me About This PR**, **Remind Me About This Repository** |
+| Actions | **Show Actions**, **Run on This Repository**, **Run on This PR** |
+
+The **Window** menu brings back the Tug window and the Actions window when you closed them.
+
+## Right-click menus
+
+| Where | Commands |
+| --- | --- |
+| A repository in the sidebar | **Pin** or **Unpin**, **Remind Me**, **Run Action**, **Choose Folder for Actions…** |
+| A PR in the list | **Open in Browser**, **Remind Me**, **Run Action** |
+| A comment in the details of a PR | **Run Action**, **Open in Browser**, **Copy Link** |
+| A reminder in the history | **Mark as Unread** or **Mark as Read** |
+| An action in the Actions window | **Duplicate**, **Delete…** |
