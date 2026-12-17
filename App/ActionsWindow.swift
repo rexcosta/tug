@@ -159,6 +159,8 @@ final class PromptInserter {
 struct PromptEditor: NSViewRepresentable {
     @Binding var text: String
     let inserter: PromptInserter
+    /// Puts the cursor in the text once the view is in a window, as for a new note.
+    var focusOnAppear = false
 
     func makeNSView(context: Context) -> NSScrollView {
         let scrollView = NSTextView.scrollableTextView()
@@ -175,6 +177,10 @@ struct PromptEditor: NSViewRepresentable {
         textView.string = text
         textView.delegate = context.coordinator
         inserter.textView = textView
+        if focusOnAppear {
+            // SwiftUI puts the view in its window after this returns.
+            Task { @MainActor in textView.window?.makeFirstResponder(textView) }
+        }
         return scrollView
     }
 

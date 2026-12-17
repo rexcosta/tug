@@ -61,6 +61,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     let folders = FolderLinks()
     let comments = CommentsStore(client: .live)
     lazy var runner = ActionRunner(claude: claude, folders: folders, comments: comments)
+    let notes = NoteStore(folder: NoteStore.defaultFolder)
+    let windows = WindowOpener()
+
+    /// What was typed in the last second of a note.
+    func applicationWillTerminate(_ notification: Notification) {
+        notes.flush()
+    }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         // The files of runs that Terminal never started, as after a crash.

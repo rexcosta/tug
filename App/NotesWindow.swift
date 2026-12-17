@@ -1,0 +1,146 @@
+import DashboardCore
+import SwiftUI
+
+/// The person's notes: a list with a search field, and the selected note. It needs no GitHub, so it
+/// works while the dashboard shows the setup steps.
+struct NotesWindow: View {
+    @Environment(NoteStore.self) private var notes
+
+    var body: some View {
+        NavigationSplitView {
+            NoteList()
+                .navigationSplitViewColumnWidth(min: 200, ideal: 250, max: 340)
+        } detail: {
+            NoteDetail()
+        }
+        .onDisappear { notes.leave() }
+        .alert("Can’t save the note", isPresented: isPresent(notes.saveError)) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(notes.saveError ?? "")
+        }
+    }
+
+    private func isPresent(_ error: String?) -> Binding<Bool> {
+        Binding(get: { error != nil }, set: { if !$0 { notes.saveError = nil } })
+    }
+}
+
+private struct NoteList: View {
+    @Environment(NoteStore.self) private var notes
+    /// The notes the person is asked about before they are deleted.
+    @State private var deleting: Set<Note.ID> = []
+
+    var body: some View {
+        @Bindable var notes = notes
+
+        List(selection: Binding(get: { notes.selection }, set: { notes.select($0) })) {
+            ForEach(notes.shown) { note in
+                NoteRow(note: note)
+            }
+        }
+        .searchable(text: $notes.search, placement: .sidebar)
+        .contextMenu(forSelectionType: Note.ID.self) { ids in
+            if !ids.isEmpty {
+                Button("Delete…", role: .destructive) { deleting = ids }
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(alignment: .leading, spacing: 6) {
+                if notes.unreadableCount > 0 { unreadable }
+                HStack(spacing: 4) {
+                    Button { notes.add() } label: {
+                        Image(systemName: "plus")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("New note (⌘N)")
+                    .accessibilityLabel("New Note")
+                    Button { deleting = notes.selection } label: {
+                        Image(systemName: "minus")
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(notes.selection.isEmpty)
+                    .help("Delete the selected notes")
+                    .accessibilityLabel("Delete Notes")
+                    Spacer()
+                }
+            }
+            .padding(8)
+        }
+        .confirmationDialog(question, isPresented: Binding(get: { !deleting.isEmpty }, set: { if !$0 { deleting = [] } })) {
+            Button("Delete", role: .destructive) { notes.delete(deleting) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(deleting.count == 1 ? "Its attachments and its reminder are deleted too." : "Their attachments and reminders are deleted too.")
+        }
+    }
+
+    private var question: String {
+        if deleting.count == 1, let id = deleting.first, let note = notes.note(id) { return "Delete “\(note.title)”?" }
+        return "Delete \(deleting.count) notes?"
+    }
+
+    @ViewBuilder private var unreadable: some View {
+        let count = notes.unreadableCount
+        Label(count == 1 ? "1 note can’t be read" : "\(count) notes can’t be read", systemImage: "exclamationmark.triangle")
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .help("Tug leaves them unchanged in its folder.")
+    }
+}
+
+private struct NoteRow: View {
+    let note: Note
+
+    var body: some View {
+        HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(note.title).lineLimit(1)
+                Text(ago(note.changedAt, now: .now)).font(.callout).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            if !note.attachments.isEmpty {
+                let count = note.attachments.count
+                Image(systemName: "paperclip")
+                    .imageScale(.small)
+                    .foregroundStyle(.secondary)
+                    .help(count == 1 ? "1 attachment" : "\(count) attachments")
+                    .accessibilityLabel(count == 1 ? "1 attachment" : "\(count) attachments")
+            }
+        }
+    }
+}
+
+/// The right side: the selected note, or what to do.
+private struct NoteDetail: View {
+    @Environment(NoteStore.self) private var notes
+
+    var body: some View {
+        let selected = notes.notes.filter { notes.selection.contains($0.id) }
+        if notes.notes.isEmpty {
+            ContentUnavailableView("No Notes", systemImage: "note.text", description: Text("Click + to make a note."))
+        } else if selected.count == 1, let note = selected.first {
+            NoteEditor(note: note)
+                .id(note.id)
+        } else if selected.count > 1 {
+            ContentUnavailableView("\(selected.count) Notes Selected", systemImage: "note.text")
+        } else {
+            ContentUnavailableView("No Note Selected", systemImage: "note.text", description: Text("Select a note, or click + to make one."))
+        }
+    }
+}
+
+private struct NoteEditor: View {
+    @Environment(NoteStore.self) private var notes
+    let note: Note
+    @State private var inserter = PromptInserter()
+
+    var body: some View {
+        PromptEditor(
+            text: Binding(get: { notes.note(note.id)?.text ?? "" }, set: { notes.setText($0, of: note.id) }),
+            inserter: inserter,
+            focusOnAppear: note.isEmpty
+        )
+        .padding(20)
+    }
+}
