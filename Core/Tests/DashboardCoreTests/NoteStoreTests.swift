@@ -131,3 +131,88 @@ private final class Deleted { var ids: Set<Note.ID> = [] }
         #expect(makeStore().note(empty.id) == nil && deleted.ids == [empty.id])
     }
 }
+
+@MainActor @Suite struct NoteAttachmentTests {
+    private let folder = try! temporaryFolder()
+    private let sources = try! temporaryFolder()
+
+    private func file(_ path: String, _ text: String = "data") throws -> URL {
+        let url = sources.appending(path: path)
+        try write(text, to: url)
+        return url
+    }
+
+    @Test func aFileIsCopiedWithItsNameAndSizeAndSavedAtOnce() async throws {
+        let store = NoteStore(folder: folder)
+        let note = store.add()
+        let source = try file("crash.png", "12345")
+        #expect(await store.addAttachments([source], to: note.id).isEmpty)
+        let attachment = try #require(store.note(note.id)?.attachments.first)
+        #expect(attachment.fileName == "crash.png" && attachment.size == 5)
+        #expect(try String(contentsOf: store.url(of: attachment, in: note.id), encoding: .utf8) == "12345")
+        #expect(FileManager.default.fileExists(atPath: source.path))
+        #expect(NoteStore(folder: folder).note(note.id)?.attachments == [attachment])
+    }
+
+    @Test func aTakenNameGetsANumberWithCaseIgnored() async throws {
+        let store = NoteStore(folder: folder)
+        let note = store.add()
+        await store.addAttachments([try file("a/crash.png")], to: note.id)
+        await store.addAttachments([try file("b/Crash.png")], to: note.id)
+        #expect(store.note(note.id)?.attachments.map(\.fileName) == ["crash.png", "Crash 2.png"])
+    }
+
+    @Test func filesDroppedTwiceAtOnceEachGetTheirOwnName() async throws {
+        let store = NoteStore(folder: folder)
+        let note = store.add()
+        async let first = store.addAttachments([try file("a/log.txt", "a")], to: note.id)
+        async let second = store.addAttachments([try file("b/log.txt", "b")], to: note.id)
+        _ = try await (first, second)
+        let names = Set(store.note(note.id)?.attachments.map(\.fileName) ?? [])
+        #expect(names == ["log.txt", "log 2.txt"])
+        let texts = try names.map { try String(contentsOf: NoteStore.attachmentFile($0, of: note.id, in: folder), encoding: .utf8) }
+        #expect(Set(texts) == ["a", "b"])
+    }
+
+    @Test func aFolderIsRefusedAndTheOtherFilesAreKept() async throws {
+        let store = NoteStore(folder: folder)
+        let note = store.add()
+        let logs = sources.appending(path: "logs")
+        try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
+        let failures = await store.addAttachments([logs, try file("b.txt")], to: note.id)
+        #expect(failures == [.init(fileName: "logs", reason: "Folders can’t be attached.")])
+        #expect(store.note(note.id)?.attachments.map(\.fileName) == ["b.txt"])
+    }
+
+    @Test func aMissingFileIsReportedByItsName() async {
+        let store = NoteStore(folder: folder)
+        let note = store.add()
+        #expect(await store.addAttachments([sources.appending(path: "gone.txt")], to: note.id).map(\.fileName) == ["gone.txt"])
+    }
+
+    @Test func removingAnAttachmentDeletesTheCopy() async throws {
+        let store = NoteStore(folder: folder)
+        let note = store.add()
+        await store.addAttachments([try file("a.txt")], to: note.id)
+        let attachment = try #require(store.note(note.id)?.attachments.first)
+        let copy = store.url(of: attachment, in: note.id)
+        store.removeAttachment(attachment.id, from: note.id)
+        #expect(store.note(note.id)?.attachments.isEmpty == true && !FileManager.default.fileExists(atPath: copy.path))
+    }
+
+    @Test func aNoteWithOnlyAnAttachmentIsKeptWhenLeft() async throws {
+        let store = NoteStore(folder: folder)
+        let note = store.add()
+        await store.addAttachments([try file("a.txt")], to: note.id)
+        store.select([])
+        #expect(store.note(note.id) != nil)
+    }
+
+    @Test func deletingANoteDeletesItsAttachments() async throws {
+        let store = NoteStore(folder: folder)
+        let note = store.add()
+        await store.addAttachments([try file("a.txt")], to: note.id)
+        store.delete([note.id])
+        #expect(!FileManager.default.fileExists(atPath: folder.appending(path: note.id.uuidString).path))
+    }
+}

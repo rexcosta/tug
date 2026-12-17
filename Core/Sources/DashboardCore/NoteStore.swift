@@ -15,6 +15,23 @@ public final class NoteStore {
         folder.appending(path: id.uuidString, directoryHint: .isDirectory).appending(path: "note.json", directoryHint: .notDirectory)
     }
 
+    public nonisolated static func attachmentFile(_ fileName: String, of id: Note.ID, in folder: URL) -> URL {
+        folder.appending(path: id.uuidString, directoryHint: .isDirectory)
+            .appending(path: "attachments", directoryHint: .isDirectory)
+            .appending(path: fileName, directoryHint: .notDirectory)
+    }
+
+    /// A file that could not be attached, named as the person knows it, and why.
+    public struct CopyFailure: Equatable, Sendable {
+        public var fileName: String
+        public var reason: String
+
+        public init(fileName: String, reason: String) {
+            self.fileName = fileName
+            self.reason = reason
+        }
+    }
+
     public let folder: URL
     /// The note changed last first.
     public private(set) var notes: [Note] = []
@@ -31,6 +48,8 @@ public final class NoteStore {
     /// The notes with changes that wait for the timer.
     @ObservationIgnored private var unsaved: Set<Note.ID> = []
     @ObservationIgnored private var saveTimer: Task<Void, Never>?
+    /// The names that copies still running hold, for each note, so that two drops never pick one name.
+    @ObservationIgnored private var reserved: [Note.ID: Set<String>] = [:]
 
     /// `onDelete` gets the IDs of deleted notes, so that the app can take back their reminders.
     public init(
@@ -120,6 +139,86 @@ public final class NoteStore {
 
     private func deleteEmpty(_ ids: Set<Note.ID>) {
         delete(Set(notes.filter { ids.contains($0.id) && $0.isEmpty }.map(\.id)))
+    }
+
+    // MARK: Attachments
+
+    public func url(of attachment: NoteAttachment, in id: Note.ID) -> URL {
+        Self.attachmentFile(attachment.fileName, of: id, in: folder)
+    }
+
+    /// Copies files into the note, off the main thread and in the order given, and saves the note after
+    /// each copy. Folders are refused. Returns the files that could not be added, with the reason.
+    @discardableResult
+    public func addAttachments(_ files: [URL], to id: Note.ID) async -> [CopyFailure] {
+        guard note(id) != nil else {
+            return files.map { CopyFailure(fileName: $0.lastPathComponent, reason: "The note was deleted.") }
+        }
+
+        // Every name is taken before the first copy starts.
+        var failures: [CopyFailure] = []
+        var copies: [(source: URL, name: String)] = []
+        for file in files {
+            if (try? file.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
+                failures.append(CopyFailure(fileName: file.lastPathComponent, reason: "Folders can’t be attached."))
+                continue
+            }
+            let taken = Set(note(id)?.attachments.map(\.fileName) ?? []).union(reserved[id, default: []])
+            let name = uniqueFileName(file.lastPathComponent, taken: taken)
+            reserved[id, default: []].insert(name)
+            copies.append((file, name))
+        }
+
+        for (source, name) in copies {
+            let destination = Self.attachmentFile(name, of: id, in: folder)
+            let copied = await Task.detached { () -> Result<Int64, any Error> in
+                do {
+                    try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    try FileManager.default.copyItem(at: source, to: destination)
+                    return .success(Int64(try destination.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0))
+                } catch {
+                    return .failure(error)
+                }
+            }.value
+            reserved[id]?.remove(name)
+
+            switch copied {
+            case .success(let size):
+                guard let index = notes.firstIndex(where: { $0.id == id }) else {
+                    // Deleted while the file was copied: the copy must not bring its folder back.
+                    try? FileManager.default.removeItem(at: noteFolder(id))
+                    failures.append(CopyFailure(fileName: source.lastPathComponent, reason: "The note was deleted."))
+                    continue
+                }
+                let time = wholeSeconds(now())
+                notes[index].attachments.append(NoteAttachment(fileName: name, size: size, addedAt: time))
+                notes[index].changedAt = time
+                sort()
+                if let note = note(id) { write(note) }
+            case .failure(let error):
+                failures.append(CopyFailure(fileName: source.lastPathComponent, reason: error.localizedDescription))
+            }
+        }
+        return failures
+    }
+
+    /// Takes an attachment out of the note, saves the note, then deletes the copy.
+    public func removeAttachment(_ attachmentID: NoteAttachment.ID, from id: Note.ID) {
+        guard let index = notes.firstIndex(where: { $0.id == id }),
+            let position = notes[index].attachments.firstIndex(where: { $0.id == attachmentID })
+        else { return }
+
+        let attachment = notes[index].attachments.remove(at: position)
+        notes[index].changedAt = wholeSeconds(now())
+        sort()
+        if let note = note(id) { write(note) }
+        do {
+            try FileManager.default.removeItem(at: url(of: attachment, in: id))
+        } catch CocoaError.fileNoSuchFile {
+            // Gone already.
+        } catch {
+            saveError = error.localizedDescription
+        }
     }
 
     // MARK: The folder
