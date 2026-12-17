@@ -6,6 +6,7 @@ import SwiftUI
 struct NotesWindow: View {
     @Environment(NoteStore.self) private var notes
     @Environment(ReminderStore.self) private var reminders
+    @Environment(NoteExporter.self) private var exporter
 
     var body: some View {
         NavigationSplitView {
@@ -17,21 +18,23 @@ struct NotesWindow: View {
         .onDisappear { notes.leave() }
         .reminderDialogs(reminders, for: .notes)
         .noteNotFoundAlert(notes)
-        .alert("Can’t save the note", isPresented: isPresent(notes.saveError)) {
+        .alert("Can’t save the note", isPresented: Binding(get: { notes.saveError != nil }, set: { if !$0 { notes.saveError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(notes.saveError ?? "")
         }
-    }
-
-    private func isPresent(_ error: String?) -> Binding<Bool> {
-        Binding(get: { error != nil }, set: { if !$0 { notes.saveError = nil } })
+        .alert("Can’t export the notes", isPresented: Binding(get: { exporter.failure != nil }, set: { if !$0 { exporter.failure = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(exporter.failure ?? "")
+        }
     }
 }
 
 private struct NoteList: View {
     @Environment(NoteStore.self) private var notes
     @Environment(ReminderStore.self) private var reminders
+    @Environment(NoteExporter.self) private var exporter
     /// The notes the person is asked about before they are deleted.
     @State private var deleting: Set<Note.ID> = []
 
@@ -49,11 +52,19 @@ private struct NoteList: View {
                 Menu("Remind Me") { ReminderMenuItems(reminders: reminders, subject: ReminderSubject(note)) }
             }
             if !ids.isEmpty {
+                // In the order of the list.
+                Button("Export…") { exporter.export(notes.shown.filter { ids.contains($0.id) }, from: notes) }
                 Button("Delete…", role: .destructive) { deleting = ids }
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
+                if exporter.isExporting {
+                    HStack(spacing: 6) {
+                        ProgressView().controlSize(.small)
+                        Text("Exporting…").font(.callout).foregroundStyle(.secondary)
+                    }
+                }
                 if notes.unreadableCount > 0 { unreadable }
                 HStack(spacing: 4) {
                     Button { notes.add() } label: {
@@ -122,6 +133,7 @@ private struct NoteRow: View {
 /// The right side: the selected note, or what to do.
 private struct NoteDetail: View {
     @Environment(NoteStore.self) private var notes
+    @Environment(NoteExporter.self) private var exporter
 
     var body: some View {
         let selected = notes.notes.filter { notes.selection.contains($0.id) }
@@ -131,7 +143,11 @@ private struct NoteDetail: View {
             NoteEditor(note: note)
                 .id(note.id)
         } else if selected.count > 1 {
-            ContentUnavailableView("\(selected.count) Notes Selected", systemImage: "note.text")
+            ContentUnavailableView {
+                Label("\(selected.count) Notes Selected", systemImage: "note.text")
+            } actions: {
+                Button("Export…") { exporter.export(selected, from: notes) }
+            }
         } else {
             ContentUnavailableView("No Note Selected", systemImage: "note.text", description: Text("Select a note, or click + to make one."))
         }

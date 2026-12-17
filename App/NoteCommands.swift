@@ -5,6 +5,7 @@ import SwiftUI
 struct NoteCommands: Commands {
     @Environment(\.openWindow) private var openWindow
     let notes: NoteStore
+    let exporter: NoteExporter
 
     var body: some Commands {
         CommandMenu("Notes") {
@@ -15,6 +16,18 @@ struct NoteCommands: Commands {
                 openWindow(id: "notes")
             }
             .keyboardShortcut("n")
+            Divider()
+            Button("Export…") {
+                openWindow(id: "notes")
+                exporter.export(notes.notes.filter { notes.selection.contains($0.id) }, from: notes)
+            }
+            .disabled(notes.selection.isEmpty)
+            // Also the notes that the search hides.
+            Button("Export All Notes…") {
+                openWindow(id: "notes")
+                exporter.export(notes.notes, from: notes)
+            }
+            .disabled(notes.notes.isEmpty)
         }
     }
 }

@@ -73,6 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         Task { await reminders.removeAll(of: Set(ids.map(ReminderSubject.id(ofNote:)))) }
     })
     let windows = WindowOpener()
+    let exporter = NoteExporter()
 
     /// What was typed in the last second of a note.
     func applicationWillTerminate(_ notification: Notification) {
