@@ -73,6 +73,8 @@ private struct SectionHeader: View {
 private struct RepositoryRow: View {
     @Environment(DashboardStore.self) private var store
     @Environment(ReminderStore.self) private var reminders
+    @Environment(ActionStore.self) private var actions
+    @Environment(ActionRunner.self) private var runner
     let repository: Repository
     let isHighlighted: Bool
     @State private var isHovered = false
@@ -115,6 +117,12 @@ private struct RepositoryRow: View {
         .contextMenu {
             Button(isPinned ? "Unpin" : "Pin") { store.togglePin(repository) }
             if let subject { RemindMenu(reminders: reminders, subject: subject) }
+            if let owner = store.snapshot?.owner {
+                let target = ActionTarget.repository(owner: owner, name: repository.name, url: repository.url)
+                Divider()
+                Menu("Run Action") { RunActionItems(target: target, actions: actions, runner: runner) }
+                Button("Choose Folder for Actions…") { Task { await runner.chooseFolder(for: target) } }
+            }
         }
     }
 }

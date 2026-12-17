@@ -10,6 +10,10 @@ struct TugApp: App {
             ContentView()
                 .environment(delegate.dashboard)
                 .environment(delegate.reminders)
+                .environment(delegate.actions)
+                .environment(delegate.claude)
+                .environment(delegate.runner)
+                .environment(delegate.comments)
                 .frame(minWidth: 940, minHeight: 480)
         }
         .defaultSize(width: 1180, height: 720)
@@ -20,6 +24,15 @@ struct TugApp: App {
                 Divider()
             }
             ReminderCommands(dashboard: delegate.dashboard, reminders: delegate.reminders)
+            ActionCommands(dashboard: delegate.dashboard, actions: delegate.actions, runner: delegate.runner)
         }
+
+        Window("Actions", id: "actions") {
+            ActionsWindow()
+                .environment(delegate.actions)
+                .environment(delegate.claude)
+                .frame(minWidth: 680, minHeight: 420)
+        }
+        .defaultSize(width: 860, height: 560)
     }
 }

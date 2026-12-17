@@ -17,13 +17,22 @@ enum Queries {
         query($owner: String!, $name: String!, $cursor: String) { repository(owner: $owner, name: $name) { \
         pullRequests(states: OPEN, first: 25, after: $cursor, orderBy: {field: UPDATED_AT, direction: DESC}) { \
         pageInfo { hasNextPage endCursor } nodes { \
-        number title url isDraft createdAt reviewDecision author { __typename login } \
+        number title url headRefName baseRefName isDraft createdAt reviewDecision author { __typename login } \
         comments(last: 100) { nodes { author { __typename login } body createdAt } } \
         reviews(last: 50) { nodes { author { __typename login } state body submittedAt \
         comments(last: 1) { totalCount nodes { author { __typename login } body createdAt } } } } \
         reviewRequests(first: 20) { nodes { requestedReviewer { __typename ... on User { login } ... on Bot { login } ... on Team { slug } } } } \
         commits(last: 1) { nodes { commit { committedDate statusCheckRollup { contexts(first: 100) { nodes { \
         __typename ... on CheckRun { name status conclusion } ... on StatusContext { context state } } } } } } } } } } }
+        """
+
+    /// The comments of one PR, in full: its conversation, the reviews, and the threads on its code.
+    static let comments = """
+        query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { \
+        comments(last: 100) { nodes { author { __typename login } body createdAt url } } \
+        reviews(last: 50) { nodes { author { __typename login } state body submittedAt url } } \
+        reviewThreads(last: 100) { nodes { isResolved isOutdated path line originalLine \
+        comments(first: 50) { nodes { author { __typename login } body createdAt url } } } } } } }
         """
 }
 
@@ -148,6 +157,8 @@ struct PullRequestNode: Decodable {
     var number: Int
     var title: String
     var url: URL
+    var headRefName: String
+    var baseRefName: String
     var isDraft: Bool
     var createdAt: Date
     var reviewDecision: String?
@@ -165,9 +176,47 @@ struct PullRequestNode: Decodable {
             isDraft: isDraft, reviewDecision: reviewDecision.flatMap(ReviewDecision.init), createdAt: createdAt,
             lastCommitAt: commit?.committedDate, comments: comments.found.map(\.message), reviews: reviews.found.map(\.review),
             reviewRequests: reviewRequests.found.compactMap(\.request),
-            checks: commit?.statusCheckRollup?.contexts.found.compactMap(\.check) ?? []
+            checks: commit?.statusCheckRollup?.contexts.found.compactMap(\.check) ?? [],
+            branch: headRefName, baseBranch: baseRefName
         )
     }
+}
+
+struct CommentsData: Decodable {
+    struct Repository: Decodable { var pullRequest: PullRequest }
+
+    struct PullRequest: Decodable {
+        var comments: Nodes<CommentNode>
+        var reviews: Nodes<ReviewTextNode>
+        var reviewThreads: Nodes<ThreadNode>
+    }
+
+    var repository: Repository
+}
+
+struct CommentNode: Decodable {
+    var author: ActorNode?
+    var body: String
+    var createdAt: Date
+    var url: URL
+}
+
+/// A review with its own text, not its comments on code.
+struct ReviewTextNode: Decodable {
+    var author: ActorNode?
+    var state: String
+    var body: String
+    var submittedAt: Date?
+    var url: URL
+}
+
+struct ThreadNode: Decodable {
+    var isResolved: Bool
+    var isOutdated: Bool
+    var path: String
+    var line: Int?
+    var originalLine: Int?
+    var comments: Nodes<CommentNode>
 }
 
 /// The app shows the start of a message only.

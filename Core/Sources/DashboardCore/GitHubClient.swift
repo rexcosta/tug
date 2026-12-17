@@ -118,4 +118,33 @@ public struct GitHubClient: Sendable {
     public func comment(_ body: String, on pr: PullRequest) async throws {
         _ = try await cli.run(["pr", "comment", String(pr.number), "--repo", "\(pr.owner)/\(pr.repo)", "--body", body])
     }
+
+    /// Every comment of the PR in full, oldest first: in its conversation, the reviews that have
+    /// text, and the comments on its code.
+    public func comments(of pr: PullRequest) async throws -> [PRComment] {
+        let data: CommentsData = try await cli.graphql(
+            Queries.comments, variables: ["owner": pr.owner, "name": pr.repo], numbers: ["number": pr.number]
+        )
+        let found = data.repository.pullRequest
+
+        let conversation = found.comments.found.map { PRComment($0, kind: .conversation) }
+        let reviews = found.reviews.found.compactMap { review -> PRComment? in
+            guard let submittedAt = review.submittedAt, !review.body.isBlank else { return nil }
+            return PRComment(
+                kind: .review(Review.State(rawValue: review.state) ?? .pending), author: review.author?.actor ?? .ghost,
+                body: review.body, createdAt: submittedAt, url: review.url
+            )
+        }
+        let onCode = found.reviewThreads.found.flatMap { thread in
+            let kind = PRComment.Kind.code(
+                file: thread.path, line: thread.line ?? thread.originalLine, isResolved: thread.isResolved, isOutdated: thread.isOutdated
+            )
+            return thread.comments.found.map { PRComment($0, kind: kind) }
+        }
+
+        // The offset keeps comments of the same moment in the order above.
+        return (conversation + reviews + onCode).enumerated()
+            .sorted { ($0.element.createdAt, $0.offset) < ($1.element.createdAt, $1.offset) }
+            .map(\.element)
+    }
 }

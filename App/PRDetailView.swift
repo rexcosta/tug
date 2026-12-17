@@ -4,6 +4,8 @@ import SwiftUI
 struct PRDetailView: View {
     @Environment(\.openURL) private var openURL
     @Environment(ReminderStore.self) private var reminders
+    @Environment(ActionStore.self) private var actionStore
+    @Environment(ActionRunner.self) private var runner
     let pr: PullRequest
     let viewer: String
     let now: Date
@@ -14,7 +16,7 @@ struct PRDetailView: View {
                 header
                 actions
                 checks
-                lastMessage
+                CommentsSection(pr: pr, now: now)
             }
             .padding(24)
             .frame(maxWidth: 720, alignment: .leading)
@@ -47,6 +49,12 @@ struct PRDetailView: View {
                 }
                 .keyboardShortcut("o")
                 RemindMenu(reminders: reminders, subject: ReminderSubject(pr)).fixedSize()
+                Menu {
+                    RunActionItems(target: .branch(pr), actions: actionStore, runner: runner)
+                } label: {
+                    Label("Run Action", systemImage: "terminal")
+                }
+                .fixedSize()
                 PingButton(pr: pr, viewer: viewer, now: now)
             }
             .controlSize(.large)
@@ -84,23 +92,6 @@ struct PRDetailView: View {
                     Label("\(passed.count) passed", systemImage: Check.Result.success.symbol)
                         .foregroundStyle(Check.Result.success.color)
                 }
-            }
-        }
-    }
-
-    @ViewBuilder private var lastMessage: some View {
-        if let message = pr.lastMessage {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Last message").font(.headline)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("\(Text(message.author.login).fontWeight(.semibold)), \(ago(message.createdAt, now: now))")
-                    Text(message.body.trimmingCharacters(in: .whitespacesAndNewlines))
-                        .lineLimit(12)
-                        .textSelection(.enabled)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(12)
-                .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 8))
             }
         }
     }

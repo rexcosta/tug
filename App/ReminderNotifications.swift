@@ -56,8 +56,15 @@ struct NotificationScheduler: ReminderScheduler {
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     let dashboard = DashboardStore(client: .live)
     let reminders = ReminderStore(scheduler: NotificationScheduler())
+    let actions = ActionStore()
+    let claude = ClaudeStatus(locator: .live)
+    let folders = FolderLinks()
+    let comments = CommentsStore(client: .live)
+    lazy var runner = ActionRunner(claude: claude, folders: folders, comments: comments)
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        // The files of runs that Terminal never started, as after a crash.
+        TerminalScript.removeOld(in: TerminalScript.parent, before: .now.addingTimeInterval(-3600))
         let center = UNUserNotificationCenter.current()
         center.delegate = self
         center.setNotificationCategories([

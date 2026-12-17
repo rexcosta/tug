@@ -1,0 +1,228 @@
+import Foundation
+
+/// A name in braces that a prompt can hold. The app fills it in when the action runs.
+public enum Variable: String, CaseIterable, Sendable {
+    case owner, repo, repoURL = "repo_url"
+    case branch, baseBranch = "base_branch", prNumber = "pr_number", prTitle = "pr_title", prURL = "pr_url", prAuthor = "pr_author"
+    case comments, commenter, comment, commentURL = "comment_url", file, line
+
+    /// The variable as the prompt holds it: `{repo_url}`.
+    public var token: String { "{\(rawValue)}" }
+
+    /// What the variable holds, for the person who writes a prompt.
+    public var summary: String {
+        switch self {
+        case .owner: "The user or organization that owns the repository, such as your-org"
+        case .repo: "The repository’s name, such as app-ios"
+        case .repoURL: "The repository’s address on GitHub"
+        case .branch: "The PR’s branch"
+        case .baseBranch: "The branch the PR merges into"
+        case .prNumber: "The PR’s number"
+        case .prTitle: "The PR’s title"
+        case .prURL: "The PR’s address on GitHub"
+        case .prAuthor: "The login of the PR’s author"
+        case .comments: "All comments of the PR as text, oldest first"
+        case .commenter: "The login of the person or bot who wrote the comment"
+        case .comment: "The full text of the comment"
+        case .commentURL: "The comment’s address on GitHub"
+        case .file: "For a comment on code, the file’s path; otherwise empty"
+        case .line: "For a comment on code, the line; otherwise empty"
+        }
+    }
+
+    /// The variables an action of this kind can use, in the order of `allCases`.
+    public static func available(for kind: Action.Kind) -> [Variable] {
+        allCases.filter { $0.kinds.contains(kind) }
+    }
+
+    private var kinds: Set<Action.Kind> {
+        switch self {
+        case .owner, .repo, .repoURL: [.repository, .branch, .comment]
+        case .branch, .baseBranch, .prNumber, .prTitle, .prURL, .prAuthor, .comments: [.branch, .comment]
+        case .commenter, .comment, .commentURL, .file, .line: [.comment]
+        }
+    }
+}
+
+/// What an action runs on: a repository, the branch of a PR, or a comment of a PR.
+public enum ActionTarget: Hashable, Sendable {
+    case repository(owner: String, name: String, url: URL)
+    case branch(PullRequest)
+    case comment(PRComment, on: PullRequest)
+
+    public var kind: Action.Kind {
+        switch self {
+        case .repository: .repository
+        case .branch: .branch
+        case .comment: .comment
+        }
+    }
+
+    public var pr: PullRequest? {
+        switch self {
+        case .repository: nil
+        case .branch(let pr), .comment(_, let pr): pr
+        }
+    }
+
+    public var owner: String {
+        switch self {
+        case .repository(let owner, _, _): owner
+        case .branch(let pr), .comment(_, let pr): pr.owner
+        }
+    }
+
+    public var repo: String {
+        switch self {
+        case .repository(_, let name, _): name
+        case .branch(let pr), .comment(_, let pr): pr.repo
+        }
+    }
+
+    /// The repository's address on GitHub. A PR's address ends with `/pull/<number>`.
+    public var repositoryURL: URL {
+        switch self {
+        case .repository(_, _, let url):
+            return url
+        case .branch(let pr), .comment(_, let pr):
+            let address = pr.url.deletingLastPathComponent().deletingLastPathComponent().absoluteString
+            return URL(string: address.hasSuffix("/") ? String(address.dropLast()) : address) ?? pr.url
+        }
+    }
+}
+
+/// Something in a prompt that the app will not fill in.
+public enum PromptWarning: Hashable, Sendable {
+    /// A word in braces that is no variable: `{reop}`.
+    case unknown(String)
+    /// A variable that actions of this kind don't have: `{comment}` in a branch action.
+    case otherKind(Variable, Action.Kind)
+
+    public var message: String {
+        switch self {
+        case .unknown(let name): "{\(name)} is not a variable."
+        case .otherKind(let variable, let kind): "\(variable.token) is not available in \(kind.title.lowercased()) actions."
+        }
+    }
+}
+
+/// Fills the variables of a prompt in.
+public enum Prompt {
+    /// The values of the target's variables. `comments` are those of its PR, for `{comments}`.
+    public static func values(for target: ActionTarget, comments: [PRComment], timeZone: TimeZone = .current) -> [Variable: String] {
+        var values: [Variable: String] = [.owner: target.owner, .repo: target.repo, .repoURL: target.repositoryURL.absoluteString]
+
+        if let pr = target.pr {
+            values[.branch] = pr.branch
+            values[.baseBranch] = pr.baseBranch
+            values[.prNumber] = String(pr.number)
+            values[.prTitle] = pr.title
+            values[.prURL] = pr.url.absoluteString
+            values[.prAuthor] = pr.author.login
+            values[.comments] = commentsText(comments, timeZone: timeZone)
+        }
+
+        if case .comment(let comment, _) = target {
+            values[.commenter] = comment.author.login
+            values[.comment] = comment.body
+            values[.commentURL] = comment.url.absoluteString
+            if case .code(let file, let line, _, _) = comment.kind {
+                values[.file] = file
+                values[.line] = line.map(String.init) ?? ""
+            }
+        }
+
+        return values
+    }
+
+    /// Puts each variable of the kind in place, once: a value is never read for variables again,
+    /// so text from GitHub such as `{repo}` in a comment stays as written. A variable without a
+    /// value becomes empty; all other text in braces stays.
+    public static func fill(_ prompt: String, kind: Action.Kind, values: [Variable: String]) -> String {
+        let available = Set(Variable.available(for: kind))
+
+        return prompt.replacing(placeholder) { match in
+            guard let variable = Variable(rawValue: String(match.output.1)), available.contains(variable) else {
+                return String(match.output.0)
+            }
+            return values[variable] ?? ""
+        }
+    }
+
+    /// Each problem once, in the order of its first use.
+    public static func warnings(in prompt: String, kind: Action.Kind) -> [PromptWarning] {
+        var warnings: [PromptWarning] = []
+
+        for match in prompt.matches(of: placeholder) {
+            let name = String(match.output.1)
+            let warning: PromptWarning? =
+                if let variable = Variable(rawValue: name) {
+                    Variable.available(for: kind).contains(variable) ? nil : .otherKind(variable, kind)
+                } else {
+                    .unknown(name)
+                }
+            if let warning, !warnings.contains(warning) { warnings.append(warning) }
+        }
+
+        return warnings
+    }
+
+    public static func uses(_ variable: Variable, in prompt: String) -> Bool {
+        prompt.contains(variable.token)
+    }
+
+    /// The comments as text, in the order given: oldest first, as `GitHubClient.comments(of:)`
+    /// returns them. Only the newest that fit in `limit` characters stay, which keeps the
+    /// command that starts Claude within the limits of macOS.
+    public static func commentsText(_ comments: [PRComment], timeZone: TimeZone, limit: Int = 100_000) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = timeZone
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+
+        var kept: [String] = []
+        var length = 0
+        for entry in comments.reversed().map({ entry($0, formatter) }) {
+            let added = entry.count + (kept.isEmpty ? 0 : 2)
+            guard length + added <= limit else { break }
+            kept.append(entry)
+            length += added
+        }
+
+        let text = kept.reversed().joined(separator: "\n\n")
+        let leftOut = comments.count - kept.count
+        guard leftOut > 0 else { return text }
+
+        let note = leftOut == 1 ? "(1 older comment left out)" : "(\(leftOut) older comments left out)"
+        return text.isEmpty ? note : "\(note)\n\n\(text)"
+    }
+
+    private static var placeholder: Regex<(Substring, Substring)> { /\{([A-Za-z_][A-Za-z0-9_]*)\}/ }
+
+    private static func entry(_ comment: PRComment, _ formatter: DateFormatter) -> String {
+        let who = comment.author.login + (comment.author.isBot ? " (bot)" : "")
+        let what: String =
+            switch comment.kind {
+            case .conversation:
+                "comment"
+            case .review(let state):
+                "review, \(state.word)"
+            case .code(let file, let line, let isResolved, let isOutdated):
+                (line.map { "on \(file) line \($0)" } ?? "on \(file)") + (isResolved ? ", resolved" : "") + (isOutdated ? ", outdated" : "")
+            }
+        return "\(who), \(formatter.string(from: comment.createdAt)), \(what):\n\(comment.body)"
+    }
+}
+
+extension Review.State {
+    fileprivate var word: String {
+        switch self {
+        case .approved: "approved"
+        case .changesRequested: "changes requested"
+        case .commented: "commented"
+        case .dismissed: "dismissed"
+        case .pending: "pending"
+        }
+    }
+}

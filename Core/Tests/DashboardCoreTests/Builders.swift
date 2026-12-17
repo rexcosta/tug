@@ -21,13 +21,14 @@ func review(
 func pr(
     _ number: Int = 1, repo: String = "app-ios", author: Actor = user("alice"), isDraft: Bool = false,
     decision: ReviewDecision? = .reviewRequired, createdAt: String = "2026-10-20T10:00:00Z", lastCommitAt: String? = nil,
-    comments: [Message] = [], reviews: [Review] = [], requests: [ReviewRequest] = [], checks: [Check] = []
+    comments: [Message] = [], reviews: [Review] = [], requests: [ReviewRequest] = [], checks: [Check] = [],
+    branch: String = "feature", baseBranch: String = "main"
 ) -> PullRequest {
     PullRequest(
         owner: "your-org", repo: repo, number: number, title: "PR \(number)",
         url: URL(string: "https://github.com/your-org/\(repo)/pull/\(number)")!, author: author, isDraft: isDraft,
         reviewDecision: decision, createdAt: at(createdAt), lastCommitAt: lastCommitAt.map(at), comments: comments,
-        reviews: reviews, reviewRequests: requests, checks: checks
+        reviews: reviews, reviewRequests: requests, checks: checks, branch: branch, baseBranch: baseBranch
     )
 }
 

@@ -21,6 +21,9 @@ final class FakeGitHub: CommandRunner, @unchecked Sendable {
     var brokenRepos: Set<String> = []
     var commentFails = false
     var commentTimesOut = false
+    /// The `pullRequest` node that the query for a PR's comments gets.
+    var prComments: JSON = ["comments": ["nodes": [JSON]()], "reviews": ["nodes": [JSON]()], "reviewThreads": ["nodes": [JSON]()]]
+    var commentsFail = false
     var slowRepos: Set<String> = []
     /// What `gh auth login --web` prints while it waits, from the source of `gh` 2.103.
     var loginLines = [
@@ -86,6 +89,11 @@ final class FakeGitHub: CommandRunner, @unchecked Sendable {
             return ok(["repositoryOwner": ["repositories": page(nodes, from: start)]])
         }
 
+        if query.contains("pullRequest(number:") {
+            if commentsFail { return CommandResult(exitCode: 1, stderr: "gh: Something went wrong (HTTP 502)\n") }
+            return ok(["repository": ["pullRequest": prComments]])
+        }
+
         if query.contains("repository(") {
             let name = value("name", arguments) ?? ""
             if slowRepos.contains(name) { throw CommandError.timedOut }
@@ -119,6 +127,7 @@ final class FakeGitHub: CommandRunner, @unchecked Sendable {
 func prJSON(_ number: Int, _ over: JSON = [:]) -> JSON {
     let base: JSON = [
         "number": number, "title": "PR \(number)", "url": "https://github.com/your-org/app/pull/\(number)",
+        "headRefName": "feature-\(number)", "baseRefName": "main",
         "isDraft": false, "createdAt": "2026-10-22T10:00:00Z", "reviewDecision": "REVIEW_REQUIRED",
         "author": ["__typename": "User", "login": "alice"], "comments": ["nodes": [JSON]()], "reviews": ["nodes": [JSON]()],
         "reviewRequests": ["nodes": [JSON]()],

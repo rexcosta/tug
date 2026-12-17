@@ -100,7 +100,7 @@ private struct CodeEntry: View {
     }
 }
 
-private struct StepHeader: View {
+struct StepHeader: View {
     let symbol: String
     let title: String
     let text: String
@@ -122,7 +122,7 @@ private struct StepHeader: View {
     }
 }
 
-private struct CommandRow: View {
+struct CommandRow: View {
     let command: String
     @State private var isCopied = false
 
