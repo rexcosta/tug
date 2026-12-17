@@ -1,5 +1,7 @@
 # Your data
 
+Tug has no server and no account of its own. What it keeps stays on your Mac, and what it sends goes only to GitHub.
+
 ## What Tug keeps on your Mac
 
 Tug keeps these in its preferences, on your Mac only:

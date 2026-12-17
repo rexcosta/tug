@@ -1,5 +1,7 @@
 # Keyboard shortcuts and menus
 
+Tug has a few keyboard shortcuts, and adds commands to the menu bar and to right-click menus. This page lists all of them. The page of each feature describes them in full.
+
 ## Shortcuts
 
 | Keys | What it does |
