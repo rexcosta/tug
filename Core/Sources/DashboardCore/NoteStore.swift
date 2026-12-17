@@ -1,0 +1,174 @@
+import Foundation
+import Observation
+
+/// The person's notes: a folder for each, named by its ID, with its `note.json` and the copies of its
+/// attachments. Typing is saved a moment after it stops; everything else at once.
+@MainActor @Observable
+public final class NoteStore {
+    /// `~/Library/Application Support/Tug/Notes`. Named after Tug, not the bundle ID, so that a new bundle
+    /// ID keeps the notes.
+    public nonisolated static var defaultFolder: URL {
+        URL.applicationSupportDirectory.appending(path: "Tug/Notes", directoryHint: .isDirectory)
+    }
+
+    public nonisolated static func noteFile(of id: Note.ID, in folder: URL) -> URL {
+        folder.appending(path: id.uuidString, directoryHint: .isDirectory).appending(path: "note.json", directoryHint: .notDirectory)
+    }
+
+    public let folder: URL
+    /// The note changed last first.
+    public private(set) var notes: [Note] = []
+    public private(set) var selection: Set<Note.ID> = []
+    public var search = ""
+    /// Notes whose `note.json` could not be read. Their folders stay as they are, and Tug never writes them.
+    public private(set) var unreadableCount = 0
+    /// Why the last save or delete failed.
+    public var saveError: String?
+
+    @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private let saveDelay: Duration
+    @ObservationIgnored private let onDelete: (Set<Note.ID>) -> Void
+    /// The notes with changes that wait for the timer.
+    @ObservationIgnored private var unsaved: Set<Note.ID> = []
+    @ObservationIgnored private var saveTimer: Task<Void, Never>?
+
+    /// `onDelete` gets the IDs of deleted notes, so that the app can take back their reminders.
+    public init(
+        folder: URL, now: @escaping () -> Date = Date.init, saveDelay: Duration = .seconds(1),
+        onDelete: @escaping (Set<Note.ID>) -> Void = { _ in }
+    ) {
+        self.folder = folder
+        self.now = now
+        self.saveDelay = saveDelay
+        self.onDelete = onDelete
+        load()
+    }
+
+    // MARK: What shows
+
+    /// The notes that match the search, the note changed last first.
+    public var shown: [Note] { notes.filter { $0.matches(search) } }
+
+    public func note(_ id: Note.ID) -> Note? { notes.first { $0.id == id } }
+
+    // MARK: Changes
+
+    /// Makes an empty note, writes it at once, and selects it.
+    @discardableResult
+    public func add() -> Note {
+        let note = Note(createdAt: wholeSeconds(now()))
+        notes.append(note)
+        sort()
+        write(note)
+        select([note.id])
+        return note
+    }
+
+    /// Changes the text of a note. It is saved after `saveDelay`, or at the next `flush()`.
+    public func setText(_ text: String, of id: Note.ID) {
+        guard let index = notes.firstIndex(where: { $0.id == id }), notes[index].text != text else { return }
+        notes[index].text = text
+        notes[index].changedAt = wholeSeconds(now())
+        sort()
+        unsaved.insert(id)
+        saveTimer?.cancel()
+        saveTimer = Task { [weak self, saveDelay] in
+            try? await Task.sleep(for: saveDelay)
+            guard !Task.isCancelled else { return }
+            self?.flush()
+        }
+    }
+
+    /// Selects these notes, and saves. The empty notes that lose the selection are deleted.
+    public func select(_ ids: Set<Note.ID>) {
+        let left = selection.subtracting(ids)
+        selection = ids
+        flush()
+        deleteEmpty(left)
+    }
+
+    /// For when the window closes: saves, and deletes the selected notes that are empty.
+    public func leave() {
+        flush()
+        deleteEmpty(selection)
+    }
+
+    /// Deletes notes and their folders, then tells `onDelete`.
+    public func delete(_ ids: Set<Note.ID>) {
+        guard !ids.isEmpty else { return }
+        notes.removeAll { ids.contains($0.id) }
+        selection.subtract(ids)
+        unsaved.subtract(ids)
+        for id in ids {
+            do {
+                try FileManager.default.removeItem(at: noteFolder(id))
+            } catch CocoaError.fileNoSuchFile {
+                // Gone already.
+            } catch {
+                saveError = error.localizedDescription
+            }
+        }
+        onDelete(ids)
+    }
+
+    /// Writes every change that waits. A note that could not be written waits for the next try.
+    public func flush() {
+        saveTimer?.cancel()
+        saveTimer = nil
+        unsaved = unsaved.filter { id in note(id).map { !write($0) } ?? false }
+    }
+
+    private func deleteEmpty(_ ids: Set<Note.ID>) {
+        delete(Set(notes.filter { ids.contains($0.id) && $0.isEmpty }.map(\.id)))
+    }
+
+    // MARK: The folder
+
+    private func noteFolder(_ id: Note.ID) -> URL {
+        folder.appending(path: id.uuidString, directoryHint: .isDirectory)
+    }
+
+    @discardableResult
+    private func write(_ note: Note) -> Bool {
+        do {
+            try FileManager.default.createDirectory(at: noteFolder(note.id), withIntermediateDirectories: true)
+            try note.encoded().write(to: Self.noteFile(of: note.id, in: folder), options: .atomic)
+            return true
+        } catch {
+            saveError = error.localizedDescription
+            return false
+        }
+    }
+
+    /// Reads the folder of each note. A missing `folder` means no notes yet.
+    private func load() {
+        let fileManager = FileManager.default
+        guard let entries = try? fileManager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return }
+
+        for entry in entries {
+            guard let id = UUID(uuidString: entry.lastPathComponent) else { continue }
+            let file = Self.noteFile(of: id, in: folder)
+            guard fileManager.fileExists(atPath: file.path) else { continue }
+            do {
+                notes.append(try Note.decode(Data(contentsOf: file)))
+            } catch {
+                unreadableCount += 1
+            }
+        }
+        sort()
+        // Left empty when Tug last quit.
+        delete(Set(notes.filter(\.isEmpty).map(\.id)))
+    }
+
+    private func sort() {
+        notes.sort { a, b in
+            if a.changedAt != b.changedAt { return a.changedAt > b.changedAt }
+            if a.createdAt != b.createdAt { return a.createdAt > b.createdAt }
+            return a.id.uuidString < b.id.uuidString
+        }
+    }
+
+    private func wholeSeconds(_ date: Date) -> Date {
+        Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down))
+    }
+}
