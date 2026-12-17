@@ -28,6 +28,22 @@ struct NotesWindow: View {
         } message: {
             Text(exporter.failure ?? "")
         }
+        // Here and not under a note: the person may have selected another note while the files copied.
+        .alert("Can’t attach some files", isPresented: Binding(get: { !notes.copyFailures.isEmpty }, set: { if !$0 { notes.copyFailures = [:] } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(copyFailureText)
+        }
+    }
+
+    /// For each note, its title, then one line for each file: its name and why it could not be attached.
+    private var copyFailureText: String {
+        notes.copyFailures
+            .map { id, failures in
+                let title = notes.note(id).map { "“\($0.title)”" } ?? "A deleted note"
+                return ([title] + failures.map { "\($0.fileName): \($0.reason)" }).joined(separator: "\n")
+            }
+            .joined(separator: "\n\n")
     }
 }
 
@@ -160,7 +176,6 @@ private struct NoteEditor: View {
     @Environment(ReminderStore.self) private var reminders
     let note: Note
     @State private var inserter = PromptInserter()
-    @State private var copier = AttachmentCopier()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -178,13 +193,14 @@ private struct NoteEditor: View {
                 focusOnAppear: note.isEmpty,
                 acceptsDrops: false
             )
-            NoteAttachmentsView(note: note, copier: copier)
+            NoteAttachmentsView(note: note)
         }
         .padding(20)
         .dropDestination(for: URL.self) { urls, _ in
             let files = urls.filter(\.isFileURL)
-            copier.add(files, to: note.id, in: notes)
-            return !files.isEmpty
+            guard !files.isEmpty else { return false }
+            Task { await notes.addAttachments(files, to: note.id) }
+            return true
         }
     }
 }

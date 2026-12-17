@@ -43,6 +43,11 @@ public final class NoteStore {
     public var saveError: String?
     /// The name of a note that a reminder asked for, and that is gone.
     public var notFound: String?
+    /// How many groups of files are still being copied into each note. The store keeps it, and not the
+    /// view, because the person may select another note while large files copy.
+    public private(set) var copying: [Note.ID: Int] = [:]
+    /// The files that could not be attached to each note, until the window has shown them.
+    public var copyFailures: [Note.ID: [CopyFailure]] = [:]
 
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let saveDelay: Duration
@@ -161,12 +166,14 @@ public final class NoteStore {
     }
 
     /// Copies files into the note, off the main thread and in the order given, and saves the note after
-    /// each copy. Folders are refused. Returns the files that could not be added, with the reason.
+    /// each copy. Folders are refused. Returns the files that could not be added, with the reason, and
+    /// keeps them in `copyFailures` too. `copying` counts the call while it runs.
     @discardableResult
     public func addAttachments(_ files: [URL], to id: Note.ID) async -> [CopyFailure] {
         guard note(id) != nil else {
             return files.map { CopyFailure(fileName: $0.lastPathComponent, reason: "The note was deleted.") }
         }
+        copying[id, default: 0] += 1
 
         // Every name is taken before the first copy starts. A file that a cut-short copy left in the
         // folder, which note.json doesn't list, holds its name too.
@@ -214,6 +221,9 @@ public final class NoteStore {
                 failures.append(CopyFailure(fileName: source.lastPathComponent, reason: error.localizedDescription))
             }
         }
+
+        copying[id] = copying[id].flatMap { $0 > 1 ? $0 - 1 : nil }
+        if !failures.isEmpty { copyFailures[id, default: []] += failures }
         return failures
     }
 

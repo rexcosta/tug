@@ -240,4 +240,21 @@ private final class Deleted { var ids: Set<Note.ID> = [] }
         #expect(await store.addAttachments([try file("crash.png", "whole")], to: note.id).isEmpty)
         #expect(store.note(note.id)?.attachments.map(\.fileName) == ["crash 2.png"])
     }
+
+    /// The person may select another note while large files copy: the window must still say what failed.
+    @Test func copyFailuresStayAfterThePersonLeavesTheNote() async throws {
+        let store = NoteStore(folder: folder)
+        let note = store.add()
+        store.setText("keep", of: note.id)
+        await store.addAttachments([sources.appending(path: "gone.txt")], to: note.id)
+        store.select([])
+        #expect(store.copyFailures[note.id]?.map(\.fileName) == ["gone.txt"])
+    }
+
+    @Test func theCountOfRunningCopiesEndsAtNothing() async throws {
+        let store = NoteStore(folder: folder)
+        let note = store.add()
+        await store.addAttachments([try file("a.txt")], to: note.id)
+        #expect(store.copying[note.id] == nil && store.copyFailures.isEmpty)
+    }
 }

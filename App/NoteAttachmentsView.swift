@@ -3,29 +3,11 @@ import DashboardCore
 import QuickLookThumbnailing
 import SwiftUI
 
-/// Copies files into a note in the background, for the drop on a note and for Add Files…, and keeps
-/// what the view shows meanwhile.
-@MainActor @Observable
-final class AttachmentCopier {
-    /// How many groups of files are still being copied.
-    private(set) var running = 0
-    var failures: [NoteStore.CopyFailure] = []
-
-    func add(_ files: [URL], to id: Note.ID, in notes: NoteStore) {
-        guard !files.isEmpty else { return }
-        running += 1
-        Task {
-            failures += await notes.addAttachments(files, to: id)
-            running -= 1
-        }
-    }
-}
-
-/// The attachments of one note, under its text: a picture of each, with its name and size.
+/// The attachments of one note, under its text: a picture of each, with its name and size. The Notes
+/// window says which files could not be attached.
 struct NoteAttachmentsView: View {
     @Environment(NoteStore.self) private var notes
     let note: Note
-    let copier: AttachmentCopier
     /// The attachment the person is asked about before it is removed.
     @State private var removing: NoteAttachment?
 
@@ -36,7 +18,7 @@ struct NoteAttachmentsView: View {
             HStack(spacing: 8) {
                 Text("Attachments").font(.headline)
                 Spacer()
-                if copier.running > 0 {
+                if notes.copying[note.id] != nil {
                     ProgressView().controlSize(.small)
                     Text("Copying files…").foregroundStyle(.secondary)
                 }
@@ -69,11 +51,6 @@ struct NoteAttachmentsView: View {
         } message: { _ in
             Text("Tug deletes its copy in the note.")
         }
-        .alert("Can’t attach some files", isPresented: Binding(get: { !copier.failures.isEmpty }, set: { if !$0 { copier.failures = [] } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(copier.failures.map { "\($0.fileName): \($0.reason)" }.joined(separator: "\n"))
-        }
     }
 
     private func chooseFiles() {
@@ -83,7 +60,8 @@ struct NoteAttachmentsView: View {
         panel.allowsMultipleSelection = true
         panel.prompt = "Add"
         guard panel.runModal() == .OK else { return }
-        copier.add(panel.urls, to: note.id, in: notes)
+        let files = panel.urls
+        Task { await notes.addAttachments(files, to: note.id) }
     }
 }
 
