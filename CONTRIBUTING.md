@@ -2,9 +2,8 @@
 
 ## What you need
 
-- macOS 14 or later
+- What Tug needs to run: see [Setup](docs/setup.md#what-you-need)
 - Xcode 27 or later
-- The GitHub CLI: `brew install gh`
 
 ## Build and test
 

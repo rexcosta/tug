@@ -7,10 +7,8 @@ When someone else's PR has had no activity for more than 48 hours, Tug can post 
 **Ping Reviewers…** shows in the details of a PR when:
 
 - you are not its author,
-- it had no activity for more than 48 hours at the last [refresh](refresh.md), and
+- it had no [activity](pull-requests.md#the-list) for more than 48 hours at the last [refresh](refresh.md), and
 - Tug has someone to mention.
-
-Activity is the newest of: the opening of the PR, its last commit, its comments, its reviews and the comments on its code, from anyone.
 
 ## Who Tug mentions
 
@@ -30,10 +28,10 @@ Tug never mentions bots, the author of the PR, or you.
 ## After a ping
 
 - The button gives way to **Pinged** and the time, such as "Pinged 5 min ago".
-- You can ping the same PR again after 2 days without activity. Your ping counts as activity too.
+- You can ping the same PR again after 48 hours without activity. Your ping counts as activity too.
 - If GitHub doesn't answer in time, Tug shows **Ping may have been sent**. The ping counts anyway, because it may have arrived: open the PR to check.
 - If the ping fails, Tug shows why, and you can try again.
 
 Tug remembers your pings for 2 days, also when you quit it.
 
-The ping is the only thing Tug writes to GitHub. When you run an [action](actions.md), Claude Code may write to GitHub too, if you let it.
+The ping is the only thing Tug writes to GitHub: see [Your data](your-data.md#what-tug-sends).
