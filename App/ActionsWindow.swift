@@ -165,9 +165,10 @@ struct PromptEditor: NSViewRepresentable {
     var acceptsDrops = true
 
     func makeNSView(context: Context) -> NSScrollView {
-        let scrollView = NSTextView.scrollableTextView()
+        let scrollView = PlainTextView.scrollableTextView()
         scrollView.borderType = .bezelBorder
-        let textView = scrollView.documentView as! NSTextView
+        let textView = scrollView.documentView as! PlainTextView
+        textView.acceptsDrops = acceptsDrops
         textView.isRichText = false
         textView.allowsUndo = true
         textView.isAutomaticQuoteSubstitutionEnabled = false
@@ -179,7 +180,6 @@ struct PromptEditor: NSViewRepresentable {
         textView.string = text
         textView.delegate = context.coordinator
         inserter.textView = textView
-        if !acceptsDrops { textView.unregisterDraggedTypes() }
         if focusOnAppear {
             // SwiftUI puts the view in its window after this returns.
             Task { @MainActor in textView.window?.makeFirstResponder(textView) }
