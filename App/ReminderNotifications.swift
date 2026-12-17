@@ -84,7 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         case NotificationScheduler.snooze:
             await reminders.snooze(id)
         case NotificationScheduler.openInBrowser:
-            if let subject { NSWorkspace.shared.open(subject.url) }
+            if let url = subject?.url { NSWorkspace.shared.open(url) }
             await reminders.setRead(true, id)
         case UNNotificationDefaultActionIdentifier:
             if let subject { dashboard.show(subject) }

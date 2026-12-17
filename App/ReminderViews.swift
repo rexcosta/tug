@@ -384,7 +384,7 @@ private struct ReminderDialogs: ViewModifier {
                 }
             }
             .alert("Can’t find \(dashboard.notFound?.name ?? "")", isPresented: isPresent($dashboard.notFound), presenting: dashboard.notFound) { subject in
-                Button("Open in Browser") { openURL(subject.url) }
+                if let url = subject.url { Button("Open in Browser") { openURL(url) } }
                 Button("OK", role: .cancel) {}
             } message: { subject in
                 Text(subject.number == nil

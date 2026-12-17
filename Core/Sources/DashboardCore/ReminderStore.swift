@@ -40,6 +40,8 @@ public final class ReminderStore {
 
     /// Why the last reminder could not be set.
     public var problem: Problem?
+    /// What the last reminder was about, so that the window it belongs to shows `problem`.
+    public private(set) var problemSubject: ReminderSubject?
     public var customizing: Customizing?
 
     /// The earliest first.
@@ -79,6 +81,7 @@ public final class ReminderStore {
     /// of the history, the reminder also takes the place of that entry.
     public func set(_ subject: ReminderSubject, at date: Date, replacing entry: Reminder.ID? = nil) async {
         problem = nil
+        problemSubject = subject
         // macOS keeps whole seconds.
         let reminder = Reminder(subject: subject, dueAt: Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down)))
 
@@ -118,6 +121,16 @@ public final class ReminderStore {
     public func remove(_ id: Reminder.ID) async {
         save(all.filter { $0.id != id })
         await scheduler.cancel([id])
+        _ = await arrange()
+    }
+
+    /// Removes every reminder of these subjects, to come and in the history, and takes back their
+    /// notifications. For a note that was deleted.
+    public func removeAll(of subjects: Set<ReminderSubject.ID>) async {
+        let gone = Set(all.filter { subjects.contains($0.subject.id) }.map(\.id))
+        guard !gone.isEmpty else { return }
+        save(all.filter { !gone.contains($0.id) })
+        await scheduler.cancel(gone)
         _ = await arrange()
     }
 

@@ -1,18 +1,39 @@
 import Foundation
 
-/// The PR or repository a reminder is about.
+/// The PR, repository or note a reminder is about.
 public struct ReminderSubject: Codable, Hashable, Identifiable, Sendable {
+    /// Empty for a note, as is `repo`.
     public var owner: String
     public var repo: String
     /// Nil for a whole repository.
     public var number: Int?
-    /// The title of the PR; nil for a repository.
+    /// The title of the PR, or of the note when the reminder was set; nil for a repository.
     public var title: String?
-    public var url: URL
+    /// Nil for a note.
+    public var url: URL?
+    /// The note, for a reminder about one.
+    public var note: UUID?
 
-    public var id: String { number.map { "\(owner)/\(repo)#\($0)" } ?? "\(owner)/\(repo)" }
-    /// What the person looks for: "app-ios #1831", or "app-ios".
-    public var name: String { number.map { "\(repo) #\($0)" } ?? repo }
+    public var id: String {
+        if let note { return Self.id(ofNote: note) }
+        return number.map { "\(owner)/\(repo)#\($0)" } ?? "\(owner)/\(repo)"
+    }
+
+    /// What the person looks for: "app-ios #1831", "app-ios", or the title of a note.
+    public var name: String {
+        if note != nil { return title ?? "New Note" }
+        return number.map { "\(repo) #\($0)" } ?? repo
+    }
+
+    /// "note:<UUID>". GitHub names can't hold a colon, so it never matches a PR or a repository.
+    public static func id(ofNote noteID: UUID) -> ID { "note:\(noteID.uuidString)" }
+
+    public init(_ note: Note) {
+        owner = ""
+        repo = ""
+        title = note.title
+        self.note = note.id
+    }
 
     public init(_ pr: PullRequest) {
         owner = pr.owner
