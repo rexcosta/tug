@@ -1,5 +1,7 @@
 # Your data
 
+Tug has no server and no account of its own. What it keeps stays on your Mac, and what it sends goes only to GitHub.
+
 ## What Tug keeps on your Mac
 
 Tug keeps these in its preferences, on your Mac only:
@@ -23,4 +25,4 @@ Nothing goes to iCloud, and Tug has no analytics.
 
 ## Actions
 
-When you run an [action](actions.md), its prompt waits in a temporary file that only you can read, until the script in Terminal reads and deletes it. Claude Code then works in your copy of the repository. What it sends follows its own settings. Tug writes nothing to GitHub for an action; Claude may, in Terminal, if you let it.
+When you run an [action](actions.md), Tug writes nothing to GitHub. Claude Code sends what its own settings allow, and writes to GitHub only if you let it. For the temporary file that holds the prompt, see [Safety](actions.md#safety).

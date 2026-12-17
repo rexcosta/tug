@@ -17,7 +17,7 @@ The list on the left has your actions, and the kind of each. To change the list:
 
 - Click **+** to make an action, and choose its kind: **Repository Action**, **Branch Action** or **Comment Action**.
 - Click **−** to delete the selected action. Tug asks first.
-- Right-click an action to **Duplicate** or **Delete** it.
+- Right-click an action and choose **Duplicate** or **Delete…**.
 - Drag the actions into the order you want. The **Run Action** menus use this order.
 
 Select an action to change it on the right:

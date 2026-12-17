@@ -46,7 +46,7 @@ Click the alarm clock in the toolbar. The panel has two tabs.
 **History** lists the reminders that went off in the last 90 days, the newest first.
 
 - The reminders in the history are unread until you open it. A dot marks them, and the toolbar counts them. While you have unread ones, the panel opens on the history.
-- Right-click a reminder to mark it as unread again.
+- Right-click a reminder and choose **Mark as Unread**, or **Mark as Read** if it is unread.
 - **Remind Again** gives a reminder a new time, and moves it back to **Upcoming**.
 - **Clear History** deletes the history.
 

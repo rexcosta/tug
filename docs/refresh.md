@@ -7,8 +7,8 @@ The title bar of the window says when Tug last read GitHub, such as "Updated 10:
 ## What a refresh reads
 
 - your login, and the organizations you belong to
-- the repositories of the selected account, apart from archived ones
-- the open PRs of each of these repositories: the 100 most recently updated ones, with their reviews, review requests, checks and recent comments
+- the [repositories](accounts.md#what-an-account-shows) of the selected account
+- the open PRs of each of these repositories, up to a [limit](pull-requests.md#the-list), with their reviews, review requests, checks and recent comments
 
 Tug reads 6 repositories at a time, because GitHub limits clients that ask for too much at once. It reads all the comments of a PR when you open its details: see [Comments](pull-requests.md#comments).
 

@@ -6,7 +6,7 @@ The middle column lists the open PRs of the selected [repository](repositories.m
 
 The PRs where you are the author or a [reviewer](repositories.md#highlights) come first, under **With you**. The others follow under **Other open PRs**, or **Open PRs** when none is with you.
 
-In each group, drafts come last. The others are ordered by their latest activity, newest first. Activity is the newest of: the opening of the PR, its last commit, its comments, its reviews and the comments on its code.
+In each group, drafts come last. The others are ordered by their latest activity, newest first. Activity is the newest of: the opening of the PR, its last commit, its comments, its reviews and the comments on its code, from anyone.
 
 Each row shows:
 

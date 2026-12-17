@@ -20,8 +20,8 @@ Also see [keyboard shortcuts and menus](docs/keyboard-shortcuts.md) and [your da
 ## Requirements
 
 - macOS 14 or later
-- `gh`: `brew install gh`. Tug checks for it at launch, and can log you in.
-- Claude Code, for actions only: `curl -fsSL https://claude.ai/install.sh | bash`, or one of the [other ways to install it](https://code.claude.com/docs/en/setup). Tug checks for it when you open Actions.
+- The GitHub CLI (`gh`): see [Setup](docs/setup.md#what-you-need)
+- Claude Code, for actions only: see [Actions](docs/actions.md#what-you-need)
 - Xcode 27 or later, to build it
 
 ## Build and run

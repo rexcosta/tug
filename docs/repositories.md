@@ -30,7 +30,7 @@ To unpin it, click the pin again or choose **Unpin**. Each account has its own p
 ## What a row shows
 
 - The name of the repository.
-- A warning triangle when Tug couldn't read its PRs at the last [refresh](refresh.md). Hold the pointer over it to see why. The PRs it read before stay.
+- A warning triangle when Tug couldn't read its PRs at the last refresh: see [When a refresh fails](refresh.md#when-a-refresh-fails).
 - An alarm clock when it has a [reminder](reminders.md).
 - The number of open PRs.
 
