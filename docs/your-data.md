@@ -12,6 +12,8 @@ Tug keeps these in its preferences, on your Mac only:
 - your actions, and the folder of each repository for actions
 - which sections of the sidebar are open
 
+Your [notes](notes.md) and their attachments are files in `~/Library/Application Support/Tug/Notes`, not in the preferences. Deleting a note deletes its files. An [export](notes.md#export-notes) writes a zip file where you choose, and that is the only way notes leave this folder.
+
 The data of PRs and comments stays in memory, and is gone when you quit Tug. `gh` keeps the login: Tug never sees your password or token.
 
 Nothing goes to iCloud, and Tug has no analytics.
