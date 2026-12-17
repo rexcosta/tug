@@ -231,4 +231,13 @@ private final class Deleted { var ids: Set<Note.ID> = [] }
         store.delete([note.id])
         #expect(!FileManager.default.fileExists(atPath: folder.appending(path: note.id.uuidString).path))
     }
+
+    /// A copy that a quit or a crash cut short leaves a file that note.json doesn't list.
+    @Test func aFileLeftInTheFolderKeepsItsName() async throws {
+        let store = NoteStore(folder: folder)
+        let note = store.add()
+        try write("partial", to: NoteStore.attachmentFile("crash.png", of: note.id, in: folder))
+        #expect(await store.addAttachments([try file("crash.png", "whole")], to: note.id).isEmpty)
+        #expect(store.note(note.id)?.attachments.map(\.fileName) == ["crash 2.png"])
+    }
 }

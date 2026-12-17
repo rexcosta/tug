@@ -168,7 +168,9 @@ public final class NoteStore {
             return files.map { CopyFailure(fileName: $0.lastPathComponent, reason: "The note was deleted.") }
         }
 
-        // Every name is taken before the first copy starts.
+        // Every name is taken before the first copy starts. A file that a cut-short copy left in the
+        // folder, which note.json doesn't list, holds its name too.
+        let leftInFolder = (try? FileManager.default.contentsOfDirectory(atPath: attachmentsFolder(id).path)) ?? []
         var failures: [CopyFailure] = []
         var copies: [(source: URL, name: String)] = []
         for file in files {
@@ -176,7 +178,7 @@ public final class NoteStore {
                 failures.append(CopyFailure(fileName: file.lastPathComponent, reason: "Folders can’t be attached."))
                 continue
             }
-            let taken = Set(note(id)?.attachments.map(\.fileName) ?? []).union(reserved[id, default: []])
+            let taken = Set(note(id)?.attachments.map(\.fileName) ?? []).union(reserved[id, default: []]).union(leftInFolder)
             let name = uniqueFileName(file.lastPathComponent, taken: taken)
             reserved[id, default: []].insert(name)
             copies.append((file, name))
@@ -238,6 +240,10 @@ public final class NoteStore {
 
     private func noteFolder(_ id: Note.ID) -> URL {
         folder.appending(path: id.uuidString, directoryHint: .isDirectory)
+    }
+
+    private func attachmentsFolder(_ id: Note.ID) -> URL {
+        noteFolder(id).appending(path: "attachments", directoryHint: .isDirectory)
     }
 
     @discardableResult
