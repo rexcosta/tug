@@ -18,6 +18,7 @@ struct ActionsWindow: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .attachesWindowOpener()
         .task { await claude.check() }
     }
 }

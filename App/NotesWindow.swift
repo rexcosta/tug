@@ -16,6 +16,7 @@ struct NotesWindow: View {
             NoteDetail()
         }
         .onDisappear { notes.leave() }
+        .attachesWindowOpener()
         .reminderDialogs(reminders, for: .notes)
         .noteNotFoundAlert(notes)
         .alert("Can’t save the note", isPresented: Binding(get: { notes.saveError != nil }, set: { if !$0 { notes.saveError = nil } })) {

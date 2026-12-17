@@ -34,6 +34,7 @@ struct TugApp: App {
             ActionsWindow()
                 .environment(delegate.actions)
                 .environment(delegate.claude)
+                .environment(delegate.windows)
                 .frame(minWidth: 680, minHeight: 420)
         }
         .defaultSize(width: 860, height: 560)

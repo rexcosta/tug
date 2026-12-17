@@ -22,3 +22,20 @@ final class WindowOpener {
         }
     }
 }
+
+extension View {
+    /// Gives the window's `openWindow` to `WindowOpener`. Every window does, because macOS may reopen
+    /// any one of them alone, such as only the Notes window after a restart.
+    func attachesWindowOpener() -> some View {
+        modifier(AttachesWindowOpener())
+    }
+}
+
+private struct AttachesWindowOpener: ViewModifier {
+    @Environment(WindowOpener.self) private var windows
+    @Environment(\.openWindow) private var openWindow
+
+    func body(content: Content) -> some View {
+        content.onAppear { windows.attach(openWindow) }
+    }
+}

@@ -4,8 +4,6 @@ import SwiftUI
 struct ContentView: View {
     @Environment(DashboardStore.self) private var store
     @Environment(ReminderStore.self) private var reminders
-    @Environment(WindowOpener.self) private var windows
-    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         Group {
@@ -27,7 +25,7 @@ struct ContentView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // Lets a click on a notification open a window, also one that waited for this window.
-        .onAppear { windows.attach(openWindow) }
+        .attachesWindowOpener()
         .task { await store.keepFresh() }
         .task { await reminders.keepSynced() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
