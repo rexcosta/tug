@@ -161,6 +161,8 @@ struct PromptEditor: NSViewRepresentable {
     let inserter: PromptInserter
     /// Puts the cursor in the text once the view is in a window, as for a new note.
     var focusOnAppear = false
+    /// False lets dropped files reach the view around it: a text view would type their paths instead.
+    var acceptsDrops = true
 
     func makeNSView(context: Context) -> NSScrollView {
         let scrollView = NSTextView.scrollableTextView()
@@ -177,6 +179,7 @@ struct PromptEditor: NSViewRepresentable {
         textView.string = text
         textView.delegate = context.coordinator
         inserter.textView = textView
+        if !acceptsDrops { textView.unregisterDraggedTypes() }
         if focusOnAppear {
             // SwiftUI puts the view in its window after this returns.
             Task { @MainActor in textView.window?.makeFirstResponder(textView) }

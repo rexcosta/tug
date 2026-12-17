@@ -130,17 +130,28 @@ private struct NoteDetail: View {
     }
 }
 
+/// The text of one note, with its attachments under it. Files dropped anywhere on it are attached.
 private struct NoteEditor: View {
     @Environment(NoteStore.self) private var notes
     let note: Note
     @State private var inserter = PromptInserter()
+    @State private var copier = AttachmentCopier()
 
     var body: some View {
-        PromptEditor(
-            text: Binding(get: { notes.note(note.id)?.text ?? "" }, set: { notes.setText($0, of: note.id) }),
-            inserter: inserter,
-            focusOnAppear: note.isEmpty
-        )
+        VStack(alignment: .leading, spacing: 16) {
+            PromptEditor(
+                text: Binding(get: { notes.note(note.id)?.text ?? "" }, set: { notes.setText($0, of: note.id) }),
+                inserter: inserter,
+                focusOnAppear: note.isEmpty,
+                acceptsDrops: false
+            )
+            NoteAttachmentsView(note: note, copier: copier)
+        }
         .padding(20)
+        .dropDestination(for: URL.self) { urls, _ in
+            let files = urls.filter(\.isFileURL)
+            copier.add(files, to: note.id, in: notes)
+            return !files.isEmpty
+        }
     }
 }
