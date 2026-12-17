@@ -5,6 +5,8 @@ import UserNotifications
 /// Shows reminders as macOS notifications, which also come while the app is closed.
 struct NotificationScheduler: ReminderScheduler {
     static let category = "reminder"
+    /// For a note, which has nothing to open in the browser.
+    static let noteCategory = "note-reminder"
     static let openInBrowser = "open-in-browser"
     static let snooze = "snooze"
     private static let subjectKey = "subject"
@@ -19,9 +21,14 @@ struct NotificationScheduler: ReminderScheduler {
         let subject = reminder.subject
         let content = UNMutableNotificationContent()
         content.title = "Look at \(subject.name)"
-        content.body = subject.title.map { oneLine($0) } ?? "\(subject.owner)/\(subject.repo)"
+        if subject.note == nil {
+            content.body = subject.title.map { oneLine($0) } ?? "\(subject.owner)/\(subject.repo)"
+            content.categoryIdentifier = Self.category
+        } else {
+            content.body = "A note in Tug"
+            content.categoryIdentifier = Self.noteCategory
+        }
         content.sound = .default
-        content.categoryIdentifier = Self.category
         content.userInfo = [Self.subjectKey: try JSONEncoder().encode(subject)]
 
         try await center.add(UNNotificationRequest(identifier: reminder.id, content: content, trigger: Self.trigger(at: reminder.dueAt)))
@@ -61,6 +68,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     let folders = FolderLinks()
     let comments = CommentsStore(client: .live)
     lazy var runner = ActionRunner(claude: claude, folders: folders, comments: comments)
+    /// A deleted note takes its reminders with it.
+    lazy var notes = NoteStore(folder: NoteStore.defaultFolder, onDelete: { [reminders] ids in
+        Task { await reminders.removeAll(of: Set(ids.map(ReminderSubject.id(ofNote:)))) }
+    })
+    let windows = WindowOpener()
+    let exporter = NoteExporter()
+
+    /// What was typed in the last second of a note.
+    func applicationWillTerminate(_ notification: Notification) {
+        notes.flush()
+    }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         // The files of runs that Terminal never started, as after a crash.
@@ -76,6 +94,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 ],
                 intentIdentifiers: []
             ),
+            UNNotificationCategory(
+                identifier: NotificationScheduler.noteCategory,
+                actions: [UNNotificationAction(identifier: NotificationScheduler.snooze, title: "Remind Me in 1 Hour")],
+                intentIdentifiers: []
+            ),
         ])
     }
 
@@ -83,11 +106,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         switch action {
         case NotificationScheduler.snooze:
             await reminders.snooze(id)
+            // A note's message shows in the Notes window.
+            if reminders.problem != nil, subject?.note != nil { windows.open("notes") }
         case NotificationScheduler.openInBrowser:
-            if let subject { NSWorkspace.shared.open(subject.url) }
+            if let url = subject?.url { NSWorkspace.shared.open(url) }
             await reminders.setRead(true, id)
         case UNNotificationDefaultActionIdentifier:
-            if let subject { dashboard.show(subject) }
+            if let subject, let note = subject.note {
+                notes.reveal(note, name: subject.name)
+                windows.open("notes")
+            } else if let subject {
+                dashboard.show(subject)
+            }
             await reminders.setRead(true, id)
         default:
             break

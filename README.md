@@ -12,6 +12,7 @@ Tug gets everything through the [GitHub CLI](https://cli.github.com) (`gh`) and 
 - **[Pull requests](docs/pull-requests.md):** each with its review status, checks and comments. Yours come first, drafts last.
 - **[Ping reviewers](docs/ping-reviewers.md):** on someone else's PR with no activity for more than 48 hours, post a comment that mentions its reviewers. Tug shows the comment and asks first.
 - **[Reminders](docs/reminders.md):** get a Mac notification to look at a PR or repository later.
+- **[Notes](docs/notes.md):** keep notes with attached files, set reminders on them, and export some or all of them as a zip file.
 - **[Actions](docs/actions.md):** run Claude Code on a repository, the branch of a PR, or a comment, with prompts you write once.
 - **[Refresh](docs/refresh.md):** every 5 minutes, or with ⌘R. If a refresh fails, the last data stays.
 
@@ -40,7 +41,7 @@ Don't run Tug from a temporary folder such as `/tmp`. macOS refuses its notifica
 ## Code
 
 - `App`: the SwiftUI views and the Mac notifications
-- `Core`: a Swift package with the rules, the queries to GitHub, the reminders, the actions and the state of the window
+- `Core`: a Swift package with the rules, the queries to GitHub, the reminders, the notes, the actions and the state of the window
 - [gh-wrapper](https://github.com/rexcosta/gh-wrapper): the Swift package that runs `gh`. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
 - `docs`: the description of each feature
 

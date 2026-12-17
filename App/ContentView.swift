@@ -24,6 +24,8 @@ struct ContentView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Lets a click on a notification open a window, also one that waited for this window.
+        .attachesWindowOpener()
         .task { await store.keepFresh() }
         .task { await reminders.keepSynced() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -66,9 +68,16 @@ private struct DashboardView: View {
         }
         .navigationTitle(store.selectedRepository?.name ?? "Tug")
         .navigationSubtitle(store.snapshot.map { "Updated \(clockTime($0.fetchedAt))" } ?? "")
-        .reminderDialogs(reminders, store)
+        .reminderDialogs(reminders, for: .dashboard)
+        .notFoundAlert(store)
         .actionDialogs(runner)
         .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { openWindow(id: "notes") } label: {
+                    Label("Notes", systemImage: "note.text")
+                }
+                .help("Notes (⇧⌘N)")
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button { openWindow(id: "actions") } label: {
                     Label("Actions", systemImage: "terminal")

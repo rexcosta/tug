@@ -10,7 +10,7 @@ The window has three columns:
 2. The open [pull requests](pull-requests.md) of the repository you selected.
 3. The details of the PR you selected: its checks and comments, and buttons to open it in the browser, [remind you](reminders.md) of it, [run an action](actions.md) on it or [ping its reviewers](ping-reviewers.md).
 
-The toolbar has **Actions**, the alarm clock of your **Reminders**, and **Refresh**.
+The toolbar has **Notes**, **Actions**, the alarm clock of your **Reminders**, and **Refresh**.
 
 ## Features
 
@@ -22,6 +22,7 @@ The toolbar has **Actions**, the alarm clock of your **Reminders**, and **Refres
 | [Pull requests](pull-requests.md) | The list of open PRs, and the details of each, with its checks and comments |
 | [Ping reviewers](ping-reviewers.md) | A comment that reminds the reviewers of a PR that waits |
 | [Reminders](reminders.md) | Mac notifications to look at a PR or repository later |
+| [Notes](notes.md) | Notes with attachments and reminders, and how to export them |
 | [Actions](actions.md) | Prompts you write once and run with Claude Code |
 | [Refresh](refresh.md) | When Tug reads GitHub again, and what happens when that fails |
 | [Keyboard shortcuts and menus](keyboard-shortcuts.md) | Every shortcut, and the commands in each menu |

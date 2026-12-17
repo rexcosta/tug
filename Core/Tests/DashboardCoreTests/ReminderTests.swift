@@ -382,3 +382,46 @@ private let firstSoon = "your-org/app-ios#1@1792760400", firstLater = "your-org/
         #expect(scheduler.shown == [secondLater])
     }
 }
+
+@MainActor
+@Suite struct NoteReminderTests {
+    private let scheduler = FakeScheduler()
+    private let defaults = MemoryDefaults()
+    private let clock = Clock()
+    private let note = ReminderSubject(Note(text: "Release checklist", createdAt: at("2026-10-23T09:00:00Z")))
+
+    private func makeStore() -> ReminderStore {
+        ReminderStore(scheduler: scheduler, defaults: defaults, now: { [clock] in clock.now })
+    }
+
+    @Test func aNoteHasAnIDThatNoPROrRepositoryCanHave() throws {
+        let id = try #require(note.note)
+        #expect(note.id == "note:\(id.uuidString)" && note.id == ReminderSubject.id(ofNote: id))
+        #expect(note.name == "Release checklist" && note.url == nil)
+    }
+
+    @Test func aNoteReminderComesBackAtTheNextStart() async {
+        await makeStore().set(note, at: soon)
+        #expect(makeStore().upcoming.map(\.subject) == [note])
+    }
+
+    @Test func removingASubjectTakesItsRemindersFromEverywhere() async {
+        let store = makeStore()
+        await store.set(note, at: soon)
+        clock.now = soon.addingTimeInterval(60)
+        scheduler.goOff([Reminder(subject: note, dueAt: soon).id])
+        await store.sync()
+        await store.set(note, at: later)
+        await store.set(first, at: later)
+        await store.removeAll(of: [note.id])
+        #expect(store.upcoming.map(\.subject) == [first] && store.history.isEmpty)
+        #expect(scheduler.ids == [firstLater] && scheduler.shown.isEmpty)
+    }
+
+    @Test func aProblemNamesItsSubject() async {
+        scheduler.isAllowed = false
+        let store = makeStore()
+        await store.set(note, at: soon)
+        #expect(store.problem == .notAllowed && store.problemSubject == note)
+    }
+}

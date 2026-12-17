@@ -2,12 +2,6 @@ import Foundation
 import Testing
 @testable import DashboardCore
 
-private func temporaryFolder() throws -> URL {
-    let url = FileManager.default.temporaryDirectory.appending(path: "TerminalScriptTests-\(UUID().uuidString)")
-    try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-    return url
-}
-
 private func permissions(_ url: URL) throws -> Int {
     try (FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? NSNumber)?.intValue ?? -1
 }

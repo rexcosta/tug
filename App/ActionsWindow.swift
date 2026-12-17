@@ -18,6 +18,7 @@ struct ActionsWindow: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .attachesWindowOpener()
         .task { await claude.check() }
     }
 }
@@ -159,11 +160,16 @@ final class PromptInserter {
 struct PromptEditor: NSViewRepresentable {
     @Binding var text: String
     let inserter: PromptInserter
+    /// Puts the cursor in the text once the view is in a window, as for a new note.
+    var focusOnAppear = false
+    /// False lets dropped files reach the view around it: a text view would type their paths instead.
+    var acceptsDrops = true
 
     func makeNSView(context: Context) -> NSScrollView {
-        let scrollView = NSTextView.scrollableTextView()
+        let scrollView = PlainTextView.scrollableTextView()
         scrollView.borderType = .bezelBorder
-        let textView = scrollView.documentView as! NSTextView
+        let textView = scrollView.documentView as! PlainTextView
+        textView.acceptsDrops = acceptsDrops
         textView.isRichText = false
         textView.allowsUndo = true
         textView.isAutomaticQuoteSubstitutionEnabled = false
@@ -175,6 +181,10 @@ struct PromptEditor: NSViewRepresentable {
         textView.string = text
         textView.delegate = context.coordinator
         inserter.textView = textView
+        if focusOnAppear {
+            // SwiftUI puts the view in its window after this returns.
+            Task { @MainActor in textView.window?.makeFirstResponder(textView) }
+        }
         return scrollView
     }
 
