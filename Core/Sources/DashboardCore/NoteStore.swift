@@ -41,6 +41,8 @@ public final class NoteStore {
     public private(set) var unreadableCount = 0
     /// Why the last save or delete failed.
     public var saveError: String?
+    /// The name of a note that a reminder asked for, and that is gone.
+    public var notFound: String?
 
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let saveDelay: Duration
@@ -96,6 +98,17 @@ public final class NoteStore {
             guard !Task.isCancelled else { return }
             self?.flush()
         }
+    }
+
+    /// Shows a note for its reminder: clears the search, so that the note shows, and selects only it.
+    /// For a note that is gone, sets `notFound` to the name the reminder knows.
+    public func reveal(_ id: Note.ID, name: String) {
+        guard note(id) != nil else {
+            notFound = name
+            return
+        }
+        search = ""
+        select([id])
     }
 
     /// Selects these notes, and saves. The empty notes that lose the selection are deleted.

@@ -5,6 +5,7 @@ import SwiftUI
 
 /// The times a reminder can have. The store is passed in, because the menu bar has no environment.
 struct ReminderTimes: View {
+    @Environment(\.openWindow) private var openWindow
     let reminders: ReminderStore
     let subject: ReminderSubject
     /// The entry of the history that the new reminder takes the place of.
@@ -14,13 +15,25 @@ struct ReminderTimes: View {
 
     var body: some View {
         ForEach(ReminderPreset.allCases, id: \.self) { preset in
-            Button(preset.title) { Task { await reminders.set(subject, preset, replacing: replacing) } }
+            Button(preset.title) {
+                Task {
+                    await reminders.set(subject, preset, replacing: replacing)
+                    if reminders.problem != nil { showNotesWindowForNote() }
+                }
+            }
         }
         Divider()
         Button("Custom…") {
             willCustomize()
             reminders.customizing = .init(subject, replacing: replacing)
+            showNotesWindowForNote()
         }
+    }
+
+    /// The sheet and the messages of a note's reminder show in the Notes window, also when the person
+    /// asked from the reminders panel or the window was closed.
+    private func showNotesWindowForNote() {
+        if subject.note != nil { openWindow(id: "notes") }
     }
 }
 
@@ -100,7 +113,8 @@ struct CustomReminderSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Remind Me About \(subject.name)").font(.headline)
-                if let title = subject.title {
+                // A note's title is its name already.
+                if subject.note == nil, let title = subject.title {
                     Text(oneLine(title)).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
@@ -219,7 +233,7 @@ struct RemindersPanel: View {
             Divider()
             switch tab {
             case .upcoming:
-                ReminderList(reminders: reminders.upcoming, emptyTitle: "No reminders", emptyText: "Right-click a PR or a repository and choose Remind Me.") {
+                ReminderList(reminders: reminders.upcoming, emptyTitle: "No reminders", emptyText: "Right-click a PR, a repository or a note and choose Remind Me.") {
                     UpcomingRow(reminder: $0, close: close)
                 }
             case .history:
@@ -328,21 +342,23 @@ private struct HistoryRow: View {
     }
 }
 
-/// What a reminder is about, and when. A click shows it in the window.
+/// What a reminder is about, and when. A click shows it: a PR or repository in the dashboard, a note in
+/// the Notes window.
 private struct ReminderSummary: View {
     @Environment(DashboardStore.self) private var dashboard
+    @Environment(NoteStore.self) private var notes
+    @Environment(\.openWindow) private var openWindow
     let reminder: Reminder
     var state: String?
     let close: () -> Void
 
+    private var subject: ReminderSubject { reminder.subject }
+
     var body: some View {
-        Button {
-            close()
-            dashboard.show(reminder.subject)
-        } label: {
+        Button(action: show) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(reminder.subject.name).font(.body.weight(.medium)).lineLimit(1)
-                Text(reminder.subject.title.map { oneLine($0) } ?? "Repository of \(reminder.subject.owner)").lineLimit(1)
+                Text(name).font(.body.weight(.medium)).lineLimit(1)
+                Text(detail).lineLimit(1)
                 Text(reminderTime(reminder.dueAt)).foregroundStyle(.secondary)
             }
             .font(.callout)
@@ -350,29 +366,65 @@ private struct ReminderSummary: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .help("Show \(reminder.subject.id)")
+        .help(subject.note == nil ? "Show \(subject.id)" : "Show the note")
         .accessibilityValue(state ?? "")
+    }
+
+    /// A note shows the title it has now, which may differ from the one the reminder saved.
+    private var name: String { subject.note.flatMap { notes.note($0)?.title } ?? subject.name }
+
+    private var detail: String {
+        if subject.note != nil { return "Note" }
+        return subject.title.map { oneLine($0) } ?? "Repository of \(subject.owner)"
+    }
+
+    private func show() {
+        close()
+        if let note = subject.note {
+            notes.reveal(note, name: subject.name)
+            openWindow(id: "notes")
+        } else {
+            dashboard.show(subject)
+        }
     }
 }
 
 // MARK: - What can go wrong
 
+/// The window that shows the sheet and the messages of a reminder: the Notes window for a note, the
+/// dashboard for a PR or a repository. Never both, because the store has one of each at a time.
+enum ReminderWindow {
+    case dashboard, notes
+
+    func shows(_ subject: ReminderSubject) -> Bool { (subject.note != nil) == (self == .notes) }
+}
+
 extension View {
-    /// The sheet and the messages of reminders, for the window they belong to.
-    func reminderDialogs(_ reminders: ReminderStore, _ dashboard: DashboardStore) -> some View {
-        modifier(ReminderDialogs(reminders: reminders, dashboard: dashboard))
+    /// The sheet and the messages of the reminders that belong to this window.
+    func reminderDialogs(_ reminders: ReminderStore, for window: ReminderWindow) -> some View {
+        modifier(ReminderDialogs(reminders: reminders, window: window))
+    }
+
+    /// The message for a PR or a repository that a reminder asked for, and that the dashboard doesn't have.
+    func notFoundAlert(_ dashboard: DashboardStore) -> some View {
+        modifier(NotFoundAlert(dashboard: dashboard))
+    }
+
+    /// The message for a note that a reminder asked for, and that is gone.
+    func noteNotFoundAlert(_ notes: NoteStore) -> some View {
+        modifier(NoteNotFoundAlert(notes: notes))
     }
 }
 
 private struct ReminderDialogs: ViewModifier {
     @Environment(\.openURL) private var openURL
     @Bindable var reminders: ReminderStore
-    @Bindable var dashboard: DashboardStore
+    let window: ReminderWindow
 
     func body(content: Content) -> some View {
         content
-            .sheet(item: $reminders.customizing) { CustomReminderSheet(request: $0) }
-            .alert(problemTitle, isPresented: isPresent($reminders.problem), presenting: reminders.problem) { problem in
+            .sheet(item: customizing) { CustomReminderSheet(request: $0) }
+            .alert(problemTitle, isPresented: showsProblem, presenting: reminders.problem) { problem in
                 if problem == .notAllowed {
                     Button("Open System Settings") { openURL(Self.notificationSettings) }
                     Button("Cancel", role: .cancel) {}
@@ -383,7 +435,44 @@ private struct ReminderDialogs: ViewModifier {
                 case .failed(let reason): Text(reason)
                 }
             }
-            .alert("Can’t find \(dashboard.notFound?.name ?? "")", isPresented: isPresent($dashboard.notFound), presenting: dashboard.notFound) { subject in
+    }
+
+    /// The custom time the person asked for, when it belongs to this window.
+    private var customizing: Binding<ReminderStore.Customizing?> {
+        Binding(
+            get: { reminders.customizing.flatMap { window.shows($0.subject) ? $0 : nil } },
+            set: { reminders.customizing = $0 }
+        )
+    }
+
+    /// A problem without a subject belongs to the dashboard.
+    private var showsProblem: Binding<Bool> {
+        Binding(
+            get: { reminders.problem != nil && (reminders.problemSubject.map(window.shows) ?? (window == .dashboard)) },
+            set: { if !$0 { reminders.problem = nil } }
+        )
+    }
+
+    private var problemTitle: String {
+        reminders.problem == .notAllowed ? "Reminders need notifications" : "Can’t set the reminder"
+    }
+
+    private static var notificationSettings: URL {
+        URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(Bundle.main.bundleIdentifier ?? "")")!
+    }
+}
+
+private struct NotFoundAlert: ViewModifier {
+    @Environment(\.openURL) private var openURL
+    @Bindable var dashboard: DashboardStore
+
+    func body(content: Content) -> some View {
+        content
+            .alert(
+                "Can’t find \(dashboard.notFound?.name ?? "")",
+                isPresented: Binding(get: { dashboard.notFound != nil }, set: { if !$0 { dashboard.notFound = nil } }),
+                presenting: dashboard.notFound
+            ) { subject in
                 if let url = subject.url { Button("Open in Browser") { openURL(url) } }
                 Button("OK", role: .cancel) {}
             } message: { subject in
@@ -392,17 +481,22 @@ private struct ReminderDialogs: ViewModifier {
                     : "It isn’t among the open PRs of \(subject.repo). It may be merged or closed.")
             }
     }
+}
 
-    private var problemTitle: String {
-        reminders.problem == .notAllowed ? "Reminders need notifications" : "Can’t set the reminder"
-    }
+private struct NoteNotFoundAlert: ViewModifier {
+    @Bindable var notes: NoteStore
 
-    private func isPresent<Value>(_ value: Binding<Value?>) -> Binding<Bool> {
-        Binding(get: { value.wrappedValue != nil }, set: { if !$0 { value.wrappedValue = nil } })
-    }
-
-    private static var notificationSettings: URL {
-        URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(Bundle.main.bundleIdentifier ?? "")")!
+    func body(content: Content) -> some View {
+        content
+            .alert(
+                "Can’t find the note",
+                isPresented: Binding(get: { notes.notFound != nil }, set: { if !$0 { notes.notFound = nil } }),
+                presenting: notes.notFound
+            ) { _ in
+                Button("OK", role: .cancel) {}
+            } message: { name in
+                Text("“\(name)” may have been deleted.")
+            }
     }
 }
 

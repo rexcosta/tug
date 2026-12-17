@@ -130,6 +130,22 @@ private final class Deleted { var ids: Set<Note.ID> = [] }
         let empty = makeStore().add()
         #expect(makeStore().note(empty.id) == nil && deleted.ids == [empty.id])
     }
+
+    @Test func revealingANoteClearsTheSearchAndSelectsIt() {
+        let store = makeStore()
+        let a = store.add()
+        store.setText("a", of: a.id)
+        store.setText("b", of: store.add().id)
+        store.search = "b"
+        store.reveal(a.id, name: "a")
+        #expect(store.search.isEmpty && store.selection == [a.id] && store.notFound == nil)
+    }
+
+    @Test func revealingANoteThatIsGoneSaysSo() {
+        let store = makeStore()
+        store.reveal(UUID(), name: "Old plan")
+        #expect(store.notFound == "Old plan")
+    }
 }
 
 @MainActor @Suite struct NoteAttachmentTests {

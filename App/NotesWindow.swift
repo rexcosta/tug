@@ -5,6 +5,7 @@ import SwiftUI
 /// works while the dashboard shows the setup steps.
 struct NotesWindow: View {
     @Environment(NoteStore.self) private var notes
+    @Environment(ReminderStore.self) private var reminders
 
     var body: some View {
         NavigationSplitView {
@@ -14,6 +15,8 @@ struct NotesWindow: View {
             NoteDetail()
         }
         .onDisappear { notes.leave() }
+        .reminderDialogs(reminders, for: .notes)
+        .noteNotFoundAlert(notes)
         .alert("Can’t save the note", isPresented: isPresent(notes.saveError)) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -28,6 +31,7 @@ struct NotesWindow: View {
 
 private struct NoteList: View {
     @Environment(NoteStore.self) private var notes
+    @Environment(ReminderStore.self) private var reminders
     /// The notes the person is asked about before they are deleted.
     @State private var deleting: Set<Note.ID> = []
 
@@ -41,6 +45,9 @@ private struct NoteList: View {
         }
         .searchable(text: $notes.search, placement: .sidebar)
         .contextMenu(forSelectionType: Note.ID.self) { ids in
+            if ids.count == 1, let id = ids.first, let note = notes.note(id) {
+                Menu("Remind Me") { ReminderMenuItems(reminders: reminders, subject: ReminderSubject(note)) }
+            }
             if !ids.isEmpty {
                 Button("Delete…", role: .destructive) { deleting = ids }
             }
@@ -107,6 +114,7 @@ private struct NoteRow: View {
                     .help(count == 1 ? "1 attachment" : "\(count) attachments")
                     .accessibilityLabel(count == 1 ? "1 attachment" : "\(count) attachments")
             }
+            ReminderMark(id: ReminderSubject.id(ofNote: note.id))
         }
     }
 }
@@ -133,12 +141,21 @@ private struct NoteDetail: View {
 /// The text of one note, with its attachments under it. Files dropped anywhere on it are attached.
 private struct NoteEditor: View {
     @Environment(NoteStore.self) private var notes
+    @Environment(ReminderStore.self) private var reminders
     let note: Note
     @State private var inserter = PromptInserter()
     @State private var copier = AttachmentCopier()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 8) {
+                Spacer()
+                if let status = reminderStatus(of: ReminderSubject.id(ofNote: note.id), in: reminders) {
+                    Text(status).foregroundStyle(.secondary)
+                }
+                RemindMenu(reminders: reminders, subject: ReminderSubject(note))
+                    .fixedSize()
+            }
             PromptEditor(
                 text: Binding(get: { notes.note(note.id)?.text ?? "" }, set: { notes.setText($0, of: note.id) }),
                 inserter: inserter,

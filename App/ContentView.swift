@@ -70,7 +70,8 @@ private struct DashboardView: View {
         }
         .navigationTitle(store.selectedRepository?.name ?? "Tug")
         .navigationSubtitle(store.snapshot.map { "Updated \(clockTime($0.fetchedAt))" } ?? "")
-        .reminderDialogs(reminders, store)
+        .reminderDialogs(reminders, for: .dashboard)
+        .notFoundAlert(store)
         .actionDialogs(runner)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
