@@ -62,5 +62,10 @@ struct TugApp: App {
                 .frame(minWidth: 640, minHeight: 400)
         }
         .defaultSize(width: 860, height: 560)
+
+        Settings {
+            SettingsWindow()
+                .environment(delegate.cleanup)
+        }
     }
 }

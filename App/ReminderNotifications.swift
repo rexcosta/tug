@@ -78,6 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         Task { await reminders.removeAll(of: Set(ids.map(ReminderSubject.id(ofNote:)))) }
     })
     let news = NewsStore(client: .live)
+    let cleanup = CleanupStore(access: CleanupAccess())
     let windows = WindowOpener()
     let exporter = NoteExporter()
 
