@@ -22,14 +22,16 @@ struct NewsCommands: Commands {
     }
 }
 
-/// Refresh in the View menu: the news when the News window is in front, and GitHub otherwise.
+/// Refresh in the View menu: the news or the scan when their window is in front, and GitHub otherwise.
 struct RefreshCommand: View {
-    /// Only the News window gives it.
+    /// Only the News window gives it, and only the Cleanup window gives the other.
     @FocusedValue(NewsStore.self) private var news
+    @FocusedValue(CleanupStore.self) private var cleanup
     let dashboard: DashboardStore
 
     var body: some View {
         Button("Refresh") {
+            if let cleanup { return cleanup.scanAgain() }
             Task {
                 if let news { await news.refresh() } else { await dashboard.refresh() }
             }

@@ -29,6 +29,7 @@ struct TugApp: App {
             ActionCommands(dashboard: delegate.dashboard, actions: delegate.actions, runner: delegate.runner)
             NoteCommands(notes: delegate.notes, exporter: delegate.exporter)
             NewsCommands(news: delegate.news, runner: delegate.runner)
+            CleanupCommands()
         }
 
         Window("Actions", id: "actions") {
@@ -62,5 +63,18 @@ struct TugApp: App {
                 .frame(minWidth: 640, minHeight: 400)
         }
         .defaultSize(width: 860, height: 560)
+
+        Window("Cleanup", id: "cleanup") {
+            CleanupWindow()
+                .environment(delegate.cleanup)
+                .environment(delegate.windows)
+                .frame(minWidth: 640, minHeight: 400)
+        }
+        .defaultSize(width: 860, height: 560)
+
+        Settings {
+            SettingsWindow()
+                .environment(delegate.cleanup)
+        }
     }
 }

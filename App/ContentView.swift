@@ -80,6 +80,12 @@ private struct DashboardView: View {
                 .help("Notes (⇧⌘N)")
             }
             ToolbarItem(placement: .primaryAction) {
+                Button { openWindow(id: "cleanup") } label: {
+                    Label("Cleanup", systemImage: "internaldrive")
+                }
+                .help("Cleanup (⇧⌘K)")
+            }
+            ToolbarItem(placement: .primaryAction) {
                 Button { openWindow(id: "actions") } label: {
                     Label("Actions", systemImage: "terminal")
                 }
