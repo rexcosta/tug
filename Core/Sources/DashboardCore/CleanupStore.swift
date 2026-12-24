@@ -2,8 +2,8 @@ import DevSweepKit
 import Foundation
 import Observation
 
-/// What Tug found in the allowed places, and which of it is ticked. It scans only when the open window asks for it, and keeps
-/// what it finds in memory only.
+/// What Tug found in the allowed places, which of it is ticked, and deleting that. It scans only when the open window asks for
+/// it, and keeps what it finds in memory only.
 @MainActor @Observable
 public final class CleanupStore {
     public let access: CleanupAccess
@@ -11,6 +11,12 @@ public final class CleanupStore {
     public private(set) var scannedAt: Date?
     /// Why the last scan stopped before its end.
     public private(set) var scanProblem: String?
+    /// What the sheet asks about. Nil while it is closed.
+    public var question: CleanupPlan?
+    /// Nil while Tug doesn't delete. While it does, nothing else starts.
+    public private(set) var progress: CleanupProgress?
+    /// How the last deletion ended, until the person hides it.
+    public private(set) var result: CleanupResult?
 
     private var found: [CleanupRow.ID: [CleanupThing]] = [:]
     /// Without the folders of the person: those keep their problem in `access`.
@@ -66,19 +72,26 @@ public final class CleanupStore {
     /// The window scans when it opens, and again whenever this changes.
     public var scanTrigger: Int { access.changes + requests }
 
-    public func scanAgain() { requests += 1 }
+    public func scanAgain() {
+        if progress == nil { requests += 1 }
+    }
 
     /// Looks in the places that are allowed now. A new scan ends the one before, which may still be busy: when `scanTrigger`
     /// changes, the window starts the new one first. So each scan runs in a task of its own.
     public func scan() async {
-        scanTask?.cancel()
-        scanTask = nil
+        guard progress == nil else { return }
+        endScan()
         guard let options = access.options else { return forgetEverything() }
         let task = Task { await read(options) }
         scanTask = task
         // Closing the window cancels the caller, and that ends the scan.
         await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
         if scanTask == task { scanTask = nil }
+    }
+
+    private func endScan() {
+        scanTask?.cancel()
+        scanTask = nil
     }
 
     private func read(_ options: ScanOptions) async {
@@ -160,4 +173,64 @@ public final class CleanupStore {
     }
 
     public var tickedBytes: Int64 { ticked.reduce(0) { $0 + $1.bytes } }
+
+    // MARK: Deleting
+
+    /// Opens the sheet with what is ticked now.
+    public func ask() {
+        let rows = ticked
+        guard !isScanning, progress == nil, !rows.isEmpty else { return }
+        question = CleanupPlan(rows: rows)
+    }
+
+    /// Deletes for good what the sheet listed, one thing after the other. It goes on when the window closes.
+    public func delete(_ plan: CleanupPlan) async {
+        guard progress == nil else { return }
+        // Its late answers would bring back what is gone.
+        endScan()
+        question = nil
+        result = nil
+        let things = plan.rows.flatMap(\.things)
+        progress = CleanupProgress(done: 0, total: things.count, name: "")
+
+        var result = CleanupResult()
+        for thing in things {
+            guard progress?.isStopping == false else {
+                result.leftCount += 1
+                continue
+            }
+            progress?.name = thing.name
+            if let reason = await delete(thing) {
+                result.failures.append(.init(name: thing.name, reason: reason))
+                // The person decides if Tug tries it again.
+                tick(false, thing)
+            } else {
+                result.deletedBytes += thing.bytes
+                result.deletedCount += 1
+                found[thing.finding.rule.id]?.removeAll { $0.id == thing.id }
+            }
+            progress?.done += 1
+        }
+        self.result = result
+        progress = nil
+        scanAgain()
+    }
+
+    /// Returns why it is still there, or nil when it is gone.
+    private func delete(_ thing: CleanupThing) async -> String? {
+        // The limit is what is allowed at this moment. Without lists, dev-sweep would take its own folders and all its rules.
+        let options = access.options ?? ScanOptions(projectRoots: [], ruleIDs: [])
+        do {
+            let result = try await sweeper.cleanResult(for: [thing.finding], mode: .delete, within: options)
+            if result.failures.isEmpty, result.cleanedSteps == 1 { return nil }
+            return result.failures.first?.reason ?? "nothing was deleted"
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    /// Ends the deletion after the thing that Tug is deleting now.
+    public func stop() { progress?.isStopping = true }
+
+    public func hideResult() { result = nil }
 }

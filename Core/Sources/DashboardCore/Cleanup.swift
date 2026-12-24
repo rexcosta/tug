@@ -168,6 +168,43 @@ public struct CleanupSilence: Identifiable, Hashable, Sendable {
     public let reason: String
 }
 
+// MARK: - Deleting
+
+/// What the sheet asks about: the things that were ticked when it opened.
+public struct CleanupPlan: Identifiable, Sendable {
+    public let id = UUID()
+    public let rows: [CleanupRow]
+
+    public var bytes: Int64 { rows.reduce(0) { $0 + $1.bytes } }
+}
+
+/// How far Tug is while it deletes.
+public struct CleanupProgress: Hashable, Sendable {
+    public internal(set) var done: Int
+    public let total: Int
+    /// What it is deleting now.
+    public internal(set) var name: String
+    /// The person pressed Stop, and Tug ends after this thing.
+    public internal(set) var isStopping = false
+}
+
+/// How a deletion ended.
+public struct CleanupResult: Hashable, Sendable {
+    public struct Failure: Hashable, Sendable {
+        public let name: String
+        public let reason: String
+    }
+
+    public internal(set) var deletedBytes: Int64 = 0
+    public internal(set) var deletedCount = 0
+    /// What is still there, although Tug tried.
+    public internal(set) var failures: [Failure] = []
+    /// What Tug didn't get to, because the person stopped it.
+    public internal(set) var leftCount = 0
+}
+
+// MARK: - Order
+
 /// What the window lists by size.
 protocol Sized {
     var name: String { get }
