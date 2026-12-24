@@ -14,31 +14,40 @@ import Testing
         FolderLinks(defaults: defaults, folderExists: { [disk] in disk.folders.contains($0) })
     }
 
+    private func place(_ owner: String = "your-org", _ name: String = "app-ios") -> ActionFolder {
+        .repository(owner: owner, name: name, url: URL(string: "https://github.com/\(owner)/\(name)")!)
+    }
+
     @Test func aLinkIsKeptForEachRepositoryWithoutRegardToCase() {
-        makeLinks().link(URL(filePath: "/Users/alice/Developer/app-ios"), owner: "Your-Org", repo: "App-iOS")
-        #expect(makeLinks().folder(owner: "your-org", repo: "app-ios")?.path == "/Users/alice/Developer/app-ios")
-        #expect(makeLinks().folder(owner: "your-org", repo: "app-android") == nil)
+        makeLinks().link(URL(filePath: "/Users/alice/Developer/app-ios"), for: place("Your-Org", "App-iOS"))
+        #expect(makeLinks().folder(for: place())?.path == "/Users/alice/Developer/app-ios")
+        #expect(makeLinks().folder(for: place("your-org", "app-android")) == nil)
     }
 
     @Test func aFolderThatIsGoneIsAskedForAgain() {
         let links = makeLinks()
-        links.link(URL(filePath: "/Users/alice/Developer/app-ios"), owner: "your-org", repo: "app-ios")
+        links.link(URL(filePath: "/Users/alice/Developer/app-ios"), for: place())
         disk.folders = []
-        #expect(links.folder(owner: "your-org", repo: "app-ios") == nil)
+        #expect(links.folder(for: place()) == nil)
     }
 
     @Test func aNewLinkReplacesTheOldAndForgetRemovesIt() {
         let links = makeLinks()
-        links.link(URL(filePath: "/Users/alice/Old/app-ios"), owner: "your-org", repo: "app-ios")
-        links.link(URL(filePath: "/Users/alice/Developer/app-ios"), owner: "your-org", repo: "app-ios")
-        #expect(links.folder(owner: "your-org", repo: "app-ios")?.path == "/Users/alice/Developer/app-ios")
-        links.forget(owner: "your-org", repo: "app-ios")
-        #expect(links.folder(owner: "your-org", repo: "app-ios") == nil)
+        links.link(URL(filePath: "/Users/alice/Old/app-ios"), for: place())
+        links.link(URL(filePath: "/Users/alice/Developer/app-ios"), for: place())
+        #expect(links.folder(for: place())?.path == "/Users/alice/Developer/app-ios")
+        links.forget(place())
+        #expect(links.folder(for: place()) == nil)
+    }
+
+    @Test func newsHasAFolderOfItsOwn() {
+        makeLinks().link(URL(filePath: "/Users/alice/Developer/app-ios"), for: .news)
+        #expect(makeLinks().folder(for: .news)?.path == "/Users/alice/Developer/app-ios" && makeLinks().folder(for: place()) == nil)
     }
 
     @Test func thePanelOpensNextToTheFolderChosenLast() {
         #expect(makeLinks().startFolder == nil)
-        makeLinks().link(URL(filePath: "/Users/alice/Developer/app-android"), owner: "your-org", repo: "app-android")
+        makeLinks().link(URL(filePath: "/Users/alice/Developer/app-android"), for: place("your-org", "app-android"))
         #expect(makeLinks().startFolder?.path == "/Users/alice/Developer")
     }
 }

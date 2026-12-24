@@ -6,15 +6,16 @@ Tug has a few keyboard shortcuts, and adds commands to the menu bar and to right
 
 | Keys | What it does |
 | --- | --- |
-| ⌘R | [Refresh](refresh.md) |
+| ⌘R | [Refresh](refresh.md), or read your [news](news.md#refresh) again when the News window is in front |
 | ⌘O | Open the selected PR in the browser |
 | ⇧⌘A | Show the [Actions](actions.md) window |
 | ⇧⌘N | Show the [Notes](notes.md) window |
 | ⌘N | Make a [note](notes.md) |
+| ⌥⌘N | Show the [News](news.md) window |
 
 ## Menu bar
 
-Tug adds these commands to the menu bar. They act on the repository, the PR or the notes you selected.
+Tug adds these commands to the menu bar. They act on the repository, the PR, the notes or the news source you selected.
 
 | Menu | Commands |
 | --- | --- |
@@ -22,8 +23,9 @@ Tug adds these commands to the menu bar. They act on the repository, the PR or t
 | Reminders | **Remind Me About This PR**, **Remind Me About This Repository** |
 | Actions | **Show Actions**, **Run on This Repository**, **Run on This PR** |
 | Notes | **Show Notes**, **New Note**, **Export…**, **Export All Notes…** |
+| News | **Show News**, **Add Source…**, **Mark All as Read**, **Choose Folder for Actions…** |
 
-The **Window** menu brings back the Tug window, the Actions window and the Notes window when you closed them.
+The **Window** menu brings back the Tug window, the Actions window, the Notes window and the News window when you closed them.
 
 ## Right-click menus
 
@@ -36,3 +38,5 @@ The **Window** menu brings back the Tug window, the Actions window and the Notes
 | An action in the Actions window | **Duplicate**, **Delete…** |
 | A note in the Notes window | **Remind Me**, **Export…**, **Delete…** |
 | An attachment of a note | **Open**, **Remove…** |
+| An item in the News window | **Open in Browser**, **Copy Link**, **Mark as Read** or **Mark as Unread**, **Remind Me**, **Make a Note**, **Run Action** |
+| A source in the News window | **Mark All as Read**, **Remove…** |

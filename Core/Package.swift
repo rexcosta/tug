@@ -5,9 +5,16 @@ let package = Package(
     name: "DashboardCore",
     platforms: [.macOS(.v14)],
     products: [.library(name: "DashboardCore", targets: ["DashboardCore"])],
-    dependencies: [.package(url: "https://github.com/rexcosta/gh-wrapper.git", from: "1.0.0")],
+    dependencies: [
+        .package(url: "https://github.com/rexcosta/gh-wrapper.git", from: "1.0.0"),
+        .package(url: "https://github.com/rexcosta/feed-readers.git", from: "1.0.0"),
+    ],
     targets: [
-        .target(name: "DashboardCore", dependencies: [.product(name: "GHWrapper", package: "gh-wrapper")]),
+        .target(name: "DashboardCore", dependencies: [
+            .product(name: "GHWrapper", package: "gh-wrapper"),
+            .product(name: "RSSFeed", package: "feed-readers"),
+            .product(name: "AtomFeed", package: "feed-readers"),
+        ]),
         .testTarget(name: "DashboardCoreTests", dependencies: ["DashboardCore"]),
     ]
 )

@@ -121,7 +121,7 @@ private struct RepositoryRow: View {
                 let target = ActionTarget.repository(owner: owner, name: repository.name, url: repository.url)
                 Divider()
                 Menu("Run Action") { RunActionItems(target: target, actions: actions, runner: runner) }
-                Button("Choose Folder for Actions…") { Task { await runner.chooseFolder(for: target) } }
+                Button("Choose Folder for Actions…") { Task { await runner.chooseFolder(for: target.folder) } }
             }
         }
     }

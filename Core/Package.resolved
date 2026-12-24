@@ -1,6 +1,15 @@
 {
-  "originHash" : "2b103c3429535dd926239f3479a21bcb7f5e3e76aecf978efca8e2556c1fe9f0",
+  "originHash" : "65da8e2ab96c35d247939193627f37f0c50b84fe842eb22002def4a46b1ec338",
   "pins" : [
+    {
+      "identity" : "feed-readers",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/rexcosta/feed-readers.git",
+      "state" : {
+        "revision" : "7024852a30eb56ad8d0641d0b7534fc67f41178e",
+        "version" : "1.0.0"
+      }
+    },
     {
       "identity" : "gh-wrapper",
       "kind" : "remoteSourceControl",

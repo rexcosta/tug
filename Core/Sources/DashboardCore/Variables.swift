@@ -5,6 +5,7 @@ public enum Variable: String, CaseIterable, Sendable {
     case owner, repo, repoURL = "repo_url"
     case branch, baseBranch = "base_branch", prNumber = "pr_number", prTitle = "pr_title", prURL = "pr_url", prAuthor = "pr_author"
     case comments, commenter, comment, commentURL = "comment_url", file, line
+    case newsTitle = "news_title", newsURL = "news_url", newsSource = "news_source", newsText = "news_text"
 
     /// The variable as the prompt holds it: `{repo_url}`.
     public var token: String { "{\(rawValue)}" }
@@ -27,6 +28,10 @@ public enum Variable: String, CaseIterable, Sendable {
         case .commentURL: "The comment’s address on GitHub"
         case .file: "For a comment on code, the file’s path; otherwise empty"
         case .line: "For a comment on code, the line; otherwise empty"
+        case .newsTitle: "The title of the news item"
+        case .newsURL: "The address of its page"
+        case .newsSource: "The name of its source, such as Swift.org"
+        case .newsText: "The text of the item, as its source sent it"
         }
     }
 
@@ -40,53 +45,46 @@ public enum Variable: String, CaseIterable, Sendable {
         case .owner, .repo, .repoURL: [.repository, .branch, .comment]
         case .branch, .baseBranch, .prNumber, .prTitle, .prURL, .prAuthor, .comments: [.branch, .comment]
         case .commenter, .comment, .commentURL, .file, .line: [.comment]
+        case .newsTitle, .newsURL, .newsSource, .newsText: [.news]
         }
     }
 }
 
-/// What an action runs on: a repository, the branch of a PR, or a comment of a PR.
+/// What an action runs on: a repository, the branch of a PR, a comment of a PR, or a news item.
 public enum ActionTarget: Hashable, Sendable {
     case repository(owner: String, name: String, url: URL)
     case branch(PullRequest)
     case comment(PRComment, on: PullRequest)
+    case news(NewsItem)
 
     public var kind: Action.Kind {
         switch self {
         case .repository: .repository
         case .branch: .branch
         case .comment: .comment
+        case .news: .news
         }
     }
 
     public var pr: PullRequest? {
         switch self {
-        case .repository: nil
+        case .repository, .news: nil
         case .branch(let pr), .comment(_, let pr): pr
         }
     }
 
-    public var owner: String {
+    /// Where Terminal opens for it.
+    public var folder: ActionFolder {
         switch self {
-        case .repository(let owner, _, _): owner
-        case .branch(let pr), .comment(_, let pr): pr.owner
-        }
-    }
-
-    public var repo: String {
-        switch self {
-        case .repository(_, let name, _): name
-        case .branch(let pr), .comment(_, let pr): pr.repo
-        }
-    }
-
-    /// The repository's address on GitHub. A PR's address ends with `/pull/<number>`.
-    public var repositoryURL: URL {
-        switch self {
-        case .repository(_, _, let url):
-            return url
+        case .repository(let owner, let name, let url):
+            return .repository(owner: owner, name: name, url: url)
         case .branch(let pr), .comment(_, let pr):
+            // The address of a PR is the one of its repository with `/pull/<number>` at the end.
             let address = pr.url.deletingLastPathComponent().deletingLastPathComponent().absoluteString
-            return URL(string: address.hasSuffix("/") ? String(address.dropLast()) : address) ?? pr.url
+            let url = URL(string: address.hasSuffix("/") ? String(address.dropLast()) : address) ?? pr.url
+            return .repository(owner: pr.owner, name: pr.repo, url: url)
+        case .news:
+            return .news
         }
     }
 }
@@ -108,9 +106,19 @@ public enum PromptWarning: Hashable, Sendable {
 
 /// Fills the variables of a prompt in.
 public enum Prompt {
+    /// The most characters that the comments of a PR, or the text of a news item, can have in a prompt. It keeps the
+    /// command that starts Claude within the limits of macOS.
+    public static let textLimit = 100_000
+
     /// The values of the target's variables. `comments` are those of its PR, for `{comments}`.
     public static func values(for target: ActionTarget, comments: [PRComment], timeZone: TimeZone = .current) -> [Variable: String] {
-        var values: [Variable: String] = [.owner: target.owner, .repo: target.repo, .repoURL: target.repositoryURL.absoluteString]
+        var values: [Variable: String] = [:]
+
+        if case .repository(let owner, let name, let url) = target.folder {
+            values[.owner] = owner
+            values[.repo] = name
+            values[.repoURL] = url.absoluteString
+        }
 
         if let pr = target.pr {
             values[.branch] = pr.branch
@@ -132,11 +140,18 @@ public enum Prompt {
             }
         }
 
+        if case .news(let item) = target {
+            values[.newsTitle] = item.title
+            values[.newsURL] = item.page.absoluteString
+            values[.newsSource] = item.source
+            values[.newsText] = String(item.text.prefix(textLimit))
+        }
+
         return values
     }
 
     /// Puts each variable of the kind in place, once: a value is never read for variables again,
-    /// so text from GitHub such as `{repo}` in a comment stays as written. A variable without a
+    /// so text from GitHub or from a website, such as `{repo}` in a comment, stays as written. A variable without a
     /// value becomes empty; all other text in braces stays.
     public static func fill(_ prompt: String, kind: Action.Kind, values: [Variable: String]) -> String {
         let available = Set(Variable.available(for: kind))
@@ -172,9 +187,8 @@ public enum Prompt {
     }
 
     /// The comments as text, in the order given: oldest first, as `GitHubClient.comments(of:)`
-    /// returns them. Only the newest that fit in `limit` characters stay, which keeps the
-    /// command that starts Claude within the limits of macOS.
-    public static func commentsText(_ comments: [PRComment], timeZone: TimeZone, limit: Int = 100_000) -> String {
+    /// returns them. Only the newest that fit in `limit` characters stay.
+    public static func commentsText(_ comments: [PRComment], timeZone: TimeZone, limit: Int = textLimit) -> String {
         let formatter = DateFormatter()
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.locale = Locale(identifier: "en_US_POSIX")

@@ -17,7 +17,9 @@ func comment(
     @Test func eachKindOffersItsVariables() {
         #expect(Variable.available(for: .repository) == [.owner, .repo, .repoURL])
         #expect(Variable.available(for: .branch) == [.owner, .repo, .repoURL, .branch, .baseBranch, .prNumber, .prTitle, .prURL, .prAuthor, .comments])
-        #expect(Variable.available(for: .comment) == Variable.allCases)
+        let news: [Variable] = [.newsTitle, .newsURL, .newsSource, .newsText]
+        #expect(Variable.available(for: .news) == news)
+        #expect(Variable.available(for: .comment) == Variable.allCases.filter { !news.contains($0) })
         #expect(Variable.repoURL.token == "{repo_url}")
         #expect(Variable.repo.summary == "The repository’s name, such as app-ios")
     }
@@ -42,6 +44,23 @@ func comment(
 
         let inConversation = Prompt.values(for: .comment(comment(), on: pr12), comments: [])
         #expect(Prompt.fill("[{file}][{line}]", kind: .comment, values: inConversation) == "[][]")
+    }
+
+    @Test func aNewsActionGetsTheItemsValuesOnce() {
+        let item = NewsItem(
+            id: .init(feed: feedURL, item: "7"), source: "Example", title: "About {news_url}", page: URL(string: "https://example.com/7")!, date: nil,
+            text: "<p>Fast</p><p>and {repo}</p>"
+        )
+        let values = Prompt.values(for: .news(item), comments: [])
+        #expect(Prompt.fill("{news_title} ({news_source}) {news_url}\n{news_text}\n{repo}", kind: .news, values: values)
+            == "About {news_url} (Example) https://example.com/7\n<p>Fast</p><p>and {repo}</p>\n{repo}")
+        #expect(Prompt.warnings(in: "{repo}", kind: .news).map(\.message) == ["{repo} is not available in news actions."])
+    }
+
+    @Test func aLongNewsTextIsCutAtItsEnd() {
+        let text = String(repeating: "a", count: 100_000)
+        let item = NewsItem(id: .init(feed: feedURL, item: "7"), source: "Example", title: "A", page: feedURL, date: nil, text: text + "b")
+        #expect(Prompt.values(for: .news(item), comments: [])[.newsText] == text)
     }
 
     @Test func theCommentsVariableHoldsTheCommentsText() {

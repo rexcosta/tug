@@ -1,6 +1,6 @@
 # Reminders
 
-A reminder is a Mac notification that tells you to look at a PR, a repository or a [note](notes.md) later. It comes even when Tug is closed.
+A reminder is a Mac notification that tells you to look at a PR, a repository, a [note](notes.md) or a [news item](news.md) later. It comes even when Tug is closed.
 
 ## Set a reminder
 
@@ -10,6 +10,7 @@ Choose **Remind Me** in one of these places:
 - the details of a PR
 - the **Reminders** menu in the menu bar: **Remind Me About This PR** or **Remind Me About This Repository**, for the ones you selected
 - a note in the Notes window: see [Notes](notes.md#reminders)
+- an item in the News window: see [News](news.md#what-you-can-do-with-an-item)
 
 Then choose a time:
 
@@ -18,13 +19,13 @@ Then choose a time:
 - **In 3 Days**
 - **Custom…**: after a number of minutes, hours or days, from 1 to 999, or on a date and at a time you choose
 
-Each PR, repository or note has one reminder to come at most, so a new time replaces the old one. To delete a reminder, open **Remind Me** again and choose **Delete Reminder for** followed by its time.
+Each PR, repository, note or news item has one reminder to come at most, so a new time replaces the old one. To delete a reminder, open **Remind Me** again and choose **Delete Reminder for** followed by its time.
 
 The first time, macOS asks whether Tug may send notifications. If you said no, Tug says that reminders need notifications, with a button that opens System Settings. Turn on notifications for Tug there, in **Notifications**, and set the reminder again.
 
 ## See your reminders
 
-- An alarm clock next to a PR, a repository or a note means that it has a reminder. The alarm clock is orange when the reminder went off and you haven't seen it yet. Hold the pointer over it to see the time.
+- An alarm clock next to a PR, a repository, a note or a news item means that it has a reminder. The alarm clock is orange when the reminder went off and you haven't seen it yet. Hold the pointer over it to see the time.
 - The details of a PR say when its reminder goes off, or went off.
 - The alarm clock in the toolbar opens your reminders. When reminders went off that you haven't seen, it is orange and shows how many.
 
@@ -40,11 +41,13 @@ If the PR was merged or closed, or the repository was archived or renamed, Tug s
 
 The notification of a note says **Look at** and the title of the note. It has no **Open in Browser**: click it to see the note in the Notes window.
 
+The notification of a news item says **Look at** and the title of the item. Click it to open the page in your browser.
+
 ## The reminders panel
 
 Click the alarm clock in the toolbar. The panel has two tabs.
 
-**Upcoming** lists the reminders to come, the soonest first. Click one to see its PR, repository or note. **Change** gives it another time, and **Delete** removes it.
+**Upcoming** lists the reminders to come, the soonest first. Click one to see its PR, repository or note, or to open the page of a news item in your browser. **Change** gives it another time, and **Delete** removes it.
 
 **History** lists the reminders that went off in the last 90 days, the newest first.
 

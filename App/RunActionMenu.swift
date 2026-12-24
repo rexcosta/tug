@@ -26,23 +26,24 @@ struct RunActionItems: View {
 }
 
 extension View {
-    /// The install message and the failures of actions, for the window they belong to.
-    func actionDialogs(_ runner: ActionRunner) -> some View {
-        modifier(ActionDialogs(runner: runner))
+    /// The install message and the failures of the actions that belong to this window.
+    func actionDialogs(_ runner: ActionRunner, for window: AppWindow) -> some View {
+        modifier(ActionDialogs(runner: runner, window: window))
     }
 }
 
 private struct ActionDialogs: ViewModifier {
-    @Bindable var runner: ActionRunner
+    let runner: ActionRunner
+    let window: AppWindow
 
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: $runner.needsClaude) {
+            .sheet(isPresented: Binding(get: { runner.needsClaude && runner.window == window }, set: { runner.needsClaude = $0 })) {
                 ClaudeInstallView { runner.needsClaude = false }
             }
             .alert(
                 "Can’t run the action",
-                isPresented: Binding(get: { runner.failure != nil }, set: { if !$0 { runner.failure = nil } })
+                isPresented: Binding(get: { runner.failure != nil && runner.window == window }, set: { if !$0 { runner.failure = nil } })
             ) {
                 Button("OK", role: .cancel) {}
             } message: {

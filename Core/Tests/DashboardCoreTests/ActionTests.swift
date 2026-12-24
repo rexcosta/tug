@@ -34,6 +34,11 @@ import Testing
         #expect(again.actions[0].kind == .comment)
     }
 
+    @Test func aNewsActionIsKept() {
+        ActionStore(defaults: defaults).add(.news)
+        #expect(ActionStore(defaults: defaults).actions.last?.kind == .news && Action.Kind.news.title == "News")
+    }
+
     @Test func aNewActionIsNamedNewActionAndSelected() {
         let store = ActionStore(defaults: defaults)
         let added = store.add(.branch)
