@@ -37,6 +37,37 @@ import Testing
         #expect(store.unreadCount(in: .source(feedURL)) == 1 && store.unreadCount(in: .all) == 1)
     }
 
+    /// As when a click on a notification starts Tug and opens the item of a reminder.
+    @Test func anItemOpenedBeforeTheFirstReadingIsRead() async {
+        _ = await storeWithASource()
+        web.answer(address) { .init(body: rss([1, 2, 3])) }
+        let store = makeStore()
+        store.setRead(true, .init(feed: feedURL, item: "3"))
+        await store.refresh()
+        #expect(store.shown.count == 3 && store.unreadCount(in: .all) == 0)
+    }
+
+    /// The marks belong to the address of the source, and relative links to where the feed is now.
+    @Test func aFeedThatMovedKeepsItsMarksAndItsLinks() async {
+        let moved = "https://cdn.example.com/x/feed"
+        let one = #"<entry><id>1</id><link href="one"/><published>2026-12-01T10:00:00Z</published></entry>"#
+        let two = #"<entry><id>2</id><link href="two"/><published>2026-12-02T10:00:00Z</published></entry>"#
+        web.answer(address) { .init(body: atom(one), movedTo: moved) }
+        let store = makeStore()
+        _ = await store.add("example.com/feed")
+        #expect(store.sources.map(\.feed) == [feedURL] && store.shown.map(\.page.absoluteString) == ["https://cdn.example.com/x/one"])
+        store.setRead(false, store.shown[0].id)
+        #expect(store.unreadCount(in: .all) == 1)
+        store.setRead(true, store.shown[0].id)
+
+        web.answer(address) { .init(body: atom(one + two), movedTo: moved) }
+        await store.refresh()
+        #expect(store.shown.map(\.page.absoluteString) == ["https://cdn.example.com/x/two", "https://cdn.example.com/x/one"])
+        #expect(store.shown.map { store.isUnread($0.id) } == [true, false])
+        store.setRead(true, store.shown[0].id)
+        #expect(store.unreadCount(in: .all) == 0)
+    }
+
     @Test func readAndUnreadAreKept() async {
         let store = await storeWithASource(), one = NewsItem.ID(feed: feedURL, item: "1")
         store.setRead(false, one)
@@ -179,7 +210,7 @@ import Testing
         #expect(web.requests.count == 2)
     }
 
-    @Test(arguments: [(URLError.Code.notConnectedToInternet, 60), (.cannotFindHost, 60), (.timedOut, 1_800)])
+    @Test(arguments: [(URLError.Code.notConnectedToInternet, 60), (.cannotFindHost, 60), (.networkConnectionLost, 1_800), (.timedOut, 1_800)])
     func withoutAConnectionTheNextTryIsAfterAMinute(code: URLError.Code, seconds: Int) async {
         let store = await storeWithASource(), waits = Waits()
         web.answer(address) { throw URLError(code) }

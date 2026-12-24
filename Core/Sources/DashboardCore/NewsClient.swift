@@ -83,7 +83,8 @@ extension NewsError {
             return
         }
         switch (error as? URLError)?.code {
-        case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .internationalRoamingOff: self = .offline
+        case .notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff: self = .offline
+        case .networkConnectionLost: self = .connectionLost
         case .cannotFindHost, .dnsLookupFailed: self = .noWebsite
         case .timedOut: self = .timedOut
         default: self = .failed(error.localizedDescription)

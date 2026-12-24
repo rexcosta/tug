@@ -26,7 +26,7 @@ import Testing
     }
 
     @Test(arguments: [
-        (URLError.Code.notConnectedToInternet, NewsError.offline), (.networkConnectionLost, .offline), (.timedOut, .timedOut),
+        (URLError.Code.notConnectedToInternet, NewsError.offline), (.networkConnectionLost, .connectionLost), (.timedOut, .timedOut),
         (.cannotFindHost, .noWebsite), (.dnsLookupFailed, .noWebsite),
     ])
     func eachFailedConnectionHasItsReason(code: URLError.Code, reason: NewsError) async {
