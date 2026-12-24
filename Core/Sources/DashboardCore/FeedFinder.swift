@@ -53,7 +53,9 @@ enum FeedFinder {
 
     /// The attributes of a tag by name, in lower case. As in a browser, the first one counts when a name is there twice.
     private static func values(of attributes: Substring) -> [String: String] {
-        let attribute = /([a-zA-Z][-a-zA-Z0-9:]*+)\s*+=\s*+(?:"([^"]*+)"|'([^']*+)'|([^\s"'>]++))/
+        // The value is optional, so that a name without one is read as a whole. The search would start again at each of its letters
+        // otherwise, and a page with a very long word in a tag could make Tug hang.
+        let attribute = /([a-zA-Z][-a-zA-Z0-9:]*+)(?:\s*+=\s*+(?:"([^"]*+)"|'([^']*+)'|([^\s"'>]++)))?+/
         return attributes.matches(of: attribute).reduce(into: [:]) { values, match in
             let name = match.1.lowercased()
             if values[name] == nil { values[name] = decodingEntities(String(match.2 ?? match.3 ?? match.4 ?? "")) }

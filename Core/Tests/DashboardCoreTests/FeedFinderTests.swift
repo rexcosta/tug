@@ -36,4 +36,11 @@ import Testing
         #expect(found.map(\.url.absoluteString) == ["https://example.com/posts?a=1&b=2", "https://example.com/comments"])
         #expect(found.map(\.title) == ["Posts & more", nil])
     }
+
+    /// What starts the attributes of a `link` tag, and what then comes again and again.
+    @Test(.timeLimit(.minutes(1)), arguments: [("", "a"), ("", "a "), ("", "a="), ("", "a=\""), ("a=\"", "a"), ("a", " ")])
+    func aMillionOddBytesInATagAreReadOnce(start: String, part: String) {
+        let attributes = start + String(repeating: part, count: 1_000_000 / part.utf8.count)
+        #expect(FeedFinder.feeds(in: "<link \(attributes)>", from: feedURL).isEmpty)
+    }
 }
