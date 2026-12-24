@@ -72,6 +72,7 @@ private struct DashboardView: View {
         .notFoundAlert(store)
         .actionDialogs(runner)
         .toolbar {
+            ToolbarItem(placement: .primaryAction) { NewsButton() }
             ToolbarItem(placement: .primaryAction) {
                 Button { openWindow(id: "notes") } label: {
                     Label("Notes", systemImage: "note.text")

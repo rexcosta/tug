@@ -72,6 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     lazy var notes = NoteStore(folder: NoteStore.defaultFolder, onDelete: { [reminders] ids in
         Task { await reminders.removeAll(of: Set(ids.map(ReminderSubject.id(ofNote:)))) }
     })
+    let news = NewsStore(client: .live)
     let windows = WindowOpener()
     let exporter = NoteExporter()
 
@@ -100,6 +101,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 intentIdentifiers: []
             ),
         ])
+    }
+
+    /// Here and not in a window, because Tug reads the news also while no window is open.
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        Task { await news.keepFresh() }
     }
 
     private func answer(_ action: String, _ id: Reminder.ID, _ subject: ReminderSubject?) async {

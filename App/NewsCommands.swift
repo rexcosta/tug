@@ -1,0 +1,47 @@
+import DashboardCore
+import SwiftUI
+
+/// The News menu of the menu bar.
+struct NewsCommands: Commands {
+    @Environment(\.openWindow) private var openWindow
+    let news: NewsStore
+
+    var body: some Commands {
+        CommandMenu("News") {
+            Button("Show News") { openWindow(id: "news") }
+                .keyboardShortcut("n", modifiers: [.command, .option])
+            Button("Add Source…") {
+                openWindow(id: "news")
+                news.isAdding = true
+            }
+            MarkAllAsReadButton(news: news, selection: news.selection)
+        }
+    }
+}
+
+/// Refresh in the View menu: the news when the News window is in front, and GitHub otherwise.
+struct RefreshCommand: View {
+    /// Only the News window gives it.
+    @FocusedValue(NewsStore.self) private var news
+    let dashboard: DashboardStore
+
+    var body: some View {
+        Button("Refresh") {
+            Task {
+                if let news { await news.refresh() } else { await dashboard.refresh() }
+            }
+        }
+        .keyboardShortcut("r")
+    }
+}
+
+/// Marks the items of a source, or of all, as read. The store is passed in, because the menu bar has no environment.
+struct MarkAllAsReadButton: View {
+    let news: NewsStore
+    let selection: NewsStore.Selection
+
+    var body: some View {
+        Button("Mark All as Read") { news.markAllAsRead(in: selection) }
+            .disabled(news.unreadCount(in: selection) == 0)
+    }
+}
