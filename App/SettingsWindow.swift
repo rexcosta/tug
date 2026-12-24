@@ -21,10 +21,12 @@ private struct CleanupSettings: View {
 
     var body: some View {
         let access = cleanup.access
+        let isDeleting = cleanup.progress != nil
 
         Form {
             Section {
                 Text("Tug looks and deletes only in what you allow here, and never by itself.")
+                if isDeleting { Text("Tug is deleting. You can change this when it’s done.") }
             }
             Section("Your Projects") {
                 if access.folders.isEmpty {
@@ -34,6 +36,7 @@ private struct CleanupSettings: View {
                 Button("Add Folder…") { access.chooseFolders() }
                 DisclosureGroup("What Tug looks for in them") { PlaceList(places: access.catalog.projectPlaces) }
             }
+            .disabled(isDeleting)
             Section("Tools") {
                 ForEach(access.catalog.tools) { tool in
                     DisclosureGroup { PlaceList(places: tool.places) } label: {
@@ -41,6 +44,7 @@ private struct CleanupSettings: View {
                     }
                 }
             }
+            .disabled(isDeleting)
         }
         .formStyle(.grouped)
     }
