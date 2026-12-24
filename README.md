@@ -14,6 +14,7 @@ Tug reads GitHub through the [GitHub CLI](https://cli.github.com) (`gh`) and its
 - **[Reminders](docs/reminders.md):** get a Mac notification to look at a PR or repository later.
 - **[Notes](docs/notes.md):** keep notes with attached files, set reminders on them, and export some or all of them as a zip file.
 - **[News](docs/news.md):** follow the websites you choose, and see what you haven't read. Set reminders, make notes and run actions on the items.
+- **[Cleanup](docs/cleanup.md):** find the disk space that your dev tools leave behind, and delete what you choose. Tug looks only where you allow it.
 - **[Actions](docs/actions.md):** run Claude Code on a repository, the branch of a PR, a comment or a news item, with prompts you write once.
 - **[Refresh](docs/refresh.md):** every 5 minutes, or with ⌘R. If a refresh fails, the last data stays.
 
@@ -42,9 +43,10 @@ Don't run Tug from a temporary folder such as `/tmp`. macOS refuses its notifica
 ## Code
 
 - `App`: the SwiftUI views and the Mac notifications
-- `Core`: a Swift package with the rules, the queries to GitHub, the news, the reminders, the notes, the actions and the state of the window
+- `Core`: a Swift package with the rules, the queries to GitHub, the news, the reminders, the notes, the actions, the cleanup and the state of the window
 - [gh-wrapper](https://github.com/rexcosta/gh-wrapper): the Swift package that runs `gh`. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
 - [feed-readers](https://github.com/rexcosta/feed-readers): the Swift package that reads the news feeds, RSS and Atom. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
+- [dev-sweep](https://github.com/rexcosta/dev-sweep): the Swift package that finds and cleans what dev tools leave behind. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
 - `docs`: the description of each feature
 
 ```sh
