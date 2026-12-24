@@ -15,6 +15,16 @@ extension ReminderSubject {
     }
 }
 
+extension ActionTarget {
+    /// Where the messages about an action on it show.
+    var window: AppWindow {
+        switch self {
+        case .repository, .branch, .comment: .dashboard
+        case .news: .news
+        }
+    }
+}
+
 /// Opens windows from places without a SwiftUI environment, such as a click on a notification. Until a
 /// window has appeared and given its `openWindow`, the requests wait.
 @MainActor @Observable

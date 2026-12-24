@@ -28,7 +28,7 @@ struct TugApp: App {
             ReminderCommands(dashboard: delegate.dashboard, reminders: delegate.reminders)
             ActionCommands(dashboard: delegate.dashboard, actions: delegate.actions, runner: delegate.runner)
             NoteCommands(notes: delegate.notes, exporter: delegate.exporter)
-            NewsCommands(news: delegate.news)
+            NewsCommands(news: delegate.news, runner: delegate.runner)
         }
 
         Window("Actions", id: "actions") {
@@ -55,6 +55,9 @@ struct TugApp: App {
                 .environment(delegate.news)
                 .environment(delegate.reminders)
                 .environment(delegate.notes)
+                .environment(delegate.actions)
+                .environment(delegate.claude)
+                .environment(delegate.runner)
                 .environment(delegate.windows)
                 .frame(minWidth: 640, minHeight: 400)
         }

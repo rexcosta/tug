@@ -70,7 +70,7 @@ private struct DashboardView: View {
         .navigationSubtitle(store.snapshot.map { "Updated \(clockTime($0.fetchedAt))" } ?? "")
         .reminderDialogs(reminders, for: .dashboard)
         .notFoundAlert(store)
-        .actionDialogs(runner)
+        .actionDialogs(runner, for: .dashboard)
         .toolbar {
             ToolbarItem(placement: .primaryAction) { NewsButton() }
             ToolbarItem(placement: .primaryAction) {

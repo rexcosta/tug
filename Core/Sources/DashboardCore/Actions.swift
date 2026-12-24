@@ -2,17 +2,18 @@ import Foundation
 import Observation
 
 /// A prompt the person writes once, to run with Claude Code on a repository, on the branch of a
-/// PR, or on a comment of a PR.
+/// PR, on a comment of a PR, or on a news item.
 public struct Action: Codable, Hashable, Identifiable, Sendable {
     /// What an action runs on.
     public enum Kind: String, Codable, CaseIterable, Sendable {
-        case repository, branch, comment
+        case repository, branch, comment, news
 
         public var title: String {
             switch self {
             case .repository: "Repository"
             case .branch: "Branch"
             case .comment: "Comment"
+            case .news: "News"
             }
         }
     }
@@ -34,7 +35,7 @@ public struct Action: Codable, Hashable, Identifiable, Sendable {
 }
 
 extension Action {
-    /// The actions of a first launch, one of each kind, for the person to change or delete.
+    /// The actions of a first launch, for the person to change or delete.
     public static let starters: [Action] = [
         Action(
             name: "Explain This Repository", kind: .repository,

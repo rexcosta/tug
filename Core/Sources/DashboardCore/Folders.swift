@@ -2,7 +2,15 @@ import Foundation
 import GHWrapper
 import Observation
 
-/// The folder of the person's own copy of each repository, where an action opens Terminal.
+/// What an action needs a folder for.
+public enum ActionFolder: Hashable, Sendable {
+    /// The person's own copy of a repository.
+    case repository(owner: String, name: String, url: URL)
+    /// One for all news items, because they have no repository.
+    case news
+}
+
+/// The folders where actions open Terminal: the person's own copy of each repository, and one for news.
 @MainActor @Observable
 public final class FolderLinks {
     private enum Key {
@@ -10,7 +18,7 @@ public final class FolderLinks {
         static let last = "lastActionFolder"
     }
 
-    /// Folder paths by "owner/repo" in lower case: GitHub ignores the case of names.
+    /// Folder paths by "owner/repo" in lower case, because GitHub ignores the case of names, and by "news".
     private var links: [String: String]
     /// The folder linked last.
     private var last: String?
@@ -32,19 +40,19 @@ public final class FolderLinks {
     }
 
     /// Nil also when the folder was moved or deleted, so that the person is asked again.
-    public func folder(owner: String, repo: String) -> URL? {
-        guard let path = links[Self.key(owner, repo)], folderExists(path) else { return nil }
+    public func folder(for place: ActionFolder) -> URL? {
+        guard let path = links[Self.key(place)], folderExists(path) else { return nil }
         return URL(filePath: path, directoryHint: .isDirectory)
     }
 
-    public func link(_ folder: URL, owner: String, repo: String) {
-        links[Self.key(owner, repo)] = folder.path
+    public func link(_ folder: URL, for place: ActionFolder) {
+        links[Self.key(place)] = folder.path
         last = folder.path
         save()
     }
 
-    public func forget(owner: String, repo: String) {
-        links[Self.key(owner, repo)] = nil
+    public func forget(_ place: ActionFolder) {
+        links[Self.key(place)] = nil
         save()
     }
 
@@ -53,8 +61,11 @@ public final class FolderLinks {
         last.map { URL(filePath: $0, directoryHint: .isDirectory).deletingLastPathComponent() }
     }
 
-    private static func key(_ owner: String, _ repo: String) -> String {
-        "\(owner)/\(repo)".lowercased()
+    private static func key(_ place: ActionFolder) -> String {
+        switch place {
+        case .repository(let owner, let name, _): "\(owner)/\(name)".lowercased()
+        case .news: "news"
+        }
     }
 
     private func save() {

@@ -2,14 +2,16 @@ import AppKit
 import DashboardCore
 import Observation
 
-/// Runs an action: finds `claude` and the person's copy of the repository, fills the prompt in,
-/// and opens Terminal on a script that starts Claude Code with it.
+/// Runs an action: finds `claude` and the folder for the action, fills the prompt in, and opens
+/// Terminal on a script that starts Claude Code with it.
 @MainActor @Observable
 final class ActionRunner {
     /// No `claude` was found: the install message shows.
     var needsClaude = false
     /// Why the last run stopped.
     var failure: String?
+    /// Where the two above show: the window of the action that they are about.
+    private(set) var window = AppWindow.dashboard
 
     @ObservationIgnored private let claude: ClaudeStatus
     @ObservationIgnored private let folders: FolderLinks
@@ -28,12 +30,13 @@ final class ActionRunner {
 
         await claude.checkIfMissing()
         guard let claudePath = claude.path else {
+            window = target.window
             needsClaude = true
             return
         }
 
-        var folder = folders.folder(owner: target.owner, repo: target.repo)
-        if folder == nil { folder = await chooseFolder(for: target) }
+        var folder = folders.folder(for: target.folder)
+        if folder == nil { folder = await chooseFolder(for: target.folder) }
         guard let folder else { return }
 
         // Read just before Terminal opens, so the prompt has the latest ones.
@@ -42,6 +45,7 @@ final class ActionRunner {
             do {
                 prComments = try await comments.fresh(pr)
             } catch {
+                window = target.window
                 failure = "Can’t read the comments of #\(pr.number): \((error as? GitHubError)?.message ?? error.localizedDescription)"
                 return
             }
@@ -52,33 +56,33 @@ final class ActionRunner {
             let script = try TerminalScript.write(prompt: prompt, folder: folder, claude: claudePath, in: TerminalScript.parent)
             try await TerminalLauncher.open(script)
         } catch {
+            window = target.window
             failure = "Can’t open Terminal: \(error.localizedDescription)"
         }
     }
 
-    /// Asks for the person's copy of the repository and links it. Nil when the person cancels.
+    /// Asks for the person's copy of a repository, or for any folder for news, and links it. Nil when
+    /// the person cancels.
     @discardableResult
-    func chooseFolder(for target: ActionTarget) async -> URL? {
-        let name = "\(target.owner)/\(target.repo)"
-
+    func chooseFolder(for place: ActionFolder) async -> URL? {
         while true {
             let panel = NSOpenPanel()
             panel.canChooseDirectories = true
             panel.canChooseFiles = false
             panel.allowsMultipleSelection = false
-            panel.message = "Choose your copy of \(name)"
+            panel.message = question(for: place)
             panel.prompt = "Choose"
             panel.directoryURL = folders.startFolder
             guard panel.runModal() == .OK, let url = panel.url else { return nil }
 
-            if await isCopy(url, of: target) {
-                folders.link(url, owner: target.owner, repo: target.repo)
+            guard case .repository(let owner, let name, let repositoryURL) = place, await !isCopy(url, of: repositoryURL) else {
+                folders.link(url, for: place)
                 return url
             }
 
             let alert = NSAlert()
-            alert.messageText = "This folder doesn’t look like a copy of \(name)"
-            alert.informativeText = "None of its git remotes points to \(target.repositoryURL.absoluteString)."
+            alert.messageText = "This folder doesn’t look like a copy of \(owner)/\(name)"
+            alert.informativeText = "None of its git remotes points to \(repositoryURL.absoluteString)."
             alert.addButton(withTitle: "Choose Another")
             alert.addButton(withTitle: "Use Anyway")
             alert.addButton(withTitle: "Cancel")
@@ -87,7 +91,7 @@ final class ActionRunner {
             case .alertFirstButtonReturn:
                 continue
             case .alertSecondButtonReturn:
-                folders.link(url, owner: target.owner, repo: target.repo)
+                folders.link(url, for: place)
                 return url
             default:
                 return nil
@@ -95,12 +99,19 @@ final class ActionRunner {
         }
     }
 
-    private func isCopy(_ folder: URL, of target: ActionTarget) async -> Bool {
+    private func question(for place: ActionFolder) -> String {
+        switch place {
+        case .repository(let owner, let name, _): "Choose your copy of \(owner)/\(name)"
+        case .news: "Choose a folder for your news actions"
+        }
+    }
+
+    private func isCopy(_ folder: URL, of repositoryURL: URL) async -> Bool {
         let git = GitRemotes.locateGit(
             path: ProcessInfo.processInfo.environment["PATH"] ?? "", isExecutable: FileManager.default.isExecutableFile(atPath:)
         )
         guard let remotes = await GitRemotes.read(folder, runner: ProcessRunner(), git: git) else { return false }
-        return GitRemotes.matches(remotes, repositoryURL: target.repositoryURL)
+        return GitRemotes.matches(remotes, repositoryURL: repositoryURL)
     }
 }
 

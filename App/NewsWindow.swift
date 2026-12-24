@@ -7,6 +7,7 @@ import SwiftUI
 struct NewsWindow: View {
     @Environment(NewsStore.self) private var news
     @Environment(ReminderStore.self) private var reminders
+    @Environment(ActionRunner.self) private var runner
 
     var body: some View {
         @Bindable var news = news
@@ -22,6 +23,7 @@ struct NewsWindow: View {
         .focusedSceneValue(news)
         .sheet(isPresented: $news.isAdding) { AddSourceSheet() }
         .reminderDialogs(reminders, for: .news)
+        .actionDialogs(runner, for: .news)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { Task { await news.refresh() } } label: {
@@ -159,6 +161,8 @@ private struct NewsRow: View {
     @Environment(NewsStore.self) private var news
     @Environment(ReminderStore.self) private var reminders
     @Environment(NoteStore.self) private var notes
+    @Environment(ActionStore.self) private var actions
+    @Environment(ActionRunner.self) private var runner
     @Environment(\.openWindow) private var openWindow
     let item: NewsItem
     let now: Date
@@ -205,6 +209,7 @@ private struct NewsRow: View {
             notes.add(text: item.noteText)
             openWindow(id: "notes")
         }
+        Menu("Run Action") { RunActionItems(target: .news(item), actions: actions, runner: runner) }
     }
 }
 
