@@ -41,7 +41,7 @@ enum FeedFinder {
     }
 
     /// The same address over `https` and without a login. Nil for anything but a website.
-    private static func secured(_ url: URL) -> URL? {
+    static func secured(_ url: URL) -> URL? {
         guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: true), let scheme = parts.scheme?.lowercased(),
             ["http", "https"].contains(scheme), parts.host?.isEmpty == false
         else { return nil }
