@@ -155,7 +155,7 @@ private struct CleanupResultMessage: View {
                 .foregroundStyle(result.failures.isEmpty ? .green : .yellow)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(result.deletedCount == 0 ? "Nothing was deleted." : "Deleted \(fileSize(result.deletedBytes)).")
+                if result.deletedCount > 0 { Text("Deleted \(fileSize(result.deletedBytes)).") }
                 if result.leftCount > 0 { Text("You stopped, so \(result.leftCount) \(result.leftCount == 1 ? "is" : "are") left.") }
                 if !result.failures.isEmpty {
                     Text("Tug couldn’t delete these:")

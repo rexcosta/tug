@@ -197,7 +197,7 @@ public struct CleanupResult: Hashable, Sendable {
 
     public internal(set) var deletedBytes: Int64 = 0
     public internal(set) var deletedCount = 0
-    /// What is still there, although Tug tried.
+    /// What is still there, although Tug tried. Of a folder, a part may be gone, and then the reason says so.
     public internal(set) var failures: [Failure] = []
     /// What Tug didn't get to, because the person stopped it.
     public internal(set) var leftCount = 0

@@ -51,7 +51,7 @@ Tug deletes one thing after the other, and shows how far it is. This goes on whe
 - **Stop** ends it after the thing that Tug is deleting.
 - If you quit Tug, the rest stays, and the folder that it was deleting can be half gone.
 
-Then the window says how much Tug deleted, and what it couldn't delete and why. What it couldn't delete is no longer ticked. macOS can take a while to show the free space.
+Then the window says how much Tug deleted, and what it couldn't delete and why. Of a folder that it couldn't delete, a part can be gone. What Tug couldn't delete is no longer ticked. macOS can take a while to show the free space.
 
 ## When Tug can't look
 
