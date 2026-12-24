@@ -107,7 +107,9 @@ private struct SourceRow: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Text(source.name).lineLimit(1)
+            Text(source.name)
+                .lineLimit(1)
+                .help("\(source.name)\n\(source.feed.absoluteString)")
             if let problem = news.problem(of: source.id) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.yellow)
@@ -116,7 +118,6 @@ private struct SourceRow: View {
             }
         }
         .badge(news.unreadCount(in: .source(source.id)))
-        .help("\(source.name)\n\(source.feed.absoluteString)")
     }
 }
 
@@ -181,14 +182,14 @@ private struct NewsRow: View {
                     Text(item.title).lineLimit(2)
                     Text(detail).font(.callout).foregroundStyle(.secondary).lineLimit(1)
                 }
-                Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .help(item.page.absoluteString)
                 ReminderMark(id: ReminderSubject.id(ofNews: item.id))
             }
             .padding(.vertical, 2)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .help(item.page.absoluteString)
         .accessibilityValue(isUnread ? "Unread" : "")
         .contextMenu { menuItems }
     }

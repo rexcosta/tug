@@ -41,8 +41,12 @@ struct AddSourceSheet: View {
             HStack {
                 if reading != nil { ProgressView().controlSize(.small) }
                 Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }
-                    .keyboardShortcut(.cancelAction)
+                Button("Cancel", role: .cancel) {
+                    // Not only when the sheet is gone: an answer that comes while it closes must add nothing.
+                    reading?.cancel()
+                    dismiss()
+                }
+                .keyboardShortcut(.cancelAction)
                 Button("Add", action: add)
                     .keyboardShortcut(.defaultAction)
                     .disabled(!canAdd)
@@ -63,6 +67,7 @@ struct AddSourceSheet: View {
         error = nil
         reading = Task {
             let added = if let feed { await news.add(feed) } else { await news.add(address) }
+            guard !Task.isCancelled else { return }
             reading = nil
             switch added {
             case .source: dismiss()
