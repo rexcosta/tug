@@ -8,12 +8,14 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/rexcosta/gh-wrapper.git", from: "1.0.0"),
         .package(url: "https://github.com/rexcosta/feed-readers.git", from: "1.0.0"),
+        .package(url: "https://github.com/rexcosta/dev-sweep.git", from: "1.0.0"),
     ],
     targets: [
         .target(name: "DashboardCore", dependencies: [
             .product(name: "GHWrapper", package: "gh-wrapper"),
             .product(name: "RSSFeed", package: "feed-readers"),
             .product(name: "AtomFeed", package: "feed-readers"),
+            .product(name: "DevSweepKit", package: "dev-sweep"),
         ]),
         .testTarget(name: "DashboardCoreTests", dependencies: ["DashboardCore"]),
     ]
