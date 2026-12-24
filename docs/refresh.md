@@ -1,6 +1,6 @@
 # Refresh
 
-Tug reads the selected account from GitHub again every 5 minutes while its window is open. To refresh now, press ⌘R, click **Refresh** in the toolbar, or choose **View > Refresh**. Choosing another [account](accounts.md) reads that account at once.
+Tug reads the selected account from GitHub again every 5 minutes while its window is open. To refresh now, press ⌘R, click **Refresh** in the toolbar, or choose **View > Refresh**. Choosing another [account](accounts.md) reads that account at once. Your news has a [refresh of its own](news.md#refresh).
 
 The title bar of the window says when Tug last read GitHub, such as "Updated 10:42". While Tug reads, a spinner takes the place of the **Refresh** button.
 

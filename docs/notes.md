@@ -8,7 +8,7 @@ Open it with **Notes** in the toolbar, with ⇧⌘N, or with **Notes > Show Note
 
 The list on the left has your notes, the one you changed last at the top. Each row shows the first line of the note and when you last changed it, a paperclip when it has attachments, and an alarm clock when it has a reminder.
 
-- Click **+**, or press ⌘N, to make a note.
+- Click **+**, or press ⌘N, to make a note. You can also make one from a [news item](news.md#what-you-can-do-with-an-item).
 - Click **−** to delete the selected notes, with their attachments and reminders. Tug asks first.
 - Right-click a note and choose **Remind Me**, **Export…** or **Delete…**.
 - Type in the search field at the top of the list to see only the notes that hold those words.
