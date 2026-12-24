@@ -2,6 +2,15 @@
   "originHash" : "28162401af95059d6605ea69bc0b6e99e66082cd1cd2e76e79886211caf54f55",
   "pins" : [
     {
+      "identity" : "feed-readers",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/rexcosta/feed-readers.git",
+      "state" : {
+        "revision" : "7024852a30eb56ad8d0641d0b7534fc67f41178e",
+        "version" : "1.0.0"
+      }
+    },
+    {
       "identity" : "gh-wrapper",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/rexcosta/gh-wrapper.git",
