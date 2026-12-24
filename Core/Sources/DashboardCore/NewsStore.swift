@@ -1,0 +1,229 @@
+import Foundation
+import Observation
+
+/// The news sources of the person, the items that their feeds have now, and which items are read. The items stay in memory. The
+/// sources and the IDs of the read items are saved.
+@MainActor @Observable
+public final class NewsStore {
+    /// What the list of sources has selected.
+    public enum Selection: Hashable, Sendable { case all, source(NewsSource.ID) }
+    /// What came of an address, or of a feed that the person chose from several.
+    public enum Added: Equatable, Sendable { case source, choices([FoundFeed]), failed(String) }
+
+    private enum Key {
+        static let sources = "newsSources"
+        static func read(_ id: NewsSource.ID) -> String { "newsRead \(id.absoluteString)" }
+    }
+
+    /// What Tug knows of a source since it started.
+    private struct Content {
+        /// The newest first.
+        var items: [NewsItem] = []
+        /// The IDs of those items that are unread.
+        var unread: Set<String> = []
+        var version: NewsClient.Version?
+        /// Why the last reading failed. The items of the last good one stay.
+        var problem: NewsError?
+    }
+
+    private static let timeBetweenRefreshes: Duration = .seconds(30 * 60)
+    private static let timeWithoutConnection: Duration = .seconds(60)
+    /// An item can leave its feed and come back, as on the front page of Hacker News. It stays read for as long as its ID is among
+    /// this many that left.
+    private static let mostIDsThatLeft = 500
+
+    /// From A to Z.
+    public private(set) var sources: [NewsSource]
+    public var selection = Selection.all
+    /// Whether the sheet that adds a source is open. The menu bar opens it too.
+    public var isAdding = false
+
+    private var contents: [NewsSource.ID: Content] = [:]
+    private var refreshTask: Task<Void, Never>?
+
+    @ObservationIgnored private let client: NewsClient
+    @ObservationIgnored private let defaults: UserDefaults
+
+    public init(client: NewsClient, defaults: UserDefaults = .standard) {
+        self.client = client
+        self.defaults = defaults
+        sources = defaults.data(forKey: Key.sources).flatMap { try? JSONDecoder().decode([NewsSource].self, from: $0) } ?? []
+    }
+
+    // MARK: What shows
+
+    /// The items of the selection, the newest first.
+    public var shown: [NewsItem] {
+        switch selection {
+        case .all: sources.flatMap { contents[$0.id]?.items ?? [] }.newestFirst
+        case .source(let id): contents[id]?.items ?? []
+        }
+    }
+
+    public var isRefreshing: Bool { refreshTask != nil }
+
+    /// Why the last reading of the source failed, for the person.
+    public func problem(of id: NewsSource.ID) -> String? { contents[id]?.problem?.message }
+
+    public func unreadCount(in selection: Selection) -> Int { ids(in: selection).reduce(0) { $0 + (contents[$1]?.unread.count ?? 0) } }
+
+    public func isUnread(_ id: NewsItem.ID) -> Bool { contents[id.feed]?.unread.contains(id.item) == true }
+
+    private func ids(in selection: Selection) -> [NewsSource.ID] {
+        switch selection {
+        case .all: sources.map(\.id)
+        case .source(let id): [id]
+        }
+    }
+
+    // MARK: Read and unread
+
+    /// Also for an item that left its feed, or that Tug hasn't read yet: a reminder about it can open it.
+    public func setRead(_ isRead: Bool, _ id: NewsItem.ID) {
+        guard sources.contains(where: { $0.id == id.feed }) else { return }
+        let others = readIDs(of: id.feed).filter { $0 != id.item }
+        if isRead {
+            contents[id.feed]?.unread.remove(id.item)
+        } else if contents[id.feed]?.items.contains(where: { $0.id == id }) == true {
+            contents[id.feed]?.unread.insert(id.item)
+        }
+        save(isRead ? [id.item] + others : others, of: id.feed)
+    }
+
+    public func markAllAsRead(in selection: Selection) {
+        for id in ids(in: selection) {
+            guard let content = contents[id], !content.unread.isEmpty else { continue }
+            contents[id]?.unread = []
+            save(content.items.map(\.id.item).filter(content.unread.contains) + readIDs(of: id), of: id)
+        }
+    }
+
+    /// The IDs of the read items: those that the feed has, and then those that left it, the last one first.
+    private func readIDs(of id: NewsSource.ID) -> [String] { defaults.stringArray(forKey: Key.read(id)) ?? [] }
+
+    private func save(_ readIDs: [String], of id: NewsSource.ID) { defaults.set(readIDs, forKey: Key.read(id)) }
+
+    // MARK: Sources
+
+    /// Adds the source at an address: a feed, or a website that announces one. All its items count as read, so that only what comes
+    /// later is new. When the task is cancelled, nothing is added.
+    public func add(_ address: String) async -> Added {
+        do throws(NewsError) { return add(try await client.find(address)) } catch { return .failed(error.message) }
+    }
+
+    /// Adds the feed that the person chose from several.
+    public func add(_ feed: FoundFeed) async -> Added {
+        do throws(NewsError) {
+            guard case .changed(let news, let version) = try await client.read(feed.url) else { throw .notAFeed }
+            return add(.source(NewsSource(feed: feed.url, name: news.name), news, version))
+        } catch { return .failed(error.message) }
+    }
+
+    private func add(_ found: NewsClient.Found) -> Added {
+        // The person closed the sheet, so nobody sees the answer.
+        guard !Task.isCancelled else { return .failed("") }
+
+        switch found {
+        case .choices(let feeds):
+            return .choices(feeds)
+        case .source(let source, let news, let version):
+            if !sources.contains(where: { $0.id == source.id }) {
+                contents[source.id] = Content(items: news.items, version: version)
+                save(news.items.map(\.id.item), of: source.id)
+                sources.append(source)
+                saveSources()
+            }
+            selection = .source(source.id)
+            return .source
+        }
+    }
+
+    public func remove(_ id: NewsSource.ID) {
+        sources.removeAll { $0.id == id }
+        contents[id] = nil
+        defaults.set(nil as Any?, forKey: Key.read(id))
+        if selection == .source(id) { selection = .all }
+        saveSources()
+    }
+
+    private func saveSources() {
+        sources.sort { a, b in
+            let order = a.name.localizedStandardCompare(b.name)
+            return order == .orderedSame ? a.feed.absoluteString < b.feed.absoluteString : order == .orderedAscending
+        }
+        defaults.set(try? JSONEncoder().encode(sources), forKey: Key.sources)
+    }
+
+    // MARK: Refresh
+
+    /// Reads all sources again. A call during a refresh waits for that one.
+    public func refresh() async {
+        if let refreshTask { return await refreshTask.value }
+        let task = Task {
+            await load()
+            refreshTask = nil
+        }
+        refreshTask = task
+        await task.value
+    }
+
+    /// Refreshes now and then every 30 minutes, until the task is cancelled. While there is no connection, it tries every minute: a Mac
+    /// that just woke up often has none yet.
+    public func keepFresh(wait: @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) }) async {
+        while !Task.isCancelled {
+            await refresh()
+            await wait(hasConnection ? Self.timeBetweenRefreshes : Self.timeWithoutConnection)
+        }
+    }
+
+    /// False when no source at all could be reached.
+    private var hasConnection: Bool {
+        sources.isEmpty || sources.contains { source in
+            let problem = contents[source.id]?.problem
+            return problem != .offline && problem != .noWebsite
+        }
+    }
+
+    /// Reads the sources at the same time, and takes each one as soon as it is there, so that a slow website holds up no other.
+    private func load() async {
+        await withTaskGroup(of: (NewsSource.ID, Result<NewsClient.Reading, NewsError>).self) { group in
+            for source in sources {
+                let version = contents[source.id]?.version
+                group.addTask { [client] in
+                    do throws(NewsError) {
+                        return (source.id, .success(try await client.read(source.feed, since: version)))
+                    } catch {
+                        return (source.id, .failure(error))
+                    }
+                }
+            }
+            for await (id, result) in group { take(result, for: id) }
+        }
+    }
+
+    private func take(_ result: Result<NewsClient.Reading, NewsError>, for id: NewsSource.ID) {
+        // The person may have removed the source meanwhile.
+        guard let index = sources.firstIndex(where: { $0.id == id }) else { return }
+
+        switch result {
+        case .failure(let problem):
+            contents[id, default: Content()].problem = problem
+        case .success(.changed(let news, let version)) where !news.items.isEmpty || contents[id]?.items.isEmpty != false:
+            take(news, version, for: id)
+            if sources[index].name != news.name {
+                sources[index].name = news.name
+                saveSources()
+            }
+        case .success:
+            // Nothing new. A feed that is suddenly empty counts as that too: it is more likely a fault of the website than news.
+            contents[id]?.problem = nil
+        }
+    }
+
+    private func take(_ news: NewsFeed, _ version: NewsClient.Version, for id: NewsSource.ID) {
+        let items = news.items.map(\.id.item)
+        let current = Set(items), saved = readIDs(of: id), read = Set(saved)
+        contents[id] = Content(items: news.items, unread: current.subtracting(read), version: version)
+        save(items.filter(read.contains) + saved.filter { !current.contains($0) }.prefix(Self.mostIDsThatLeft), of: id)
+    }
+}
