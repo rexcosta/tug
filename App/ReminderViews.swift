@@ -18,7 +18,7 @@ struct ReminderTimes: View {
             Button(preset.title) {
                 Task {
                     await reminders.set(subject, preset, replacing: replacing)
-                    if reminders.problem != nil { showNotesWindowForNote() }
+                    if reminders.problem != nil { showItsWindow() }
                 }
             }
         }
@@ -26,14 +26,14 @@ struct ReminderTimes: View {
         Button("Custom…") {
             willCustomize()
             reminders.customizing = .init(subject, replacing: replacing)
-            showNotesWindowForNote()
+            showItsWindow()
         }
     }
 
-    /// The sheet and the messages of a note's reminder show in the Notes window, also when the person
-    /// asked from the reminders panel or the window was closed.
-    private func showNotesWindowForNote() {
-        if subject.note != nil { openWindow(id: "notes") }
+    /// The sheet and the messages show in the window of the subject, also when the person asked from the
+    /// reminders panel or that window was closed.
+    private func showItsWindow() {
+        if subject.window != .dashboard { openWindow(id: subject.window.rawValue) }
     }
 }
 
@@ -112,9 +112,9 @@ struct CustomReminderSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Remind Me About \(subject.name)").font(.headline)
-                // A note's title is its name already.
-                if subject.note == nil, let title = subject.title {
+                Text("Remind Me About \(subject.name)").font(.headline).lineLimit(3)
+                // The name of a note or a news item is its title already.
+                if subject.kind == .pullRequest, let title = subject.title {
                     Text(oneLine(title)).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
@@ -171,7 +171,7 @@ struct CustomReminderSheet: View {
 
 // MARK: - Seeing reminders
 
-/// Marks a PR or repository with a reminder that is to come, or that went off and is unread.
+/// Marks what has a reminder that is to come, or that went off and is unread.
 struct ReminderMark: View {
     @Environment(ReminderStore.self) private var reminders
     let id: ReminderSubject.ID
@@ -233,7 +233,7 @@ struct RemindersPanel: View {
             Divider()
             switch tab {
             case .upcoming:
-                ReminderList(reminders: reminders.upcoming, emptyTitle: "No reminders", emptyText: "Right-click a PR, a repository or a note and choose Remind Me.") {
+                ReminderList(reminders: reminders.upcoming, emptyTitle: "No reminders", emptyText: "Right-click a PR, a repository, a note or a news item and choose Remind Me.") {
                     UpcomingRow(reminder: $0, close: close)
                 }
             case .history:
@@ -343,10 +343,11 @@ private struct HistoryRow: View {
 }
 
 /// What a reminder is about, and when. A click shows it: a PR or repository in the dashboard, a note in
-/// the Notes window.
+/// the Notes window, and the page of a news item in the browser.
 private struct ReminderSummary: View {
     @Environment(DashboardStore.self) private var dashboard
     @Environment(NoteStore.self) private var notes
+    @Environment(NewsStore.self) private var news
     @Environment(\.openWindow) private var openWindow
     let reminder: Reminder
     var state: String?
@@ -366,42 +367,52 @@ private struct ReminderSummary: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .help(subject.note == nil ? "Show \(subject.id)" : "Show the note")
+        .help(help)
         .accessibilityValue(state ?? "")
     }
 
     /// A note shows the title it has now, which may differ from the one the reminder saved.
-    private var name: String { subject.note.flatMap { notes.note($0)?.title } ?? subject.name }
+    private var name: String {
+        if case .note(let id) = subject.kind, let note = notes.note(id) { return note.title }
+        return subject.name
+    }
 
     private var detail: String {
-        if subject.note != nil { return "Note" }
-        return subject.title.map { oneLine($0) } ?? "Repository of \(subject.owner)"
+        switch subject.kind {
+        case .repository: "Repository of \(subject.owner)"
+        case .pullRequest: oneLine(subject.title ?? "")
+        case .note: "Note"
+        case .news(let item): item.source
+        }
+    }
+
+    private var help: String {
+        switch subject.kind {
+        case .repository, .pullRequest: "Show \(subject.id)"
+        case .note: "Show the note"
+        case .news: "Open in the browser"
+        }
     }
 
     private func show() {
         close()
-        if let note = subject.note {
+        switch subject.kind {
+        case .repository, .pullRequest:
+            dashboard.show(subject)
+        case .note(let note):
             notes.reveal(note, name: subject.name)
             openWindow(id: "notes")
-        } else {
-            dashboard.show(subject)
+        case .news(let item):
+            if let page = subject.url { news.open(page, of: item.id) }
         }
     }
 }
 
 // MARK: - What can go wrong
 
-/// The window that shows the sheet and the messages of a reminder: the Notes window for a note, the
-/// dashboard for a PR or a repository. Never both, because the store has one of each at a time.
-enum ReminderWindow {
-    case dashboard, notes
-
-    func shows(_ subject: ReminderSubject) -> Bool { (subject.note != nil) == (self == .notes) }
-}
-
 extension View {
     /// The sheet and the messages of the reminders that belong to this window.
-    func reminderDialogs(_ reminders: ReminderStore, for window: ReminderWindow) -> some View {
+    func reminderDialogs(_ reminders: ReminderStore, for window: AppWindow) -> some View {
         modifier(ReminderDialogs(reminders: reminders, window: window))
     }
 
@@ -419,7 +430,7 @@ extension View {
 private struct ReminderDialogs: ViewModifier {
     @Environment(\.openURL) private var openURL
     @Bindable var reminders: ReminderStore
-    let window: ReminderWindow
+    let window: AppWindow
 
     func body(content: Content) -> some View {
         content
@@ -440,7 +451,7 @@ private struct ReminderDialogs: ViewModifier {
     /// The custom time the person asked for, when it belongs to this window.
     private var customizing: Binding<ReminderStore.Customizing?> {
         Binding(
-            get: { reminders.customizing.flatMap { window.shows($0.subject) ? $0 : nil } },
+            get: { reminders.customizing.flatMap { $0.subject.window == window ? $0 : nil } },
             set: { reminders.customizing = $0 }
         )
     }
@@ -448,7 +459,7 @@ private struct ReminderDialogs: ViewModifier {
     /// A problem without a subject belongs to the dashboard.
     private var showsProblem: Binding<Bool> {
         Binding(
-            get: { reminders.problem != nil && (reminders.problemSubject.map(window.shows) ?? (window == .dashboard)) },
+            get: { reminders.problem != nil && (reminders.problemSubject?.window ?? .dashboard) == window },
             set: { if !$0 { reminders.problem = nil } }
         )
     }

@@ -1,4 +1,19 @@
+import DashboardCore
 import SwiftUI
+
+/// A window that shows the sheets and messages of what belongs to it. The raw value is the ID that opens it.
+enum AppWindow: String { case dashboard, notes, news }
+
+extension ReminderSubject {
+    /// Where the sheet and the messages of its reminders show. Only there, because the store has one of each at a time.
+    var window: AppWindow {
+        switch kind {
+        case .repository, .pullRequest: .dashboard
+        case .note: .notes
+        case .news: .news
+        }
+    }
+}
 
 /// Opens windows from places without a SwiftUI environment, such as a click on a notification. Until a
 /// window has appeared and given its `openWindow`, the requests wait.

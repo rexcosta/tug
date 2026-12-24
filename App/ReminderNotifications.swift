@@ -5,8 +5,9 @@ import UserNotifications
 /// Shows reminders as macOS notifications, which also come while the app is closed.
 struct NotificationScheduler: ReminderScheduler {
     static let category = "reminder"
-    /// For a note, which has nothing to open in the browser.
-    static let noteCategory = "note-reminder"
+    /// Without "Open in Browser": a note has nothing to open there, and for a news item a click does it. The
+    /// value is older than news, and notifications that wait in macOS have it.
+    static let snoozeCategory = "note-reminder"
     static let openInBrowser = "open-in-browser"
     static let snooze = "snooze"
     private static let subjectKey = "subject"
@@ -21,12 +22,16 @@ struct NotificationScheduler: ReminderScheduler {
         let subject = reminder.subject
         let content = UNMutableNotificationContent()
         content.title = "Look at \(subject.name)"
-        if subject.note == nil {
+        switch subject.kind {
+        case .repository, .pullRequest:
             content.body = subject.title.map { oneLine($0) } ?? "\(subject.owner)/\(subject.repo)"
             content.categoryIdentifier = Self.category
-        } else {
+        case .note:
             content.body = "A note in Tug"
-            content.categoryIdentifier = Self.noteCategory
+            content.categoryIdentifier = Self.snoozeCategory
+        case .news(let item):
+            content.body = item.source
+            content.categoryIdentifier = Self.snoozeCategory
         }
         content.sound = .default
         content.userInfo = [Self.subjectKey: try JSONEncoder().encode(subject)]
@@ -96,7 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 intentIdentifiers: []
             ),
             UNNotificationCategory(
-                identifier: NotificationScheduler.noteCategory,
+                identifier: NotificationScheduler.snoozeCategory,
                 actions: [UNNotificationAction(identifier: NotificationScheduler.snooze, title: "Remind Me in 1 Hour")],
                 intentIdentifiers: []
             ),
@@ -112,21 +117,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         switch action {
         case NotificationScheduler.snooze:
             await reminders.snooze(id)
-            // A note's message shows in the Notes window.
-            if reminders.problem != nil, subject?.note != nil { windows.open("notes") }
+            // The message shows in the window of the subject.
+            if reminders.problem != nil, let window = subject?.window, window != .dashboard { windows.open(window.rawValue) }
         case NotificationScheduler.openInBrowser:
             if let url = subject?.url { NSWorkspace.shared.open(url) }
             await reminders.setRead(true, id)
         case UNNotificationDefaultActionIdentifier:
-            if let subject, let note = subject.note {
-                notes.reveal(note, name: subject.name)
-                windows.open("notes")
-            } else if let subject {
-                dashboard.show(subject)
-            }
+            if let subject { show(subject) }
             await reminders.setRead(true, id)
         default:
             break
+        }
+    }
+
+    /// For a click on a notification.
+    private func show(_ subject: ReminderSubject) {
+        switch subject.kind {
+        case .repository, .pullRequest:
+            dashboard.show(subject)
+        case .note(let note):
+            notes.reveal(note, name: subject.name)
+            windows.open(AppWindow.notes.rawValue)
+        case .news(let item):
+            if let page = subject.url { news.open(page, of: item.id) }
         }
     }
 

@@ -32,6 +32,9 @@ public struct NewsItem: Identifiable, Hashable, Sendable {
     public var date: Date?
     /// As the feed sent it, mostly HTML. Empty when the feed sent none.
     public var text: String
+
+    /// What a note about the item starts with.
+    public var noteText: String { "\(title)\n\(page.absoluteString)" }
 }
 
 extension [NewsItem] {

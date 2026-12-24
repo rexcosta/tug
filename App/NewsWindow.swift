@@ -6,6 +6,7 @@ import SwiftUI
 /// shows the setup steps.
 struct NewsWindow: View {
     @Environment(NewsStore.self) private var news
+    @Environment(ReminderStore.self) private var reminders
 
     var body: some View {
         @Bindable var news = news
@@ -20,6 +21,7 @@ struct NewsWindow: View {
         // Tells ⌘R that this window is in front.
         .focusedSceneValue(news)
         .sheet(isPresented: $news.isAdding) { AddSourceSheet() }
+        .reminderDialogs(reminders, for: .news)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { Task { await news.refresh() } } label: {
@@ -155,6 +157,9 @@ private struct NewsList: View {
 /// An item. A click opens its page, so the rows are buttons and none is ever selected.
 private struct NewsRow: View {
     @Environment(NewsStore.self) private var news
+    @Environment(ReminderStore.self) private var reminders
+    @Environment(NoteStore.self) private var notes
+    @Environment(\.openWindow) private var openWindow
     let item: NewsItem
     let now: Date
 
@@ -173,6 +178,7 @@ private struct NewsRow: View {
                     Text(detail).font(.callout).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
+                ReminderMark(id: ReminderSubject.id(ofNews: item.id))
             }
             .padding(.vertical, 2)
             .contentShape(.rect)
@@ -193,6 +199,12 @@ private struct NewsRow: View {
         }
         Divider()
         Button(isUnread ? "Mark as Read" : "Mark as Unread") { news.setRead(isUnread, item.id) }
+        Divider()
+        Menu("Remind Me") { ReminderMenuItems(reminders: reminders, subject: ReminderSubject(item)) }
+        Button("Make a Note") {
+            notes.add(text: item.noteText)
+            openWindow(id: "notes")
+        }
     }
 }
 

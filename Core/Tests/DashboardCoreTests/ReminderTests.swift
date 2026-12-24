@@ -425,3 +425,26 @@ private let firstSoon = "your-org/app-ios#1@1792760400", firstLater = "your-org/
         #expect(store.problem == .notAllowed && store.problemSubject == note)
     }
 }
+
+@MainActor @Suite struct NewsReminderTests {
+    private let item = NewsItem(id: .init(feed: feedURL, item: "7"), source: "Example", title: "Item 7", page: URL(string: "https://example.com/7")!, date: nil, text: "")
+
+    @Test func aNewsItemHasAnIDThatNothingElseCanHave() {
+        let subject = ReminderSubject(item)
+        #expect(subject.id == "news:https://example.com/feed 7" && subject.id == ReminderSubject.id(ofNews: item.id))
+        #expect(subject.name == "Item 7" && subject.url == item.page && subject.news?.id == item.id && subject.news?.source == "Example")
+    }
+
+    @Test func eachSubjectKnowsItsKind() {
+        let note = Note(text: "a", createdAt: soon), news = ReminderSubject(item)
+        #expect(ReminderSubject(note).kind == .note(note.id) && news.kind == .news(news.news!))
+        #expect(first.kind == .pullRequest && ReminderSubject(repo("app-ios"), owner: "your-org").kind == .repository)
+    }
+
+    @Test func aNewsReminderComesBackAtTheNextStart() async {
+        let defaults = MemoryDefaults(), clock = Clock(), news = ReminderSubject(item)
+        func makeStore() -> ReminderStore { ReminderStore(scheduler: FakeScheduler(), defaults: defaults, now: { clock.now }) }
+        await makeStore().set(news, at: soon)
+        #expect(makeStore().upcoming.map(\.subject) == [news])
+    }
+}

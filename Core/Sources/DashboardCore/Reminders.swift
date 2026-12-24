@@ -1,38 +1,76 @@
 import Foundation
 
-/// The PR, repository or note a reminder is about.
+/// The PR, repository, note or news item a reminder is about.
 public struct ReminderSubject: Codable, Hashable, Identifiable, Sendable {
-    /// Empty for a note, as is `repo`.
+    /// Which of the four it is. A `switch` over it makes the compiler find every place that must know each kind.
+    public enum Kind: Equatable, Sendable { case repository, pullRequest, note(UUID), news(News) }
+
+    /// What a reminder keeps of a news item, which may have left its feed by the time the reminder goes off.
+    public struct News: Codable, Hashable, Sendable {
+        public var feed: URL
+        public var item: String
+        /// The name of the source.
+        public var source: String
+
+        public var id: NewsItem.ID { NewsItem.ID(feed: feed, item: item) }
+    }
+
+    /// Empty for a note and a news item, as is `repo`.
     public var owner: String
     public var repo: String
-    /// Nil for a whole repository.
+    /// Only a PR has one.
     public var number: Int?
-    /// The title of the PR, or of the note when the reminder was set; nil for a repository.
+    /// The title of the PR, the note or the news item when the reminder was set; nil for a repository.
     public var title: String?
-    /// Nil for a note.
+    /// The page on GitHub, or the page of a news item; nil for a note.
     public var url: URL?
     /// The note, for a reminder about one.
     public var note: UUID?
+    /// The news item, for a reminder about one.
+    public var news: News?
 
-    public var id: String {
-        if let note { return Self.id(ofNote: note) }
-        return number.map { "\(owner)/\(repo)#\($0)" } ?? "\(owner)/\(repo)"
+    public var kind: Kind {
+        if let note { return .note(note) }
+        if let news { return .news(news) }
+        return number == nil ? .repository : .pullRequest
     }
 
-    /// What the person looks for: "app-ios #1831", "app-ios", or the title of a note.
+    public var id: String {
+        switch kind {
+        case .repository, .pullRequest: number.map { "\(owner)/\(repo)#\($0)" } ?? "\(owner)/\(repo)"
+        case .note(let note): Self.id(ofNote: note)
+        case .news(let news): Self.id(ofNews: news.id)
+        }
+    }
+
+    /// What the person looks for: "app-ios #1831", "app-ios", or the title of a note or a news item.
     public var name: String {
-        if note != nil { return title ?? "New Note" }
-        return number.map { "\(repo) #\($0)" } ?? repo
+        switch kind {
+        case .repository, .pullRequest: number.map { "\(repo) #\($0)" } ?? repo
+        case .note: title ?? "New Note"
+        case .news(let news): title ?? news.source
+        }
     }
 
     /// "note:<UUID>". GitHub names can't hold a colon, so it never matches a PR or a repository.
     public static func id(ofNote noteID: UUID) -> ID { "note:\(noteID.uuidString)" }
+
+    /// "news:<address of the feed> <ID of the item>". It never matches anything else either.
+    public static func id(ofNews id: NewsItem.ID) -> ID { "news:\(id.feed.absoluteString) \(id.item)" }
 
     public init(_ note: Note) {
         owner = ""
         repo = ""
         title = note.title
         self.note = note.id
+    }
+
+    public init(_ item: NewsItem) {
+        owner = ""
+        repo = ""
+        title = item.title
+        url = item.page
+        news = News(feed: item.id.feed, item: item.id.item, source: item.source)
     }
 
     public init(_ pr: PullRequest) {

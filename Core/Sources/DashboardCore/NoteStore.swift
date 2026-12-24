@@ -79,10 +79,11 @@ public final class NoteStore {
 
     // MARK: Changes
 
-    /// Makes an empty note, writes it at once, and selects it.
+    /// Makes a note, writes it at once, and selects it. A note with text clears the search, which could hide it.
     @discardableResult
-    public func add() -> Note {
-        let note = Note(createdAt: wholeSeconds(now()))
+    public func add(text: String = "") -> Note {
+        let note = Note(text: text, createdAt: wholeSeconds(now()))
+        if !text.isEmpty { search = "" }
         notes.append(note)
         sort()
         write(note)

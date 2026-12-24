@@ -53,6 +53,8 @@ struct TugApp: App {
         Window("News", id: "news") {
             NewsWindow()
                 .environment(delegate.news)
+                .environment(delegate.reminders)
+                .environment(delegate.notes)
                 .environment(delegate.windows)
                 .frame(minWidth: 640, minHeight: 400)
         }
