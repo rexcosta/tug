@@ -21,10 +21,10 @@ Nothing goes to iCloud, and Tug has no analytics.
 
 ## What Tug sends
 
-- Tug talks to GitHub only through `gh`, with your login.
+- Except for news sources on GitHub, such as the releases of a repository, Tug talks to GitHub only through `gh`, with your login.
 - It reads the accounts, repositories, PRs and comments that it shows.
 - It writes one thing to GitHub: the comment of a [ping](ping-reviewers.md), after you confirm it.
-- It reads your news from the websites of your sources, without a login or cookies. When you add a source, it also reads the page that you paste. Like any website you visit, these websites can see the internet address of your Mac.
+- It reads your news from the websites of your sources, without a login or cookies. When you add a source, it also reads the page that you paste. These websites see the name and version of Tug and, like any website you visit, the internet address of your Mac.
 - [Reminders](reminders.md) are notifications of your Mac. No server takes part.
 
 ## Actions
