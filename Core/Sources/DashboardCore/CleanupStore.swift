@@ -185,7 +185,8 @@ public final class CleanupStore {
 
     /// Deletes for good what the sheet listed, one thing after the other. It goes on when the window closes.
     public func delete(_ plan: CleanupPlan) async {
-        guard progress == nil else { return }
+        // Only the open question counts. The second click of a double-click can still come while the sheet closes.
+        guard progress == nil, question?.id == plan.id else { return }
         // Its late answers would bring back what is gone.
         endScan()
         question = nil

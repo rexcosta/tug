@@ -93,6 +93,16 @@ import Testing
         #expect(sweeper.scans.count == 2)
     }
 
+    /// The second click of a double-click comes while the sheet closes, and a small folder is gone by then.
+    @Test func aQuestionIsAnsweredOnlyOnce() async throws {
+        let store = await scannedStore()
+        store.ask()
+        let plan = try #require(store.question)
+        await store.delete(plan)
+        await store.delete(plan)
+        #expect(sweeper.cleanings.count == 3 && store.result == CleanupResult(deletedBytes: 60, deletedCount: 3))
+    }
+
     @Test func deletingEndsAScanThatRuns() async throws {
         let store = await scannedStore()
         store.ask()
