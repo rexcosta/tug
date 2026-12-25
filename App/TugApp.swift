@@ -33,6 +33,7 @@ struct TugApp: App {
             CleanupCommands()
             FirebaseCommands(firebase: delegate.firebase)
             JiraCommands(jira: delegate.jira, runner: delegate.runner)
+            EmulatorCommands()
         }
 
         Window("Actions", id: "actions") {
@@ -92,6 +93,14 @@ struct TugApp: App {
                 .environment(delegate.actions)
                 .environment(delegate.claude)
                 .environment(delegate.runner)
+                .environment(delegate.windows)
+                .frame(minWidth: 720, minHeight: 440)
+        }
+        .defaultSize(width: 1040, height: 720)
+
+        Window("Emulators", id: "emulators") {
+            EmulatorsWindow()
+                .environment(delegate.emulators)
                 .environment(delegate.windows)
                 .frame(minWidth: 720, minHeight: 440)
         }

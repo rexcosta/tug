@@ -97,6 +97,7 @@ private struct DashboardView: View {
                 }
                 .help("Jira (⇧⌘J)")
             }
+            ToolbarItem(placement: .primaryAction) { EmulatorsButton() }
             ToolbarItem(placement: .primaryAction) {
                 Button { openWindow(id: "actions") } label: {
                     Label("Actions", systemImage: "terminal")

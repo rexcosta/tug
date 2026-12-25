@@ -84,6 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     let cleanup = CleanupStore(access: CleanupAccess())
     let firebase = FirebaseStore()
     let jira = JiraStore()
+    let emulators = EmulatorStore(showSimulator: openSimulator)
     let windows = WindowOpener()
     let exporter = NoteExporter()
 
