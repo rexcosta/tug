@@ -104,6 +104,7 @@ final class FakeJira: Tracker.AccountClient, Tracker.WorkItemsClient, Tracker.Co
         await beforeAnswer(call)
         // Like the real one, which stops its command.
         if Task.isCancelled, !answersWhenCancelled { throw .cancelled }
+        if !isInstalled { throw .notInstalled }
         if let failure { throw failure }
         return try result.get()
     }
