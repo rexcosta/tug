@@ -1,5 +1,5 @@
 {
-  "originHash" : "90aa3b525b73460c252b890e00eaae3ed0d1c2a0fd887c743b8c62dd9ab4f845",
+  "originHash" : "d779db1537fbc2fe285ffb485618f22820b5353cc00cf0437aeed940897c1a02",
   "pins" : [
     {
       "identity" : "dev-sweep",
@@ -16,6 +16,15 @@
       "location" : "https://github.com/rexcosta/feed-readers.git",
       "state" : {
         "revision" : "7024852a30eb56ad8d0641d0b7534fc67f41178e",
+        "version" : "1.0.0"
+      }
+    },
+    {
+      "identity" : "firebase-wrapper",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/rexcosta/firebase-wrapper.git",
+      "state" : {
+        "revision" : "bfe09c81a9ae7fda5b094fbc0f54d77c383ef602",
         "version" : "1.0.0"
       }
     },

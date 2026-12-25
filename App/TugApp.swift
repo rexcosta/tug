@@ -30,6 +30,7 @@ struct TugApp: App {
             NoteCommands(notes: delegate.notes, exporter: delegate.exporter)
             NewsCommands(news: delegate.news, runner: delegate.runner)
             CleanupCommands()
+            FirebaseCommands(firebase: delegate.firebase)
         }
 
         Window("Actions", id: "actions") {
@@ -71,6 +72,14 @@ struct TugApp: App {
                 .frame(minWidth: 640, minHeight: 400)
         }
         .defaultSize(width: 860, height: 560)
+
+        Window("Firebase", id: "firebase") {
+            FirebaseWindow()
+                .environment(delegate.firebase)
+                .environment(delegate.windows)
+                .frame(minWidth: 720, minHeight: 440)
+        }
+        .defaultSize(width: 1040, height: 720)
 
         Settings {
             SettingsWindow()

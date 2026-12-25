@@ -7,6 +7,7 @@ Tug reads GitHub through the [GitHub CLI](https://cli.github.com) (`gh`), with t
 - macOS 14 or later
 - `gh`: install it with `brew install gh`, or [another way](https://cli.github.com)
 - [Claude Code](https://code.claude.com/docs/en/setup), only if you use [actions](actions.md)
+- `firebase`, only if you use the [Firebase](firebase.md#what-you-need) window
 
 ## At launch
 

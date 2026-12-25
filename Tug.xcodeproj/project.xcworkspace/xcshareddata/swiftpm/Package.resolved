@@ -20,6 +20,15 @@
       }
     },
     {
+      "identity" : "firebase-wrapper",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/rexcosta/firebase-wrapper.git",
+      "state" : {
+        "revision" : "bfe09c81a9ae7fda5b094fbc0f54d77c383ef602",
+        "version" : "1.0.0"
+      }
+    },
+    {
       "identity" : "gh-wrapper",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/rexcosta/gh-wrapper.git",

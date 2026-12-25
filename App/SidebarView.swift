@@ -194,7 +194,7 @@ private struct AddAccountSheet: View {
     }
 }
 
-private struct RefreshErrorBar: View {
+struct RefreshErrorBar: View {
     let message: String
     let lastGood: Date?
 

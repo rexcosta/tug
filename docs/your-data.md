@@ -1,6 +1,6 @@
 # Your data
 
-Tug has no server and no account of its own. What it keeps stays on your Mac, and what it sends goes only to GitHub and to the websites of your [news](news.md) sources.
+Tug has no server and no account of its own. What it keeps stays on your Mac, and what it sends goes only to GitHub, to the websites of your [news](news.md) sources, and to Google when you use the [Firebase](firebase.md) window.
 
 ## What Tug keeps on your Mac
 
@@ -12,11 +12,12 @@ Tug keeps these in its preferences, on your Mac only:
 - your news sources, and which of their items you have read
 - your actions, and the folders for them
 - the project folders and tools that Tug may [clean](cleanup.md)
+- what you chose in the [Firebase](firebase.md) window, and the projects whose crashes Tug may read
 - which sections of the sidebar are open
 
 Your [notes](notes.md) and their attachments are files in `~/Library/Application Support/Tug/Notes`, not in the preferences. Deleting a note deletes its files. An [export](notes.md#export-notes) writes a zip file where you choose, and that is the only way notes leave this folder.
 
-The data of PRs, comments and news stays in memory, and is gone when you quit Tug. So is what a scan of [Cleanup](cleanup.md) finds, and what you tick there. `gh` keeps the login: Tug never sees your password or token.
+The data of PRs, comments and news stays in memory, and is gone when you quit Tug. So are the crashes from Firebase, what a scan of [Cleanup](cleanup.md) finds, and what you tick there. `gh` keeps the login of GitHub and `firebase` the one of Google: Tug never sees your passwords or tokens. While `firebase` runs, its log is in a temporary folder that only you can read. Tug deletes this folder right after. If you quit Tug in the middle, macOS does it later.
 
 Nothing goes to iCloud, and Tug has no analytics.
 
@@ -30,6 +31,7 @@ Tug deletes files of other tools only in [Cleanup](cleanup.md#delete): what you 
 - It reads the accounts, repositories, PRs and comments that it shows.
 - It writes one thing to GitHub: the comment of a [ping](ping-reviewers.md), after you confirm it.
 - It reads your news from the websites of your sources, without a login or cookies. When you add a source, it also reads the page that you paste. These websites see the name and version of Tug and, like any website you visit, the internet address of your Mac.
+- It reads your Firebase projects, their apps and the crashes of an app through `firebase`, with its login. It changes nothing in Firebase, except that `firebase` turns on Google's Crashlytics API in a project when it is off. Tug [asks you before](firebase.md#the-firebase-window).
 - [Reminders](reminders.md) are notifications of your Mac. No server takes part.
 - [Cleanup](cleanup.md) sends nothing.
 

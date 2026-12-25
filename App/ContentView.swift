@@ -86,6 +86,12 @@ private struct DashboardView: View {
                 .help("Cleanup (⇧⌘K)")
             }
             ToolbarItem(placement: .primaryAction) {
+                Button { openWindow(id: "firebase") } label: {
+                    Label("Firebase", systemImage: "flame")
+                }
+                .help("Firebase (⇧⌘F)")
+            }
+            ToolbarItem(placement: .primaryAction) {
                 Button { openWindow(id: "actions") } label: {
                     Label("Actions", systemImage: "terminal")
                 }
