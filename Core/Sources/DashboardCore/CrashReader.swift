@@ -113,11 +113,6 @@ struct CrashReader: Sendable {
     private static func events(of row: Row) -> Int { row.counts?.events ?? row.rows.reduce(0) { $0 + events(of: $1) } }
 }
 
-/// Keeps the type of the error, which `async let` loses.
-func attempt<Value: Sendable>(_ work: @Sendable () async throws(Firebase.Error) -> Value) async -> Result<Value, Firebase.Error> {
-    do throws(Firebase.Error) { return .success(try await work()) } catch { return .failure(error) }
-}
-
 private let unknown = "Unknown"
 
 extension CrashKind {
