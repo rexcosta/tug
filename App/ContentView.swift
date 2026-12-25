@@ -92,6 +92,12 @@ private struct DashboardView: View {
                 .help("Firebase (⇧⌘F)")
             }
             ToolbarItem(placement: .primaryAction) {
+                Button { openWindow(id: "jira") } label: {
+                    Label("Jira", systemImage: "checklist")
+                }
+                .help("Jira (⇧⌘J)")
+            }
+            ToolbarItem(placement: .primaryAction) {
                 Button { openWindow(id: "actions") } label: {
                     Label("Actions", systemImage: "terminal")
                 }

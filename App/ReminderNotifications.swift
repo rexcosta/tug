@@ -80,6 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     let news = NewsStore(client: .live)
     let cleanup = CleanupStore(access: CleanupAccess())
     let firebase = FirebaseStore()
+    let jira = JiraStore()
     let windows = WindowOpener()
     let exporter = NoteExporter()
 

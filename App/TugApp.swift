@@ -31,6 +31,7 @@ struct TugApp: App {
             NewsCommands(news: delegate.news, runner: delegate.runner)
             CleanupCommands()
             FirebaseCommands(firebase: delegate.firebase)
+            JiraCommands(jira: delegate.jira)
         }
 
         Window("Actions", id: "actions") {
@@ -76,6 +77,14 @@ struct TugApp: App {
         Window("Firebase", id: "firebase") {
             FirebaseWindow()
                 .environment(delegate.firebase)
+                .environment(delegate.windows)
+                .frame(minWidth: 720, minHeight: 440)
+        }
+        .defaultSize(width: 1040, height: 720)
+
+        Window("Jira", id: "jira") {
+            JiraWindow()
+                .environment(delegate.jira)
                 .environment(delegate.windows)
                 .frame(minWidth: 720, minHeight: 440)
         }

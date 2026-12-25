@@ -250,18 +250,30 @@ import Testing
 
     @Test func aPersonIsFoundByTheirWork() async {
         let (alex1, alex2) = (jiraUser("alex-1", "Alex Kim"), jiraUser("alex-2", "Alex Kim"))
-        jira.items += [workItem("WEB-1", of: alex2), workItem("WEB-2", of: alex1)]
+        jira.items += [workItem("WEB-1", of: alex2), workItem("WEB-2", of: alex1), workItem("WEB-3", of: alex1)]
         jira.others = [jiraUser("kim-1", "Kim Park")]
         let store = setup.makeStore()
-        #expect(await store.find(" ann lee ") == .people([Tracker.User.ann.person]))
-        // Mia has no work, but reported some.
-        #expect(await store.find("Mia Novak") == .people([Tracker.User.mia.person]))
-        #expect(await store.find("Alex Kim") == .people([alex1.person, alex2.person]))
+        #expect(await store.find(" ann lee ") == .people([.init(person: Tracker.User.ann.person, item: jira.items[3])]))
+        // Mia has no work, but reported some. The first is the one that changed last.
+        #expect(await store.find("Mia Novak") == .people([.init(person: Tracker.User.mia.person, item: jira.items[1])]))
+        // They have the same name, so their work tells them apart.
+        #expect(await store.find("Alex Kim") == .people([.init(person: alex1.person, item: jira.items[7]), .init(person: alex2.person, item: jira.items[6])]))
         #expect(await store.find("Kim Park") == .nobody(reason: nil))
         #expect(await store.find("Nobody") == .nobody(reason: "The value 'Nobody' does not exist for the field 'assignee'."))
         jira.forgetCalls()
         #expect(await store.find("  ") == .nobody(reason: nil))
         #expect(jira.calls.isEmpty)
+    }
+
+    @Test func theShownPersonIsAlwaysInTheMenu() async {
+        let store = await setup.openStore()
+        store.show(Tracker.User.ann.person)
+        // Ann finished everything.
+        jira.items.removeAll { $0.assignee?.id == "ann-1" }
+        await setup.refresh(store)
+        #expect(store.people.map(\.name) == ["Ann Lee", "Ben Ortiz"])
+        store.show(nil)
+        #expect(store.people.map(\.name) == ["Ben Ortiz"])
     }
 
     @Test func choosingMyselfShowsMe() async {

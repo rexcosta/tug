@@ -11,7 +11,14 @@ public final class JiraStore {
     /// `waiting` is for the person, who accepts in the browser.
     public enum LoginState: Equatable, Sendable { case idle, waiting }
     /// `reason`: why Jira refused the name.
-    public enum Found: Equatable, Sendable { case people([JiraPerson]), nobody(reason: String?) }
+    public enum Found: Equatable, Sendable { case people([FoundPerson]), nobody(reason: String?) }
+
+    /// Two people can share a name. So there is a work item of each, the one that changed last.
+    public struct FoundPerson: Equatable, Identifiable, Sendable {
+        public let person: JiraPerson
+        public let item: Tracker.WorkItem
+        public var id: Tracker.User.ID { person.id }
+    }
 
     /// Work items whose comments couldn't be read.
     public struct Unreadable: Equatable, Sendable {
@@ -300,9 +307,9 @@ public final class JiraStore {
 
     // MARK: The person
 
-    /// Those with open work in my projects, and those that I chose, from A to Z.
+    /// Those with open work in my projects, those that I chose, and the one who shows, from A to Z.
     public var people: [JiraPerson] {
-        (teammates + (saved?.chosen ?? [])).oneOfEach.fromAToZ.filter { $0.id != me?.id }
+        (teammates + (saved?.chosen ?? []) + [person].compactMap(\.self)).oneOfEach.fromAToZ(\.self).filter { $0.id != me?.id }
     }
 
     /// Nil: the one who is logged in.
@@ -317,8 +324,9 @@ public final class JiraStore {
         var reason: String?
         for (role, person) in [(JiraQuery.Role.assignee, \Tracker.WorkItem.assignee), (.reporter, \.reporter)] {
             do throws(Tracker.Error) {
-                let people = try await search(JiraQuery.items(whose: role, is: text)).compactMap { $0[keyPath: person].map(JiraPerson.init) }
-                if !people.isEmpty { return .people(people.oneOfEach.fromAToZ) }
+                let items = try await search(JiraQuery.items(whose: role, is: text))
+                let people = items.compactMap { item in item[keyPath: person].map { FoundPerson(person: JiraPerson($0), item: item) } }
+                if !people.isEmpty { return .people(people.oneOfEach.fromAToZ(\.person)) }
             } catch {
                 reason = reason ?? words(for: error)
             }
@@ -611,17 +619,17 @@ extension JiraPerson {
     init(_ user: Tracker.User) { self.init(id: user.id, name: user.name) }
 }
 
-extension [JiraPerson] {
+extension Array where Element: Identifiable, Element.ID == Tracker.User.ID {
     /// The first of each account.
-    fileprivate var oneOfEach: [JiraPerson] {
+    fileprivate var oneOfEach: [Element] {
         var seen: Set<Tracker.User.ID> = []
         return filter { seen.insert($0.id).inserted }
     }
 
-    /// In the order of the Finder. Two people can share a name.
-    fileprivate var fromAToZ: [JiraPerson] {
+    /// In the order of the Finder. At the same name, the account decides, so that nobody ever jumps.
+    fileprivate func fromAToZ(_ person: (Element) -> JiraPerson) -> [Element] {
         sorted { a, b in
-            let order = a.name.localizedStandardCompare(b.name)
+            let order = person(a).name.localizedStandardCompare(person(b).name)
             return order == .orderedSame ? a.id < b.id : order == .orderedAscending
         }
     }
