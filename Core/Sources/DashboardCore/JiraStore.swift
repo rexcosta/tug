@@ -163,9 +163,9 @@ public final class JiraStore {
     @ObservationIgnored private let now: () -> Date
 
     /// With the `acli` on this Mac.
-    public convenience init() {
+    public convenience init(defaults: UserDefaults = .standard) {
         let jira = Jira()
-        self.init(account: jira.account, workItems: jira.workItems, comments: jira.comments, defaults: .standard, now: Date.init)
+        self.init(account: jira.account, workItems: jira.workItems, comments: jira.comments, defaults: defaults, now: Date.init)
     }
 
     init(

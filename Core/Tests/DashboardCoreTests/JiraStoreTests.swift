@@ -871,3 +871,42 @@ import Testing
         #expect(store.selection == nil)
     }
 }
+
+/// Reads the Jira of the person who is logged in, through the installed `acli`, and changes nothing there:
+/// LIVE_JIRA=1 swift test --filter LiveJiraTests
+/// A check that fails prints what it compares, and all that the store holds when the store is a part of it. So each one has only numbers
+/// and Booleans, and never a text of Jira.
+@MainActor @Suite(.timeLimit(.minutes(5))) struct LiveJiraTests {
+    nonisolated static let isOn = ProcessInfo.processInfo.environment["LIVE_JIRA"] != nil
+
+    @Test(.enabled(if: isOn)) func myJiraFillsTheWindow() async throws {
+        let store = JiraStore(defaults: MemoryDefaults())
+        let time = await ContinuousClock().measure { await store.read() }
+        let (isSetUp, canReadWork) = (store.setupProblem == nil, store.workProblem == nil)
+        let (canReadMentions, person) = (store.mentionsProblem == nil && store.unreadable == nil, store.me)
+        #expect(isSetUp && canReadWork)
+        #expect(canReadMentions)
+
+        let me = try #require(person)
+        let work = (store.work(in: .inProgress) ?? []) + (store.work(in: .toDo) ?? []), mentions = store.mentions ?? []
+        print("live:", work.count, "work items and", mentions.count, "with a mention, in", time)
+        let areMine = mentions.flatMap(\.comments).allSatisfy { $0.mentions.contains(me.id) }
+        #expect(areMine)
+
+        // Someone Else… needs that a full name is enough.
+        let isFound = if case .people(let found) = await store.find(me.name) { found.contains { $0.id == me.id } } else { false }
+        #expect(isFound)
+
+        guard let first = mentions.first.map({ .mention($0.id) }) ?? work.first.map({ JiraStore.Selection.work($0.key) }) else { return }
+        store.selection = first
+        await store.readItem { _ in }
+        let page = store.page, comments = page?.comments ?? []
+        let (isRead, date) = (page?.problem == nil && page?.comments != nil, page?.item?.details?.updatedAt)
+        #expect(isRead)
+        print("live work item:", comments.count, "comments")
+        // Tug reads only the comments of work items that changed. So a new comment must count as a change.
+        let updatedAt = try #require(date)
+        let isEachBefore = comments.allSatisfy { $0.createdAt <= updatedAt + 60 }
+        #expect(isEachBefore)
+    }
+}
