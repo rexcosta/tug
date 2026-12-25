@@ -272,3 +272,18 @@ extension Device {
         )
     }
 }
+
+// MARK: This Mac
+
+extension [Device.Platform: any DeviceTools] {
+    static var onThisMac: Self {
+        let android = Android.client()
+        return [
+            .android: AndroidTools(
+                devices: android.devices, emulators: android.emulators, screen: android.screen,
+                isInstalled: { android.tools.adb != nil && android.tools.emulator != nil }
+            ),
+            .iOS: SimulatorTools(Simulator.client()),
+        ]
+    }
+}
