@@ -114,7 +114,7 @@ struct CustomReminderSheet: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Remind Me About \(subject.name)").font(.headline).lineLimit(3)
                 // The name of a note or a news item is its title already.
-                if subject.kind == .pullRequest, let title = subject.title {
+                if subject.kind == .pullRequest || subject.jira != nil, let title = subject.title {
                     Text(oneLine(title)).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
@@ -188,6 +188,23 @@ struct ReminderMark: View {
     }
 }
 
+/// The same in words, for the page of what has the reminder.
+struct ReminderStatusLine: View {
+    @Environment(ReminderStore.self) private var reminders
+    let id: ReminderSubject.ID
+
+    var body: some View {
+        if let status = reminderStatus(of: id, in: reminders) {
+            HStack(spacing: 6) {
+                ReminderMark(id: id)
+                Text(status).foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(status)
+        }
+    }
+}
+
 /// The alarm clock in the toolbar, with the number of unread reminders.
 struct RemindersButton: View {
     @Environment(ReminderStore.self) private var reminders
@@ -233,7 +250,7 @@ struct RemindersPanel: View {
             Divider()
             switch tab {
             case .upcoming:
-                ReminderList(reminders: reminders.upcoming, emptyTitle: "No reminders", emptyText: "Right-click a PR, a repository, a note or a news item and choose Remind Me.") {
+                ReminderList(reminders: reminders.upcoming, emptyTitle: "No reminders", emptyText: "Right-click a PR, a repository, a note, a news item or a work item and choose Remind Me.") {
                     UpcomingRow(reminder: $0, close: close)
                 }
             case .history:
@@ -343,11 +360,12 @@ private struct HistoryRow: View {
 }
 
 /// What a reminder is about, and when. A click shows it: a PR or repository in the dashboard, a note in
-/// the Notes window, and the page of a news item in the browser.
+/// the Notes window, a work item in the Jira window, and the page of a news item in the browser.
 private struct ReminderSummary: View {
     @Environment(DashboardStore.self) private var dashboard
     @Environment(NoteStore.self) private var notes
     @Environment(NewsStore.self) private var news
+    @Environment(JiraStore.self) private var jira
     @Environment(\.openWindow) private var openWindow
     let reminder: Reminder
     var state: String?
@@ -380,7 +398,7 @@ private struct ReminderSummary: View {
     private var detail: String {
         switch subject.kind {
         case .repository: "Repository of \(subject.owner)"
-        case .pullRequest: oneLine(subject.title ?? "")
+        case .pullRequest, .jira: oneLine(subject.title ?? "")
         case .note: "Note"
         case .news(let item): item.source
         }
@@ -391,6 +409,7 @@ private struct ReminderSummary: View {
         case .repository, .pullRequest: "Show \(subject.id)"
         case .note: "Show the note"
         case .news: "Open in the browser"
+        case .jira: "Show \(subject.name)"
         }
     }
 
@@ -404,6 +423,9 @@ private struct ReminderSummary: View {
             openWindow(id: "notes")
         case .news(let item):
             if let page = subject.url { news.open(page, of: item.id) }
+        case .jira:
+            jira.show(subject)
+            openWindow(id: "jira")
         }
     }
 }

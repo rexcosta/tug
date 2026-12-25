@@ -58,14 +58,7 @@ struct PRDetailView: View {
                 PingButton(pr: pr, viewer: viewer, now: now)
             }
             .controlSize(.large)
-            if let status = reminderStatus(of: pr.id, in: reminders) {
-                HStack(spacing: 6) {
-                    ReminderMark(id: pr.id)
-                    Text(status).foregroundStyle(.secondary)
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(status)
-            }
+            ReminderStatusLine(id: pr.id)
             PingError(pr: pr)
         }
     }

@@ -6,6 +6,7 @@ import SwiftUI
 /// the setup steps.
 struct JiraWindow: View {
     @Environment(JiraStore.self) private var jira
+    @Environment(ReminderStore.self) private var reminders
 
     var body: some View {
         Group {
@@ -31,6 +32,7 @@ struct JiraWindow: View {
         // acli would go on waiting for the browser after the app has quit.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in jira.cancelLogin() }
         .onDisappear { jira.leave() }
+        .reminderDialogs(reminders, for: .jira)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { jira.refresh() } label: {
@@ -54,7 +56,8 @@ extension JiraStore {
     /// Opens a work item in the browser. My mention on it then counts as read.
     func open(_ url: URL, _ key: Tracker.WorkItemKey) {
         NSWorkspace.shared.open(url)
-        setRead(true, key)
+        // The site comes from the page: a reminder can be about another one than that of the login.
+        markAsOpened(.init(site: url.host() ?? "", key: key.description))
     }
 }
 
@@ -161,6 +164,8 @@ private struct MentionSection: View {
 
 private struct MentionRow: View {
     @Environment(JiraStore.self) private var jira
+    @Environment(ReminderStore.self) private var reminders
+    @Environment(NoteStore.self) private var notes
     let mention: JiraMention
     let now: Date
 
@@ -178,12 +183,14 @@ private struct MentionRow: View {
                 HStack(spacing: 6) {
                     Text(mention.newest.authorName).fontWeight(.semibold)
                     Text(ago(mention.newest.createdAt, now: now)).foregroundStyle(.secondary).layoutPriority(1)
+                    Spacer(minLength: 0)
+                    ReminderMark(id: ReminderSubject.id(ofJira: mention.item))
                 }
                 .lineLimit(1)
                 Text(oneLine(mention.newest.body, max: 300)).lineLimit(2)
                 HStack {
                     Text("\(mention.id.description) · \(mention.item.summary)")
-                    Spacer(minLength: 0)
+                    Spacer(minLength: 10)
                     if mention.comments.count > 1 { Text("\(mention.comments.count) mentions").fixedSize() }
                 }
                 .font(.callout)
@@ -196,11 +203,9 @@ private struct MentionRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityValue(isNew ? "New" : "")
         .contextMenu {
-            JiraItemMenu(item: mention.item, url: mention.url, jira: jira)
-            if jira.person == nil {
-                Divider()
-                Button(isNew ? "Mark as Read" : "Mark as Unread") { jira.setRead(isNew, mention.id) }
-            }
+            JiraItemMenu(
+                item: mention.item, url: mention.url, isNew: jira.person == nil ? isNew : nil, jira: jira, reminders: reminders, notes: notes
+            )
         }
     }
 }
@@ -234,6 +239,8 @@ private struct WorkSection: View {
 
 private struct WorkRow: View {
     @Environment(JiraStore.self) private var jira
+    @Environment(ReminderStore.self) private var reminders
+    @Environment(NoteStore.self) private var notes
     let item: Tracker.WorkItem
 
     var body: some View {
@@ -248,6 +255,8 @@ private struct WorkRow: View {
                 HStack(spacing: 10) {
                     Text(item.key.description)
                     JiraFacts(item: item)
+                    Spacer(minLength: 0)
+                    ReminderMark(id: ReminderSubject.id(ofJira: item))
                 }
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -257,7 +266,7 @@ private struct WorkRow: View {
         .padding(.vertical, 2)
         .help(item.summary)
         .accessibilityElement(children: .combine)
-        .contextMenu { JiraItemMenu(item: item, url: item.url, jira: jira) }
+        .contextMenu { JiraItemMenu(item: item, url: item.url, jira: jira, reminders: reminders, notes: notes) }
     }
 }
 

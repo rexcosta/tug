@@ -5,6 +5,9 @@ import SwiftUI
 /// The selected work item: what it is about, and its comments.
 struct JiraItemView: View {
     @Environment(JiraStore.self) private var jira
+    @Environment(ReminderStore.self) private var reminders
+    @Environment(NoteStore.self) private var notes
+    @Environment(\.openWindow) private var openWindow
     let page: JiraStore.Page
     /// The page opens at the newest mention only once: later, the person reads where they are.
     @State private var hasScrolled = false
@@ -72,15 +75,27 @@ struct JiraItemView: View {
     }
 
     private var buttons: some View {
-        HStack(spacing: 10) {
-            if let url = page.url {
-                Button { jira.open(url, page.key) } label: {
-                    Label("Open in Browser", systemImage: "arrow.up.right")
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                if let url = page.url {
+                    Button { jira.open(url, page.key) } label: {
+                        Label("Open in Browser", systemImage: "arrow.up.right")
+                    }
+                    .keyboardShortcut("o")
                 }
-                .keyboardShortcut("o")
+                if let item = page.item {
+                    RemindMenu(reminders: reminders, subject: ReminderSubject(item)).fixedSize()
+                    Button {
+                        notes.add(text: item.noteText)
+                        openWindow(id: "notes")
+                    } label: {
+                        Label("Make a Note", systemImage: "note.text")
+                    }
+                }
             }
+            .controlSize(.large)
+            if let item = page.item { ReminderStatusLine(id: ReminderSubject.id(ofJira: item)) }
         }
-        .controlSize(.large)
     }
 
     private func description(of item: Tracker.WorkItem) -> some View {
@@ -153,16 +168,31 @@ private struct JiraCommentRow: View {
 
 /// What a person can do with a work item, for a right-click on its row. The stores go in as values, as in every other menu of the app.
 struct JiraItemMenu: View {
+    @Environment(\.openWindow) private var openWindow
     let item: Tracker.WorkItem
     /// From a mention, the page opens at its comment.
     let url: URL
+    /// Only for a mention of me.
+    var isNew: Bool?
     let jira: JiraStore
+    let reminders: ReminderStore
+    let notes: NoteStore
 
     var body: some View {
         Button("Open in Browser") { jira.open(url, item.key) }
         Button("Copy Link") {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(url.absoluteString, forType: .string)
+        }
+        if let isNew {
+            Divider()
+            Button(isNew ? "Mark as Read" : "Mark as Unread") { jira.setRead(isNew, item.key) }
+        }
+        Divider()
+        Menu("Remind Me") { ReminderMenuItems(reminders: reminders, subject: ReminderSubject(item)) }
+        Button("Make a Note") {
+            notes.add(text: item.noteText)
+            openWindow(id: "notes")
         }
     }
 }

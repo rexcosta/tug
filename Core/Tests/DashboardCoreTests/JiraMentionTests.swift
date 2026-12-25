@@ -76,6 +76,21 @@ import Testing
         #expect(!marks.isNew(try mention(at: "2026-12-24T13:00:00Z", samWrites: "2026-12-24T14:30:00Z")))
     }
 
+    @Test func whatWasThereWhenItWasOpenedIsRead() throws {
+        var marks = marks
+        let new = try mention(at: "2026-12-24T13:00:00Z")
+        marks.open("TEAM-412", at: at("2026-12-24T14:00:00Z"))
+        marks.open("TEAM-431", at: at("2026-12-24T12:59:00Z"))
+        #expect(marks.isNew(new))
+        marks.open("TEAM-431", at: at("2026-12-24T14:00:00Z"))
+        #expect(try !marks.isNew(new) && marks.isNew(mention(at: "2026-12-24T14:01:00Z")))
+        // By hand it can still be new again, until it is opened once more.
+        marks.set(isRead: false, new, at: at("2026-12-24T15:00:00Z"))
+        #expect(marks.isNew(new))
+        marks.open("TEAM-431", at: at("2026-12-24T16:00:00Z"))
+        #expect(!marks.isNew(new))
+    }
+
     @Test func oneNewCommentMakesTheRowNew() throws {
         var marks = marks
         let first = jiraComment("1", "2026-12-24T13:00:00Z", mentions: [.sam]), second = jiraComment("2", "2026-12-24T15:00:00Z", mentions: [.sam])
@@ -87,7 +102,9 @@ import Testing
         var marks = marks
         marks.set(isRead: true, try #require(mention([jiraComment("1", "2026-12-24T13:00:00Z", mentions: [.sam])])), at: at("2026-12-24T14:00:00Z"))
         marks.set(isRead: true, try #require(mention([jiraComment("2", "2026-12-24T13:00:00Z", mentions: [.sam])])), at: at("2026-12-26T14:00:00Z"))
+        marks.open("TEAM-1", at: at("2026-12-24T14:00:00Z"))
+        marks.open("TEAM-2", at: at("2026-12-26T14:00:00Z"))
         marks.forget(before: at("2026-12-25T00:00:00Z"))
-        #expect(marks.marks.keys.sorted() == ["2"])
+        #expect(marks.marks.keys.sorted() == ["2"] && marks.openedAt.keys.sorted() == ["TEAM-2"])
     }
 }

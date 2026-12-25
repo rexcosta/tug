@@ -16,6 +16,7 @@ struct TugApp: App {
                 .environment(delegate.comments)
                 .environment(delegate.notes)
                 .environment(delegate.news)
+                .environment(delegate.jira)
                 .environment(delegate.windows)
                 .frame(minWidth: 940, minHeight: 480)
         }
@@ -85,6 +86,8 @@ struct TugApp: App {
         Window("Jira", id: "jira") {
             JiraWindow()
                 .environment(delegate.jira)
+                .environment(delegate.reminders)
+                .environment(delegate.notes)
                 .environment(delegate.windows)
                 .frame(minWidth: 720, minHeight: 440)
         }

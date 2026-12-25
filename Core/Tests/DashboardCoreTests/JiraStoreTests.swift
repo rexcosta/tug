@@ -746,6 +746,104 @@ import Testing
         #expect(store.page != nil && store.page?.title == nil && store.page?.comments == nil)
     }
 
+    // MARK: From a reminder
+
+    @Test func aReminderOpensItsWorkItem() async {
+        // It is done, and nobody wrote on it, so it is in no list.
+        jira.items.append(workItem("TEAM-360", .done, "Rename the app icon"))
+        let store = await setup.openStore()
+        store.show(Tracker.User.ann.person)
+        let subject = ReminderSubject(workItem("TEAM-360", .toDo, "The title of that time"))
+        store.show(subject)
+        #expect(store.person == nil && store.page?.title == subject.title && store.page?.url == subject.url)
+        #expect(store.page?.item == nil && store.page?.comments == nil && store.page?.problem == nil)
+        await store.readItem { _ in }
+        #expect(store.page?.item?.key == "TEAM-360" && store.page?.title == "Rename the app icon" && store.page?.comments == [])
+        store.leave()
+        #expect(store.selection == nil)
+    }
+
+    /// The window was open before, or it opens now.
+    @Test(arguments: [false, true]) func aReminderReadsItsMention(isLoaded: Bool) async {
+        var store = await openStoreWithNewMention()
+        if !isLoaded { store = setup.makeStore() }
+        store.show(ReminderSubject(workItem("TEAM-412")))
+        await store.readItem { _ in }
+        await store.read()
+        await store.readItem { _ in }
+        #expect(store.page?.comments?.count == 1 && store.mentions?.first?.id == "TEAM-412" && store.newCount == 0)
+
+        setup.comment("51", on: "TEAM-412", at: "12:25", mentions: [.sam])
+        await setup.refresh(store, after: 10)
+        await store.readItem { _ in }
+        #expect(store.page?.comments?.count == 2 && store.newCount == 1)
+    }
+
+    /// From a notification, the browser can open while Tug doesn't know the login.
+    @Test(arguments: [false, true]) func whatWasOpenedInTheBrowserIsRead(isLoaded: Bool) async {
+        var store = await openStoreWithNewMention()
+        if !isLoaded { store = setup.makeStore() }
+        store.markAsOpened(.init(site: "other.atlassian.net", key: "TEAM-412"))
+        await store.read()
+        #expect(store.newCount == 1)
+        store.markAsOpened(.init(site: "mysite.atlassian.net", key: "TEAM-412"))
+        #expect(store.newCount == 0)
+
+        if !isLoaded { store = setup.makeStore() }
+        store.markAsOpened(.init(site: "mysite.atlassian.net", key: "OPS-77"))
+        setup.comment("51", on: "OPS-77", at: "12:20", mentions: [.sam])
+        jira.now += 60
+        await store.read()
+        // It stays read after a restart.
+        #expect(await setup.openStore().newCount == 0)
+    }
+
+    @Test func aWorkItemOfAnotherSiteIsNeverReadHere() async {
+        let store = await setup.openStore()
+        let subject = ReminderSubject(workItem("TEAM-431", .toDo, "Something else", site: "other.atlassian.net"))
+        store.show(subject)
+        await store.readItem { _ in }
+        #expect(store.page?.item == nil && store.page?.comments == nil && store.page?.title == "Something else" && store.page?.url == subject.url)
+        #expect(store.page?.problem == "This work item is on other.atlassian.net, but acli is logged in to mysite.atlassian.net.")
+        #expect(!jira.calls.contains("item TEAM-431"))
+
+        // The person switches to its site in Terminal.
+        setup.switchLogin(to: .sam, items: [workItem("TEAM-431", .done, "Something else", site: "other.atlassian.net")])
+        let before = store.itemTrigger
+        await setup.refresh(store)
+        #expect(store.itemTrigger != before)
+        await store.readItem { _ in }
+        #expect(store.page?.item?.url.host() == "other.atlassian.net" && store.page?.problem == nil && store.page?.comments == [])
+    }
+
+    @Test func aReminderSaysWhyItsWorkItemCanNotBeRead() async {
+        jira.failures["login"] = .failed("No network")
+        let store = setup.makeStore()
+        store.show(ReminderSubject(workItem("TEAM-99", .toDo, "A deleted one")))
+        #expect(store.page?.problem == nil)
+        await store.read()
+        await store.readItem { _ in }
+        #expect(store.page?.title == "A deleted one" && store.page?.problem == "No network")
+
+        jira.failures = [:]
+        await setup.refresh(store)
+        await store.readItem { _ in }
+        #expect(store.page?.title == "A deleted one" && store.page?.item == nil && store.page?.problem == Tracker.Error.notFound.message)
+    }
+
+    @Test func aReminderWaitsForTheLogin() async {
+        jira.login = nil
+        let store = setup.makeStore()
+        store.show(ReminderSubject(workItem("TEAM-350", .done)))
+        await store.read()
+        await store.readItem { _ in }
+        #expect(store.setupProblem == .loggedOut && jira.calls("item").isEmpty)
+        await store.logIn(to: "mysite.atlassian.net")
+        await store.read()
+        await store.readItem { _ in }
+        #expect(store.page?.item?.key == "TEAM-350")
+    }
+
     @Test func anotherPersonAndAClosedWindowEndTheSelection() async {
         let store = await setup.openStore()
         store.selection = .work("TEAM-431")

@@ -37,15 +37,18 @@ struct MentionMarks: Codable, Equatable {
     /// When Tug first read this login. Mentions from before count as read, or the first look would show a month of dots.
     let since: Date
     private(set) var marks: [Tracker.Comment.ID: Mark] = [:]
+    /// When the person last opened a work item in the browser or from a reminder, by its key. Like someone who writes on it, they have
+    /// seen what was there.
+    private(set) var openedAt: [String: Date] = [:]
 
     init(since: Date) { self.since = since }
 
     func isNew(_ mention: JiraMention) -> Bool {
-        let answeredAt = mention.answeredAt ?? .distantPast
+        let seenAt = max(mention.answeredAt ?? .distantPast, openedAt[mention.id.description] ?? .distantPast)
         return mention.comments.contains { comment in
             // Who writes on the work item has seen what was there, also what they marked as unread before.
-            if let mark = marks[comment.id] { return !mark.isRead && answeredAt <= mark.at }
-            return comment.createdAt > since && answeredAt < comment.createdAt
+            if let mark = marks[comment.id] { return !mark.isRead && seenAt <= mark.at }
+            return comment.createdAt > since && seenAt < comment.createdAt
         }
     }
 
@@ -53,6 +56,11 @@ struct MentionMarks: Codable, Equatable {
         for comment in mention.comments { marks[comment.id] = Mark(isRead: isRead, at: now) }
     }
 
+    mutating func open(_ key: String, at time: Date) { openedAt[key] = time }
+
     /// A mark is never older than its comment. So when the mark is older than a mention can be, the comment is too.
-    mutating func forget(before cutoff: Date) { marks = marks.filter { $0.value.at >= cutoff } }
+    mutating func forget(before cutoff: Date) {
+        marks = marks.filter { $0.value.at >= cutoff }
+        openedAt = openedAt.filter { $0.value >= cutoff }
+    }
 }

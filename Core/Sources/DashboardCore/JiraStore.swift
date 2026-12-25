@@ -32,13 +32,13 @@ public final class JiraStore {
         fileprivate let round: Int
     }
 
-    /// A row. The same work item can be in both parts of the list.
+    /// A row, or the work item of a reminder, which can be in no list. The same one can be in both parts of the list.
     public enum Selection: Hashable, Sendable {
-        case mention(Tracker.WorkItemKey), work(Tracker.WorkItemKey)
+        case mention(Tracker.WorkItemKey), work(Tracker.WorkItemKey), reminder(Tracker.WorkItemKey, ReminderSubject)
 
         public var key: Tracker.WorkItemKey {
             switch self {
-            case .mention(let key), .work(let key): key
+            case .mention(let key), .work(let key), .reminder(let key, _): key
             }
         }
     }
@@ -143,6 +143,8 @@ public final class JiraStore {
     /// For everyone's mentions: the same work item can mention several people.
     private var threads: [Tracker.WorkItemKey: Thread] = [:]
     private var allDetails: [Tracker.WorkItemKey: Details] = [:]
+    /// Work items that the person opened, and when, until Tug knows the login of their site.
+    private var opened: [ReminderSubject.Jira: Date] = [:]
     /// Whether the person stayed on the selected row.
     @ObservationIgnored private var isSelectionSeen = false
     private var teammates: [JiraPerson] = []
@@ -235,14 +237,30 @@ public final class JiraStore {
     public var page: Page? {
         guard let selection else { return nil }
         let key = selection.key
-        let item = allDetails[key]?.item ?? (lists?.work ?? []).first { $0.key == key } ?? lists?.mentioning.first { $0.key == key }
-        var page = Page(
-            key: key, title: item?.summary, item: item, comments: threads[key]?.comments, url: item?.url, problem: allDetails[key]?.problem
-        )
+        var page = Page(key: key)
+        if case .reminder(_, let subject) = selection {
+            (page.title, page.url) = (subject.title, subject.url)
+            guard isOnThisSite(selection) else {
+                page.problem = login.map { "This work item is on \(subject.jira?.site ?? "another site"), but acli is logged in to \($0.site)." }
+                    ?? lists?.workProblem
+                return page
+            }
+        }
+        if let item = allDetails[key]?.item ?? (lists?.work ?? []).first(where: { $0.key == key }) ?? lists?.mentioning.first(where: { $0.key == key }) {
+            (page.item, page.title, page.url) = (item, item.summary, item.url)
+        }
+        (page.comments, page.problem) = (threads[key]?.comments, allDetails[key]?.problem)
         if case .mention = selection, let mention = mentions(of: person?.id).first(where: { $0.id == key }) {
             (page.focus, page.url) = (mention.newest.id, mention.url)
         }
         return page
+    }
+
+    /// Whether the key means this work item for the login. False until Tug knows who is logged in.
+    private func isOnThisSite(_ selection: Selection) -> Bool {
+        guard let login else { return false }
+        guard case .reminder(_, let subject) = selection else { return true }
+        return subject.jira?.site == login.site.lowercased()
     }
 
     /// Whether a comment mentions the shown person.
@@ -265,7 +283,7 @@ public final class JiraStore {
         }
 
         let key = selection.key
-        guard login != nil, setupProblem == nil, isOld(allDetails[key]?.read, after: Self.timeUntilItemIsOld) else { return }
+        guard isOnThisSite(selection), setupProblem == nil, isOld(allDetails[key]?.read, after: Self.timeUntilItemIsOld) else { return }
         let stamp = Stamp(at: now(), round: round)
         async let thread = attempt { [comments] () async throws(Tracker.Error) in
             try await comments.list(on: key, limit: Self.mostComments)
@@ -305,6 +323,21 @@ public final class JiraStore {
         save()
     }
 
+    /// For when the person opens a work item in the browser or from a reminder. My mentions from before then count as read, also those that
+    /// Tug has yet to read.
+    public func markAsOpened(_ item: ReminderSubject.Jira) {
+        opened[item] = now()
+        saveOpened()
+    }
+
+    private func saveOpened() {
+        for (item, time) in opened where item.site == login?.site.lowercased() {
+            saved?.marks.open(item.key, at: time)
+            opened[item] = nil
+        }
+        save()
+    }
+
     // MARK: The person
 
     /// Those with open work in my projects, those that I chose, and the one who shows, from A to Z.
@@ -316,6 +349,14 @@ public final class JiraStore {
     public func show(_ person: JiraPerson?) {
         self.person = person?.id == me?.id ? nil : person
         selection = nil
+    }
+
+    /// Shows the work item of a reminder, also when it is in none of my lists.
+    public func show(_ subject: ReminderSubject) {
+        guard let item = subject.jira, let key = Tracker.WorkItemKey(item.key) else { return }
+        person = nil
+        selection = .reminder(key, subject)
+        markAsOpened(item)
     }
 
     /// Those with this full name or email address who have work, or else who reported some: Jira can't list people.
@@ -455,11 +496,15 @@ public final class JiraStore {
         self.login = login
         (allLists, threads, allDetails) = ([:], [:], [:])
         (teammates, wantsTeammates) = ([], true)
-        me = nil
-        show(nil)
+        (me, person) = (nil, nil)
+        switch selection {
+        // The person may have changed the login to see it.
+        case .reminder: break
+        case .mention, .work, nil: selection = nil
+        }
         let data = defaults.data(forKey: Self.key(of: login))
         saved = data.flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved(marks: MentionMarks(since: now()))
-        save()
+        saveOpened()
     }
 
     private static func key(of login: Tracker.Login) -> String { "jira \(login.id)" }
@@ -617,6 +662,11 @@ public final class JiraStore {
 
 extension JiraPerson {
     init(_ user: Tracker.User) { self.init(id: user.id, name: user.name) }
+}
+
+extension Tracker.WorkItem {
+    /// What a note made from it starts with.
+    public var noteText: String { "\(key) \(summary)\n\(url.absoluteString)" }
 }
 
 extension Array where Element: Identifiable, Element.ID == Tracker.User.ID {

@@ -26,6 +26,9 @@ struct NotificationScheduler: ReminderScheduler {
         case .repository, .pullRequest:
             content.body = subject.title.map { oneLine($0) } ?? "\(subject.owner)/\(subject.repo)"
             content.categoryIdentifier = Self.category
+        case .jira:
+            content.body = oneLine(subject.title ?? "")
+            content.categoryIdentifier = Self.category
         case .note:
             content.body = "A note in Tug"
             content.categoryIdentifier = Self.snoozeCategory
@@ -124,6 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             if reminders.problem != nil, let window = subject?.window, window != .dashboard { windows.open(window.rawValue) }
         case NotificationScheduler.openInBrowser:
             if let url = subject?.url { NSWorkspace.shared.open(url) }
+            if let item = subject?.jira { jira.markAsOpened(item) }
             await reminders.setRead(true, id)
         case UNNotificationDefaultActionIdentifier:
             if let subject { show(subject) }
@@ -143,6 +147,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             windows.open(AppWindow.notes.rawValue)
         case .news(let item):
             if let page = subject.url { news.open(page, of: item.id) }
+        case .jira:
+            jira.show(subject)
+            windows.open(AppWindow.jira.rawValue)
         }
     }
 

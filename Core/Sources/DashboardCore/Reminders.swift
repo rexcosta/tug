@@ -1,9 +1,9 @@
 import Foundation
 
-/// The PR, repository, note or news item a reminder is about.
+/// The PR, repository, note, news item or work item a reminder is about.
 public struct ReminderSubject: Codable, Hashable, Identifiable, Sendable {
-    /// Which of the four it is. A `switch` over it makes the compiler find every place that must know each kind.
-    public enum Kind: Equatable, Sendable { case repository, pullRequest, note(UUID), news(News) }
+    /// Which of the five it is. A `switch` over it makes the compiler find every place that must know each kind.
+    public enum Kind: Equatable, Sendable { case repository, pullRequest, note(UUID), news(News), jira(Jira) }
 
     /// What a reminder keeps of a news item, which may have left its feed by the time the reminder goes off.
     public struct News: Codable, Hashable, Sendable {
@@ -15,23 +15,39 @@ public struct ReminderSubject: Codable, Hashable, Identifiable, Sendable {
         public var id: NewsItem.ID { NewsItem.ID(feed: feed, item: item) }
     }
 
-    /// Empty for a note and a news item, as is `repo`.
+    /// A work item in Jira. Another site can have the same key.
+    public struct Jira: Codable, Hashable, Sendable {
+        /// "mysite.atlassian.net"
+        public var site: String
+        /// "TEAM-431"
+        public var key: String
+
+        public init(site: String, key: String) {
+            self.site = site.lowercased()
+            self.key = key
+        }
+    }
+
+    /// Only a PR and a repository have one, and a `repo`. Else both are empty.
     public var owner: String
     public var repo: String
     /// Only a PR has one.
     public var number: Int?
-    /// The title of the PR, the note or the news item when the reminder was set; nil for a repository.
+    /// The title of the PR, the note, the news item or the work item when the reminder was set; nil for a repository.
     public var title: String?
-    /// The page on GitHub, or the page of a news item; nil for a note.
+    /// The page on GitHub or in Jira, or the page of a news item; nil for a note.
     public var url: URL?
     /// The note, for a reminder about one.
     public var note: UUID?
     /// The news item, for a reminder about one.
     public var news: News?
+    /// The work item, for a reminder about one.
+    public var jira: Jira?
 
     public var kind: Kind {
         if let note { return .note(note) }
         if let news { return .news(news) }
+        if let jira { return .jira(jira) }
         return number == nil ? .repository : .pullRequest
     }
 
@@ -40,15 +56,17 @@ public struct ReminderSubject: Codable, Hashable, Identifiable, Sendable {
         case .repository, .pullRequest: number.map { "\(owner)/\(repo)#\($0)" } ?? "\(owner)/\(repo)"
         case .note(let note): Self.id(ofNote: note)
         case .news(let news): Self.id(ofNews: news.id)
+        case .jira(let item): Self.id(of: item)
         }
     }
 
-    /// What the person looks for: "app-ios #1831", "app-ios", or the title of a note or a news item.
+    /// What the person looks for: "app-ios #1831", "app-ios", "TEAM-431", or the title of a note or a news item.
     public var name: String {
         switch kind {
         case .repository, .pullRequest: number.map { "\(repo) #\($0)" } ?? repo
         case .note: title ?? "New Note"
         case .news(let news): title ?? news.source
+        case .jira(let item): item.key
         }
     }
 
@@ -57,6 +75,10 @@ public struct ReminderSubject: Codable, Hashable, Identifiable, Sendable {
 
     /// "news:<address of the feed> <ID of the item>". It never matches anything else either.
     public static func id(ofNews id: NewsItem.ID) -> ID { "news:\(id.feed.absoluteString) \(id.item)" }
+
+    /// "jira:<site>/<key>". It never matches anything else either.
+    public static func id(ofJira item: Tracker.WorkItem) -> ID { id(of: Jira(item)) }
+    private static func id(of item: Jira) -> ID { "jira:\(item.site)/\(item.key)" }
 
     public init(_ note: Note) {
         owner = ""
@@ -73,6 +95,14 @@ public struct ReminderSubject: Codable, Hashable, Identifiable, Sendable {
         news = News(feed: item.id.feed, item: item.id.item, source: item.source)
     }
 
+    public init(_ item: Tracker.WorkItem) {
+        owner = ""
+        repo = ""
+        title = item.summary
+        url = item.url
+        jira = Jira(item)
+    }
+
     public init(_ pr: PullRequest) {
         owner = pr.owner
         repo = pr.repo
@@ -86,6 +116,10 @@ public struct ReminderSubject: Codable, Hashable, Identifiable, Sendable {
         repo = repository.name
         url = repository.url
     }
+}
+
+extension ReminderSubject.Jira {
+    public init(_ item: Tracker.WorkItem) { self.init(site: item.url.host() ?? "", key: item.key.description) }
 }
 
 /// A reminder that waits for its time, or that went off and is part of the history.
