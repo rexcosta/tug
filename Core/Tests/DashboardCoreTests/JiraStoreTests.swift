@@ -649,6 +649,19 @@ import Testing
         #expect(store.newCount == 0)
     }
 
+    @Test func aRowOfSomeoneElseLeavesMyMentionNew() async {
+        let store = await setup.openStore()
+        setup.comment("50", on: "TEAM-412", by: .ben, at: "12:10", mentions: [.ann, .sam])
+        await setup.refresh(store, after: 20)
+        store.show(Tracker.User.ann.person)
+        await store.read()
+        await select(.mention("TEAM-412"), in: store)
+        #expect(store.page?.focus == "50" && store.newCount == 1)
+        store.show(nil)
+        await select(.mention("TEAM-412"), in: store)
+        #expect(store.newCount == 0)
+    }
+
     @Test func aMentionThatComesToTheSelectedRowIsNew() async {
         let store = await setup.openStore()
         await select(.mention("TEAM-431"), in: store)

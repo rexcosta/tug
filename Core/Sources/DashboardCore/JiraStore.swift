@@ -271,7 +271,7 @@ public final class JiraStore {
     /// The window calls `readItem` when something is selected, and again whenever this changes.
     public var itemTrigger: ItemTrigger { ItemTrigger(selection: selection, round: round, login: login) }
 
-    /// Reads the selected work item and its comments, if they are missing or old. When the person stays on a mention, it becomes read.
+    /// Reads the selected work item and its comments, if they are missing or old. When the person stays on a mention of them, it becomes read.
     public func readItem(after wait: @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) }) async {
         guard let selection else { return }
         if !isSelectionSeen {
@@ -279,7 +279,8 @@ public final class JiraStore {
             guard !Task.isCancelled else { return }
             // A mention that comes later to the same row is new: the person may not be looking any more.
             isSelectionSeen = true
-            if case .mention(let key) = selection { setRead(true, key) }
+            // On a row of someone else, the person looks at the mention of the other one.
+            if person == nil, case .mention(let key) = selection { setRead(true, key) }
         }
 
         let key = selection.key
