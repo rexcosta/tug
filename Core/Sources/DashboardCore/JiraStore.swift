@@ -2,8 +2,8 @@ import Foundation
 import struct JiraWrapper.Jira
 import Observation
 
-/// The open work of a person in Jira. It reads only while the window is open, changes nothing in Jira, and keeps what it read in memory
-/// only.
+/// The open work of a person in Jira, and the comments that mention them. It reads only while the window is open, changes nothing in
+/// Jira, and keeps what it read in memory only.
 @MainActor @Observable
 public final class JiraStore {
     /// Why nothing can be read until the person sets up `acli`.
@@ -12,6 +12,12 @@ public final class JiraStore {
     public enum LoginState: Equatable, Sendable { case idle, waiting }
     /// `reason`: why Jira refused the name.
     public enum Found: Equatable, Sendable { case people([JiraPerson]), nobody(reason: String?) }
+
+    /// Work items whose comments couldn't be read.
+    public struct Unreadable: Equatable, Sendable {
+        public let count: Int
+        public let reason: String
+    }
 
     /// What the person chose to see.
     public struct Trigger: Hashable, Sendable {
@@ -23,10 +29,23 @@ public final class JiraStore {
     private struct Lists {
         var work: [Tracker.WorkItem]?
         var workProblem: String?
+        /// Those with a comment that mentions the person, however old it is.
+        var mentioning: [Tracker.WorkItem] = []
+        /// Whether Tug went through the comments of all of them once.
+        var hasMentions = false
+        var unreadable: Unreadable?
         var mentionsProblem: String?
         /// When the last reading without a problem started, and in which round.
         var readAt: Date?
         var round = 0
+    }
+
+    /// The comments of a work item.
+    private struct Thread {
+        /// The newest 100, oldest first. Nil when Tug didn't read them, because nothing on the work item changed while a mention shows.
+        var comments: [Tracker.Comment]?
+        /// Changes from before this are known.
+        var checkedAt: Date
     }
 
     /// What the preferences keep for each login.
@@ -37,6 +56,12 @@ public final class JiraStore {
     }
 
     private static let mostWorkItems = 100
+    /// Jira doesn't send more.
+    private static let mostComments = 100
+    /// Each run is a process of its own.
+    private static let mostAtOnce = 6
+    /// Jira's search can be a little behind, and its clock can differ from the one of this Mac.
+    private static let minutesToSpare = 5
     private static let mostTeammates = 30
     private static let mostChosen = 10
     private static let timeUntilOld: TimeInterval = 10 * 60
@@ -58,6 +83,8 @@ public final class JiraStore {
     private var saved: Saved?
     /// By account ID. Nil: me, because my work can be read before anyone knows who I am.
     private var allLists: [Tracker.User.ID?: Lists] = [:]
+    /// For everyone's mentions: the same work item can mention several people.
+    private var threads: [Tracker.WorkItemKey: Thread] = [:]
     private var teammates: [JiraPerson] = []
     private var wantsTeammates = true
 
@@ -106,9 +133,64 @@ public final class JiraStore {
 
     /// Why the work couldn't be read. That of the time before stays.
     public var workProblem: String? { lists?.workProblem }
+
+    /// The newest first. Nil until the first one is there, or until Tug knows that there is none.
+    public var mentions: [JiraMention]? {
+        let rows = mentions(of: person?.id)
+        return rows.isEmpty && (lists?.hasMentions != true || unreadable != nil) ? nil : rows
+    }
+
+    /// Whether Tug looked, and nothing was found or left out.
+    public var hasNoMentions: Bool { mentions?.isEmpty == true && !mayMissMentions }
+    /// Why nobody could look for mentions. Those of the time before stay.
     public var mentionsProblem: String? { lists?.mentionsProblem }
+    /// What is left out of the mentions, until the next refresh.
+    public var unreadable: Unreadable? { lists?.unreadable }
+
+    /// Whether there can be more mentions than Tug asks for: on more work items, or in older comments of one with many.
+    public var mayMissMentions: Bool {
+        guard let lists, lists.hasMentions else { return false }
+        let found = lists.mentioning.map { threads[$0.key] }
+        // The last updated come first. So when one of them didn't change while a mention shows, the ones that didn't come didn't either.
+        let hasUnchanged = found.contains { $0 != nil && $0?.comments == nil }
+        return found.count >= Self.mostWorkItems && !hasUnchanged || found.compactMap { $0?.comments }.contains { comments in
+            comments.count >= Self.mostComments && comments.allSatisfy { $0.createdAt >= cutoff }
+        }
+    }
+
+    /// Comments from before this don't show.
+    private var cutoff: Date { now().addingTimeInterval(-Double(JiraQuery.days) * 24 * 60 * 60) }
+
+    private func mentions(of person: Tracker.User.ID?) -> [JiraMention] {
+        guard let id = person ?? me?.id, let items = allLists[person]?.mentioning else { return [] }
+        return items.compactMap { item in
+            threads[item.key]?.comments.flatMap { JiraMention(item, $0, of: id, since: cutoff) }
+        }.newestFirst
+    }
     /// When the last reading without a problem started.
     public var readAt: Date? { lists?.readAt }
+
+    // MARK: What is new
+
+    /// Only mine can be new: what someone else has read, nobody knows.
+    public func isNew(_ mention: JiraMention) -> Bool { person == nil && isUnread(mention) }
+
+    /// Of my mentions, whoever shows.
+    public var newCount: Int { mentions(of: nil).count(where: isUnread) }
+
+    private func isUnread(_ mention: JiraMention) -> Bool { saved?.marks.isNew(mention) == true }
+
+    /// Marks my mentions on a work item.
+    public func setRead(_ isRead: Bool, _ key: Tracker.WorkItemKey) {
+        mark(mentions(of: nil).filter { $0.id == key }, isRead: isRead)
+    }
+
+    public func markAllAsRead() { mark(mentions(of: nil).filter(isUnread), isRead: true) }
+
+    private func mark(_ mentions: [JiraMention], isRead: Bool) {
+        for mention in mentions { saved?.marks.set(isRead: isRead, mention, at: now()) }
+        save()
+    }
 
     // MARK: The person
 
@@ -127,11 +209,10 @@ public final class JiraStore {
         guard text.contains(where: { !$0.isWhitespace }) else { return .nobody(reason: nil) }
         var reason: String?
         for (role, person) in [(JiraQuery.Role.assignee, \Tracker.WorkItem.assignee), (.reporter, \.reporter)] {
-            switch await search(JiraQuery.items(whose: role, is: text)) {
-            case .success(let items):
-                let people = items.compactMap { $0[keyPath: person].map(JiraPerson.init) }.oneOfEach
-                if !people.isEmpty { return .people(people.fromAToZ) }
-            case .failure(let error):
+            do throws(Tracker.Error) {
+                let people = try await search(JiraQuery.items(whose: role, is: text)).compactMap { $0[keyPath: person].map(JiraPerson.init) }
+                if !people.isEmpty { return .people(people.oneOfEach.fromAToZ) }
+            } catch {
                 reason = reason ?? words(for: error)
             }
         }
@@ -214,6 +295,15 @@ public final class JiraStore {
         await readTeammates()
     }
 
+    /// An answer that comes after the reading was cancelled doesn't count.
+    private func ask<Value: Sendable>(
+        _ work: @Sendable () async throws(Tracker.Error) -> Value
+    ) async throws(Tracker.Error) -> Value {
+        let result = await attempt(work)
+        if Task.isCancelled { throw .cancelled }
+        return try result.get()
+    }
+
     /// What to tell the person. A problem with the setup shows as that, and a cancelled run is none.
     private func words(for error: Tracker.Error) -> String? {
         switch error {
@@ -225,18 +315,21 @@ public final class JiraStore {
         return nil
     }
 
+    /// What was read before stays.
+    private func note(_ error: Tracker.Error, as problem: WritableKeyPath<Lists, String?>, of person: Tracker.User.ID?) {
+        if error != .cancelled { allLists[person, default: Lists()][keyPath: problem] = words(for: error) }
+    }
+
     /// Returns false when nothing can be read.
     private func readLogin() async -> Bool {
-        let result = await attempt { [account] () async throws(Tracker.Error) in try await account.currentLogin() }
-        guard !Task.isCancelled else { return false }
-        switch result {
-        case .success(let login?):
-            use(login)
-            return true
-        case .success(nil):
+        do throws(Tracker.Error) {
+            if let login = try await ask({ [account] () async throws(Tracker.Error) in try await account.currentLogin() }) {
+                use(login)
+                return true
+            }
             setupProblem = .loggedOut
-        case .failure(let error):
-            allLists[person?.id, default: Lists()].workProblem = words(for: error)
+        } catch {
+            note(error, as: \.workProblem, of: person?.id)
         }
         return false
     }
@@ -246,7 +339,8 @@ public final class JiraStore {
         setupProblem = nil
         guard login != self.login else { return }
         self.login = login
-        (allLists, teammates, wantsTeammates) = ([:], [], true)
+        (allLists, threads) = ([:], [:])
+        (teammates, wantsTeammates) = ([], true)
         (me, person) = (nil, nil)
         let data = defaults.data(forKey: Self.key(of: login))
         saved = data.flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved(marks: MentionMarks(since: now()))
@@ -257,75 +351,121 @@ public final class JiraStore {
 
     private func save() {
         guard let login else { return }
+        saved?.marks.forget(before: cutoff)
         defaults.set(try? JSONEncoder().encode(saved), forKey: Self.key(of: login))
     }
 
-    private func search(_ query: String) async -> Result<[Tracker.WorkItem], Tracker.Error> {
-        await attempt { [workItems] () async throws(Tracker.Error) in
+    private func search(_ query: String) async throws(Tracker.Error) -> [Tracker.WorkItem] {
+        try await ofThisLogin { [workItems] () async throws(Tracker.Error) in
             try await workItems.search(matching: query, limit: Self.mostWorkItems)
-        }.flatMap(ofThisLogin)
+        }
     }
 
     /// `acli` has one login in use for the whole Mac, and the person can change it in Terminal at any time.
-    private func ofThisLogin(_ items: [Tracker.WorkItem]) -> Result<[Tracker.WorkItem], Tracker.Error> {
+    private func ofThisLogin(
+        _ work: @Sendable () async throws(Tracker.Error) -> [Tracker.WorkItem]
+    ) async throws(Tracker.Error) -> [Tracker.WorkItem] {
+        let items = try await ask(work)
         let sites = items.compactMap { $0.url.host()?.lowercased() }
-        guard let login, let other = sites.first(where: { $0 != login.site.lowercased() }) else { return .success(items) }
-        return .failure(.failed("acli is logged in to \(other) now"))
+        if let login, let other = sites.first(where: { $0 != login.site.lowercased() }) { throw .failed("acli is logged in to \(other) now") }
+        return items
     }
 
     private func readWork(of person: Tracker.User.ID?) async -> Bool {
-        let result = if let person {
-            await search(JiraQuery.work(of: person))
-        } else {
-            await attempt { [workItems] () async throws(Tracker.Error) in
-                try await workItems.assignedToMe(limit: Self.mostWorkItems)
-            }.flatMap(ofThisLogin)
-        }
-        guard !Task.isCancelled else { return false }
-        switch result {
-        case .success(let items):
+        do throws(Tracker.Error) {
+            let items = if let person {
+                try await search(JiraQuery.work(of: person))
+            } else {
+                try await ofThisLogin { [workItems] () async throws(Tracker.Error) in
+                    try await workItems.assignedToMe(limit: Self.mostWorkItems)
+                }
+            }
             allLists[person, default: Lists()].work = items
             allLists[person]?.workProblem = nil
             return true
-        case .failure(let error):
-            allLists[person, default: Lists()].workProblem = words(for: error)
+        } catch {
+            note(error, as: \.workProblem, of: person)
             return false
         }
     }
 
     private func readMentions(of person: Tracker.User.ID?) async -> Bool {
-        if person == nil, me == nil {
-            let result = await attempt { [account] () async throws(Tracker.Error) in try await account.currentUser() }
-            guard !Task.isCancelled else { return false }
-            switch result {
-            case .success(let user?):
-                me = JiraPerson(user)
-            case .success(nil):
+        do throws(Tracker.Error) {
+            guard let id = try await id(of: person) else {
+                // Trying again in a minute wouldn't change it. So this is no failure.
                 allLists[person, default: Lists()].mentionsProblem = """
                 Jira doesn’t say who you are until you created a work item or have one, so Tug can’t look for your mentions.
                 """
                 return true
-            case .failure(let error):
-                allLists[person, default: Lists()].mentionsProblem = words(for: error)
-                return false
             }
+            let start = now()
+            let items = try await ofThisLogin { [workItems] () async throws(Tracker.Error) in
+                try await workItems.search(mentioning: id, limit: Self.mostWorkItems)
+            }
+            allLists[person, default: Lists()].mentioning = items
+            let unreadable = try await readComments(on: changed(items.map(\.key), until: start), at: start)
+            allLists[person]?.unreadable = unreadable
+            allLists[person]?.hasMentions = true
+            allLists[person]?.mentionsProblem = nil
+            return true
+        } catch {
+            note(error, as: \.mentionsProblem, of: person)
+            return false
         }
-        allLists[person, default: Lists()].mentionsProblem = nil
-        return true
+    }
+
+    /// Those whose comments Tug has to read: they changed since it did that, or while a mention shows when it never did.
+    private func changed(_ keys: [Tracker.WorkItemKey], until start: Date) async throws(Tracker.Error) -> [Tracker.WorkItemKey] {
+        guard !keys.isEmpty else { return [] }
+        let (known, unknown) = (keys.filter { threads[$0] != nil }, keys.filter { threads[$0] == nil })
+        let checkedAt = known.compactMap { threads[$0]?.checkedAt }.min() ?? start
+        let minutes = Int((max(0, start.timeIntervalSince(checkedAt)) / 60).rounded(.up)) + Self.minutesToSpare
+        let changed = try await search(JiraQuery.changed(unknown: unknown, known: known, minutes: minutes)).map(\.key)
+        for key in Set(keys).subtracting(changed) { threads[key, default: Thread(checkedAt: start)].checkedAt = start }
+        return changed
+    }
+
+    /// Returns what couldn't be read. It keeps its old time, so the next reading tries it again.
+    private func readComments(on keys: [Tracker.WorkItemKey], at start: Date) async throws(Tracker.Error) -> Unreadable? {
+        var left = keys.count
+        var problem: Tracker.Error?
+        await readParts(keys, atOnce: Self.mostAtOnce) { [comments] key async throws(Tracker.Error) in
+            try await comments.list(on: key, limit: Self.mostComments)
+        } take: { key, result in
+            switch result {
+            case .success(let found):
+                threads[key] = Thread(comments: found, checkedAt: start)
+                left -= 1
+            case .failure(let error):
+                if problem?.isSetupProblem != true { problem = error }
+            }
+            return problem?.isSetupProblem != true
+        }
+        if Task.isCancelled { throw .cancelled }
+        if let problem, problem.isSetupProblem { throw problem }
+        return problem.map { Unreadable(count: left, reason: $0.message) }
+    }
+
+    /// Jira is asked who I am until it says so.
+    private func id(of person: Tracker.User.ID?) async throws(Tracker.Error) -> Tracker.User.ID? {
+        if let person { return person }
+        if me == nil {
+            me = try await ask { [account] () async throws(Tracker.Error) in try await account.currentUser() }.map(JiraPerson.init)
+        }
+        return me?.id
     }
 
     /// Only the menu needs them, so nothing says when they can't be read. The next reading tries again.
     private func readTeammates() async {
         guard wantsTeammates, let work = allLists[nil]?.work else { return }
-        let projects = Set(work.map(\.key.project))
-        var items: [Tracker.WorkItem] = []
-        if !projects.isEmpty {
-            let result = await search(JiraQuery.others(in: projects))
-            guard !Task.isCancelled, case .success(let found) = result else { return }
-            items = found
+        let projects = Set((work.map(\.key) + mentions(of: nil).map(\.id)).map(\.project))
+        do throws(Tracker.Error) {
+            let items = projects.isEmpty ? [] : try await search(JiraQuery.others(in: projects))
+            teammates = Array(items.compactMap { $0.assignee.map(JiraPerson.init) }.oneOfEach.prefix(Self.mostTeammates))
+            wantsTeammates = false
+        } catch {
+            _ = words(for: error)
         }
-        teammates = Array(items.compactMap { $0.assignee.map(JiraPerson.init) }.oneOfEach.prefix(Self.mostTeammates))
-        wantsTeammates = false
     }
 
     // MARK: Login

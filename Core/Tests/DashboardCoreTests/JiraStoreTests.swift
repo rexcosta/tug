@@ -25,6 +25,17 @@ import Testing
         await store.read()
     }
 
+    /// As when someone comments at this time of the day.
+    func comment(_ id: String, on key: Tracker.WorkItemKey, by author: Tracker.User = .ann, at time: String, mentions: [Tracker.User] = []) {
+        jira.comments.append(jiraComment(id, on: key, by: author, "2026-12-24T\(time):00Z", mentions: mentions))
+    }
+
+    /// For at most 3 seconds.
+    func waitUntil(_ isDone: () -> Bool) async {
+        let deadline = ContinuousClock.now + .seconds(3)
+        while !isDone(), ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(1)) }
+    }
+
     /// As when the person logs in to another site in Terminal.
     func switchLogin(to user: Tracker.User, items: [Tracker.WorkItem] = []) {
         jira.login = Tracker.Login(site: "other.atlassian.net", email: "sam@example.com")
@@ -202,9 +213,10 @@ import Testing
     // MARK: People
 
     @Test func teammatesComeFromMyProjects() async {
-        jira.items.append(workItem("WEB-1", of: .mia))
+        jira.items += [workItem("WEB-1", of: .mia), workItem("API-1", of: jiraUser("kim-1", "Kim Park"))]
+        setup.comment("50", on: "API-1", at: "10:00", mentions: [.sam])
         let store = await setup.openStore()
-        #expect(store.people.map(\.name) == ["Ann Lee", "Ben Ortiz"])
+        #expect(store.people.map(\.name) == ["Ann Lee", "Ben Ortiz", "Kim Park"])
 
         /// Whether Tug asked for the people of my projects again.
         func asked() -> Bool { jira.calls.contains { $0.contains("project in") } }
@@ -335,5 +347,229 @@ import Testing
         jira.forgetCalls()
         await store.read()
         #expect(jira.calls.contains("work"))
+    }
+}
+
+@MainActor @Suite(.timeLimit(.minutes(1))) struct JiraStoreMentionTests {
+    private let setup = JiraSetup()
+    private var jira: FakeJira { setup.jira }
+
+    // MARK: Reading
+
+    @Test func theNewestComesFirstAndOldOnesAreNotEvenRead() async {
+        let store = await setup.openStore()
+        #expect(store.mentions?.map(\.id) == ["TEAM-431", "OPS-77", "TEAM-388"] && store.mentions?[1].comments.count == 2)
+        #expect(!jira.calls.contains("comments TEAM-350"))
+        #expect(!store.hasNoMentions && store.unreadable == nil && !store.mayMissMentions)
+    }
+
+    @Test func onlyWhatChangedIsReadAgain() async {
+        let store = await setup.openStore()
+        jira.forgetCalls()
+        await setup.refresh(store, after: 10)
+        #expect(store.mentions?.count == 3 && jira.calls("comments") == [])
+
+        setup.comment("50", on: "TEAM-412", at: "12:12", mentions: [.sam])
+        await setup.refresh(store, after: 10)
+        #expect(store.mentions?.map(\.id) == ["TEAM-412", "TEAM-431", "OPS-77", "TEAM-388"] && jira.calls("comments") == ["comments TEAM-412"])
+
+        // Nothing happened on it for 30 days, until now.
+        jira.forgetCalls()
+        setup.comment("51", on: "TEAM-350", at: "12:25", mentions: [.sam])
+        await setup.refresh(store, after: 10)
+        #expect(store.mentions?.first?.id == "TEAM-350" && jira.calls("comments") == ["comments TEAM-350"])
+    }
+
+    @Test func aClockThatGoesBackIsNoProblem() async {
+        let store = await setup.openStore()
+        await setup.refresh(store, after: -30)
+        #expect(store.mentions?.count == 3 && store.mentionsProblem == nil)
+    }
+
+    @Test func atMost6RunAtOnce() async {
+        jira.items = (1...20).map { workItem(Tracker.WorkItemKey(project: "TEAM", number: $0)) }
+        jira.comments = jira.items.enumerated().map { jiraComment("\($0)", on: $1.key, "2026-12-24T10:00:00Z", mentions: [.sam]) }
+        jira.beforeAnswer = { if $0.hasPrefix("comments") { try? await Task.sleep(for: .milliseconds(5)) } }
+        let store = await setup.openStore()
+        #expect(jira.mostAtOnce("comments") == 6 && store.mentions?.count == 20)
+    }
+
+    @Test func rowsShowAsSoonAsTheyAreRead() async {
+        let gate = Gate()
+        jira.beforeAnswer = { if $0 == "comments OPS-77" { await gate.pass() } }
+        let store = setup.makeStore()
+        let reading = Task { await store.read() }
+        await setup.waitUntil { store.mentions?.count == 2 }
+        #expect(store.isReading && store.mentions?.map(\.id) == ["TEAM-431", "TEAM-388"])
+        await gate.open()
+        await reading.value
+        #expect(store.mentions?.count == 3)
+    }
+
+    @Test func whatFailedIsSaidAndTriedAgain() async {
+        jira.failures["comments OPS-77"] = .timedOut
+        let store = await setup.openStore()
+        #expect(store.mentions?.count == 2 && store.unreadable == .init(count: 1, reason: "The server took too long to answer"))
+        jira.failures = [:]
+        await setup.refresh(store)
+        #expect(store.mentions?.count == 3 && store.unreadable == nil)
+    }
+
+    @Test func aRowStaysWhenItsNewCommentsCanNotBeRead() async {
+        let store = await setup.openStore()
+        setup.comment("50", on: "OPS-77", by: .ben, at: "12:05", mentions: [.sam])
+        jira.failures["comments"] = .timedOut
+        await setup.refresh(store, after: 10)
+        #expect(store.mentions?.count == 3 && store.unreadable?.count == 1)
+
+        // Long after it changed, Tug still knows that it didn't see the change.
+        jira.failures = [:]
+        await setup.refresh(store, after: 60)
+        #expect(store.mentions?.first?.id == "OPS-77" && store.mentions?.first?.comments.count == 3 && store.unreadable == nil)
+    }
+
+    @Test func nothingReadNeverLooksLikeNone() async {
+        jira.failures["comments"] = .failed("No network")
+        let store = await setup.openStore()
+        #expect(store.mentions == nil && !store.hasNoMentions && store.unreadable == .init(count: 3, reason: "No network"))
+
+        jira.failures = ["mentions": .failed("No network")]
+        let second = await setup.openStore()
+        #expect(second.mentions == nil && !second.hasNoMentions && second.mentionsProblem == "No network" && second.readAt == nil)
+        #expect(second.work(in: .toDo)?.count == 2)
+    }
+
+    @Test func itSaysWhenThereAreNone() async {
+        jira.comments = []
+        let store = setup.makeStore()
+        #expect(store.mentions == nil && !store.hasNoMentions)
+        await store.read()
+        #expect(store.mentions == [] && store.hasNoMentions)
+    }
+
+    @Test func aLogoutInTheMiddleShowsTheLoginStep() async {
+        jira.failures["comments"] = .loggedOut
+        let store = await setup.openStore()
+        #expect(store.setupProblem == .loggedOut && store.unreadable == nil && store.mentionsProblem == nil)
+    }
+
+    @Test func aReadingThatWasCancelledGoesOnLater() async {
+        let gate = Gate()
+        jira.beforeAnswer = { if $0 == "comments OPS-77" || $0 == "comments TEAM-388" { await gate.pass() } }
+        let store = setup.makeStore()
+        let reading = Task { await store.read() }
+        await setup.waitUntil { store.mentions?.count == 1 }
+        reading.cancel()
+        await gate.open()
+        await reading.value
+        #expect(store.mentions?.map(\.id) == ["TEAM-431"])
+
+        jira.forgetCalls()
+        await store.read()
+        #expect(jira.calls("comments").sorted() == ["comments OPS-77", "comments TEAM-388"] && store.mentions?.count == 3)
+    }
+
+    /// The first two: how many work items Jira finds, and how many comments each has. Then how old the oldest is, in days.
+    @Test(arguments: [(100, 1, 3, true), (99, 1, 3, false), (1, 100, 3, true), (1, 100, 40, false), (1, 99, 3, false)])
+    func itSaysWhenSomeMayBeMissing(items: Int, commentsOnEach: Int, daysOfTheOldest: Double, mayMiss: Bool) async {
+        jira.items = (1...items).map { workItem(Tracker.WorkItemKey(project: "TEAM", number: $0), of: .ann) }
+        let oldest = jira.now - daysOfTheOldest * 86_400
+        jira.comments = jira.items.flatMap { item in
+            (0..<commentsOnEach).map { number in
+                Tracker.Comment(
+                    id: "\(item.key) \(number)", workItem: item.key, author: .ann, body: "", mentions: ["sam-1"],
+                    createdAt: number == 0 ? oldest : jira.now - 3_600, updatedAt: jira.now
+                )
+            }
+        }
+        let store = await setup.openStore()
+        #expect(store.mayMissMentions == mayMiss && !store.hasNoMentions)
+    }
+
+    @Test func oldWorkItemsMeanThatNoneIsMissing() async {
+        jira.items = (1...100).map { workItem(Tracker.WorkItemKey(project: "TEAM", number: $0), of: .ann) }
+        jira.comments = jira.items.enumerated().map { number, item in
+            jiraComment("\(number)", on: item.key, number == 0 ? "2026-11-01T10:00:00Z" : "2026-12-24T10:00:00Z", mentions: [.sam])
+        }
+        let store = await setup.openStore()
+        #expect(store.mentions?.count == 99 && !store.mayMissMentions)
+    }
+
+    @Test func someoneElseHasMentionsButNoNewOnes() async {
+        let store = await setup.openStore()
+        setup.comment("50", on: "TEAM-412", by: .ben, at: "12:10", mentions: [.ann, .sam])
+        await setup.refresh(store, after: 20)
+        #expect(store.newCount == 1)
+        store.show(Tracker.User.ann.person)
+        await store.read()
+        #expect(store.mentions?.map(\.id) == ["TEAM-412"] && !store.isNew(store.mentions![0]) && store.newCount == 1)
+    }
+
+    // MARK: What is new
+
+    @Test func onlyLaterMentionsAreNew() async {
+        let store = await setup.openStore()
+        #expect(store.newCount == 0)
+        setup.comment("50", on: "TEAM-412", at: "12:10", mentions: [.sam])
+        await setup.refresh(store, after: 20)
+        #expect(store.newCount == 1 && store.isNew(store.mentions![0]) && !store.isNew(store.mentions![1]))
+    }
+
+    @Test func aPartThatFailedTheFirstTimeIsNotNewLater() async {
+        jira.failures["comments"] = .timedOut
+        let store = await setup.openStore()
+        jira.failures = [:]
+        await setup.refresh(store, after: 10)
+        #expect(store.mentions?.count == 3 && store.newCount == 0)
+    }
+
+    @Test func whatIsReadStaysReadAfterARestart() async {
+        let store = await setup.openStore()
+        setup.comment("50", on: "TEAM-412", at: "12:10", mentions: [.sam])
+        setup.comment("51", on: "TEAM-388", at: "12:11", mentions: [.sam])
+        await setup.refresh(store, after: 20)
+        #expect(store.newCount == 2)
+        store.setRead(true, "TEAM-412")
+        #expect(store.newCount == 1)
+        let second = await setup.openStore()
+        #expect(second.newCount == 1 && second.isNew(second.mentions![0]) && !second.isNew(second.mentions![1]))
+
+        // Another login starts with nothing new, and later the first one is as it was.
+        let mine = (jira.login, jira.items, jira.comments)
+        setup.switchLogin(to: .sam, items: [workItem("TEAM-412", site: "other.atlassian.net")])
+        setup.comment("50", on: "TEAM-412", at: "12:19", mentions: [.sam])
+        await setup.refresh(second, after: 1)
+        #expect(second.mentions?.count == 1 && second.newCount == 0)
+        (jira.login, jira.items, jira.comments) = mine
+        await setup.refresh(second, after: 1)
+        #expect(second.mentions?.count == 4 && second.newCount == 1)
+    }
+
+    @Test func aRowIsMarkedAsAWhole() async {
+        let store = await setup.openStore()
+        store.setRead(false, "OPS-77")
+        #expect(store.newCount == 1 && store.isNew(store.mentions![1]))
+        store.setRead(true, "OPS-77")
+        #expect(store.newCount == 0)
+        store.setRead(false, "OPS-77")
+        store.setRead(false, "TEAM-388")
+        // Someone else shows, but it is still my menu.
+        store.show(Tracker.User.ann.person)
+        store.markAllAsRead()
+        #expect(store.newCount == 0)
+    }
+
+    @Test func marksGoWithTheirMentions() async throws {
+        let store = await setup.openStore()
+        store.setRead(false, "OPS-77")
+        /// How many marks the preferences keep.
+        func saved() throws -> Int {
+            let data = try #require(setup.defaults.data(forKey: "jira mysite.atlassian.net/sam@example.com"))
+            return String(decoding: data, as: UTF8.self).matches(of: /"isRead"/).count
+        }
+        #expect(try saved() == 2)
+        jira.now += 31 * 86_400
+        store.choose(Tracker.User.ann.person)
+        #expect(try saved() == 0)
     }
 }
