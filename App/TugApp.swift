@@ -16,6 +16,7 @@ struct TugApp: App {
                 .environment(delegate.comments)
                 .environment(delegate.notes)
                 .environment(delegate.news)
+                .environment(delegate.jira)
                 .environment(delegate.windows)
                 .frame(minWidth: 940, minHeight: 480)
         }
@@ -31,6 +32,7 @@ struct TugApp: App {
             NewsCommands(news: delegate.news, runner: delegate.runner)
             CleanupCommands()
             FirebaseCommands(firebase: delegate.firebase)
+            JiraCommands(jira: delegate.jira, runner: delegate.runner)
         }
 
         Window("Actions", id: "actions") {
@@ -38,7 +40,8 @@ struct TugApp: App {
                 .environment(delegate.actions)
                 .environment(delegate.claude)
                 .environment(delegate.windows)
-                .frame(minWidth: 680, minHeight: 420)
+                // The five kinds of actions need this width, or a name breaks.
+                .frame(minWidth: 740, minHeight: 420)
         }
         .defaultSize(width: 860, height: 560)
 
@@ -76,6 +79,19 @@ struct TugApp: App {
         Window("Firebase", id: "firebase") {
             FirebaseWindow()
                 .environment(delegate.firebase)
+                .environment(delegate.windows)
+                .frame(minWidth: 720, minHeight: 440)
+        }
+        .defaultSize(width: 1040, height: 720)
+
+        Window("Jira", id: "jira") {
+            JiraWindow()
+                .environment(delegate.jira)
+                .environment(delegate.reminders)
+                .environment(delegate.notes)
+                .environment(delegate.actions)
+                .environment(delegate.claude)
+                .environment(delegate.runner)
                 .environment(delegate.windows)
                 .frame(minWidth: 720, minHeight: 440)
         }

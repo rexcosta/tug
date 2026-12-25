@@ -329,7 +329,7 @@ public final class FirebaseStore {
         guard let dashboard = dashboards[query] else { return }
         let parts = ([.versions] + dashboard.bars.indices.reversed().map(CrashDashboard.Part.bar)).filter(dashboard.missing.contains)
         dashboards[query]?.problem = nil
-        await readParts(parts) { [reader] part async throws(Firebase.Error) -> Change<CrashDashboard> in
+        await readParts(parts, atOnce: Self.mostAtOnce) { [reader] part async throws(Firebase.Error) -> Change<CrashDashboard> in
             switch part {
             case .versions:
                 let versions = try await reader.versions(of: query.app, in: dashboard.time)
@@ -346,6 +346,7 @@ public final class FirebaseStore {
             case .failure(let error):
                 if let words = words(for: error) { dashboards[query]?.problem = words }
             }
+            return setupProblem == nil
         }
     }
 
@@ -357,7 +358,7 @@ public final class FirebaseStore {
         details.problem = nil
         allDetails[key] = details
         let parts = ([.events] + CrashSplit.allCases.map(CrashDetails.Part.shares)).filter(details.missing.contains)
-        await readParts(parts) { [reader] part async throws(Firebase.Error) -> Change<CrashDetails> in
+        await readParts(parts, atOnce: Self.mostAtOnce) { [reader] part async throws(Firebase.Error) -> Change<CrashDetails> in
             switch part {
             case .events:
                 let events = try await reader.latestEvents(of: issue, in: query.app, dashboard.time)
@@ -374,31 +375,7 @@ public final class FirebaseStore {
             case .failure(let error):
                 if let words = words(for: error) { allDetails[key]?.problem = words }
             }
-        }
-    }
-
-    /// Reads the parts of a page, and takes each as soon as it is there. When as many failed as run at once, the others would most
-    /// likely fail too, as without a network.
-    private func readParts<Part: Sendable, Page>(
-        _ parts: [Part], read: @escaping @Sendable (Part) async throws(Firebase.Error) -> Change<Page>,
-        take: (Part, Result<Change<Page>, Firebase.Error>) -> Void
-    ) async {
-        await withTaskGroup(of: (Part, Result<Change<Page>, Firebase.Error>).self) { group in
-            let answer: @Sendable (Part) async -> (Part, Result<Change<Page>, Firebase.Error>) = { part in
-                (part, await attempt { () async throws(Firebase.Error) in try await read(part) })
-            }
-            for part in parts.prefix(Self.mostAtOnce) { group.addTask { await answer(part) } }
-            var waiting = parts.dropFirst(Self.mostAtOnce)
-            var failures = 0
-            for await (part, result) in group {
-                // Answers that already wait still come after the person selected something else.
-                guard !Task.isCancelled else { return }
-                take(part, result)
-                if case .failure = result { failures += 1 }
-                if failures < Self.mostAtOnce, setupProblem == nil, let next = waiting.popFirst() {
-                    group.addTask { await answer(next) }
-                }
-            }
+            return setupProblem == nil
         }
     }
 

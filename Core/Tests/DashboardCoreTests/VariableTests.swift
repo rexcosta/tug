@@ -18,8 +18,9 @@ func comment(
         #expect(Variable.available(for: .repository) == [.owner, .repo, .repoURL])
         #expect(Variable.available(for: .branch) == [.owner, .repo, .repoURL, .branch, .baseBranch, .prNumber, .prTitle, .prURL, .prAuthor, .comments])
         let news: [Variable] = [.newsTitle, .newsURL, .newsSource, .newsText]
-        #expect(Variable.available(for: .news) == news)
-        #expect(Variable.available(for: .comment) == Variable.allCases.filter { !news.contains($0) })
+        let jira: [Variable] = [.jiraKey, .jiraTitle, .jiraType, .jiraStatus, .jiraURL, .jiraDescription, .jiraComments]
+        #expect(Variable.available(for: .news) == news && Variable.available(for: .jira) == jira)
+        #expect(Variable.available(for: .comment) == Variable.allCases.filter { !news.contains($0) && !jira.contains($0) })
         #expect(Variable.repoURL.token == "{repo_url}")
         #expect(Variable.repo.summary == "The repository’s name, such as app-ios")
     }
@@ -91,6 +92,45 @@ func comment(
     }
 }
 
+@Suite struct JiraVariableTests {
+    private let both = [
+        jiraComment("10", by: .ben, "2026-12-23T11:00:00Z", "It has 14 photos."),
+        jiraComment("11", by: .ann, "2026-12-24T11:40:00Z", mentions: [.sam], "@Sam Reed can you look?"),
+    ]
+
+    @Test func aJiraActionGetsTheWorkItemsValues() {
+        let values = Prompt.values(for: .jira(workItem()))
+        #expect(Prompt.fill("{jira_key} {jira_title} ({jira_type}, {jira_status}) {jira_url}", kind: .jira, values: values)
+            == "TEAM-431 Crash when saving a draft offline (Bug, To Do) https://mysite.atlassian.net/browse/TEAM-431")
+        #expect(Prompt.fill("{jira_description}", kind: .jira, values: values) == "The app quits when the network drops.")
+        #expect(Prompt.fill("[{jira_description}][{jira_comments}]", kind: .jira, values: Prompt.values(for: .jira(workItem(description: nil)))) == "[][]")
+        #expect(Prompt.warnings(in: "{repo} {jira_key}", kind: .jira).map(\.message) == ["{repo} is not available in Jira actions."])
+    }
+
+    @Test func jiraCommentsAreWrittenLikeThoseOfAPR() {
+        let values = Prompt.values(for: .jira(workItem()), jiraComments: both, timeZone: .gmt)
+        #expect(values[.jiraComments] == """
+            Ben Ortiz, 2026-12-23 11:00, comment:
+            It has 14 photos.
+
+            Ann Lee, 2026-12-24 11:40, comment:
+            @Sam Reed can you look?
+            """)
+        #expect(Prompt.commentsText(both, timeZone: .gmt, limit: 80) == "(1 older comment left out)\n\nAnn Lee, 2026-12-24 11:40, comment:\n@Sam Reed can you look?")
+        #expect(Prompt.commentsText([jiraComment("1", by: nil, "2026-12-24T10:00:00Z")], timeZone: .gmt).hasPrefix("Deleted account, 2026-12-24 10:00, comment:"))
+    }
+
+    @Test func bracesInJiraStayAsWritten() {
+        let values = Prompt.values(for: .jira(workItem(description: "{jira_title} {repo}")))
+        #expect(Prompt.fill("{jira_description}", kind: .jira, values: values) == "{jira_title} {repo}")
+    }
+
+    @Test func aLongDescriptionIsCutAtItsEnd() {
+        let text = String(repeating: "a", count: 100_000)
+        #expect(Prompt.values(for: .jira(workItem(description: text + "b")))[.jiraDescription] == text)
+    }
+}
+
 @Suite struct CommentsTextTests {
     @Test func theTextIsAsInTheSpec() {
         let comments = [
@@ -130,6 +170,6 @@ func comment(
     }
 
     @Test func noCommentsIsNoText() {
-        #expect(Prompt.commentsText([], timeZone: utc) == "")
+        #expect(Prompt.commentsText([PRComment](), timeZone: utc) == "")
     }
 }

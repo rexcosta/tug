@@ -262,10 +262,12 @@ private let firstSoon = "your-org/app-ios#1@1792760400", firstLater = "your-org/
 
     @Test func aReminderMovesToTheHistoryByItselfWhenItsTimeComes() async {
         let store = ReminderStore(scheduler: scheduler, defaults: defaults)
-        await store.set(first, at: .now.addingTimeInterval(2))
-        #expect(store.upcoming.count == 1)
-        let deadline = ContinuousClock.now + .seconds(5)
-        while store.history.isEmpty, ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(10)) }
+        // In whole seconds, as the store keeps it.
+        let due = Date(timeIntervalSince1970: Date.now.timeIntervalSince1970.rounded(.down) + 2)
+        await store.set(first, at: due)
+        // On a busy Mac, it can be time already.
+        #expect(store.upcoming.count == 1 || .now >= due)
+        await until { !store.history.isEmpty }
         #expect(store.unreadCount == 1)
         #expect(store.upcoming.isEmpty)
     }
@@ -446,5 +448,43 @@ private let firstSoon = "your-org/app-ios#1@1792760400", firstLater = "your-org/
         func makeStore() -> ReminderStore { ReminderStore(scheduler: FakeScheduler(), defaults: defaults, now: { clock.now }) }
         await makeStore().set(news, at: soon)
         #expect(makeStore().upcoming.map(\.subject) == [news])
+    }
+}
+
+@MainActor @Suite struct JiraReminderTests {
+    private let item = workItem()
+    private let defaults = MemoryDefaults()
+    private let clock = Clock()
+
+    private func makeStore() -> ReminderStore {
+        ReminderStore(scheduler: FakeScheduler(), defaults: defaults, now: { [clock] in clock.now })
+    }
+
+    @Test func aWorkItemHasAnIDThatNothingElseCanHave() {
+        let subject = ReminderSubject(item)
+        #expect(subject.id == "jira:mysite.atlassian.net/TEAM-431" && subject.id == ReminderSubject.id(ofJira: item) && subject.name == "TEAM-431")
+        #expect(subject.title == "Crash when saving a draft offline" && subject.url?.absoluteString == "https://mysite.atlassian.net/browse/TEAM-431")
+        #expect(subject.kind == .jira(.init(site: "mysite.atlassian.net", key: "TEAM-431")))
+        #expect(ReminderSubject(workItem(site: "Other.atlassian.net")).id == "jira:other.atlassian.net/TEAM-431")
+    }
+
+    @Test func aWorkItemReminderComesBackAtTheNextStart() async {
+        await makeStore().set(ReminderSubject(item), at: soon)
+        #expect(makeStore().upcoming.map(\.subject) == [ReminderSubject(item)])
+    }
+
+    @Test func remindersFromBeforeJiraStillLoad() {
+        let note = "6F9619FF-8B86-D011-B42D-00C04FC964FF"
+        let saved = """
+        [{"dueAt":814453200,"isRead":false,"subject":{"owner":"your-org","repo":"app-ios","number":12,"title":"PR 12"}},
+         {"dueAt":814453300,"isRead":false,"subject":{"owner":"","repo":"","title":"Release checklist","note":"\(note)"}},
+         {"dueAt":814453400,"isRead":false,"subject":{"owner":"","repo":"","title":"Item 1","news":{"feed":"https://example.com/feed","item":"1","source":"Example"}}}]
+        """
+        defaults.set(Data(saved.utf8), forKey: "reminders")
+        #expect(makeStore().upcoming.map(\.subject.id) == ["your-org/app-ios#12", "note:\(note)", "news:https://example.com/feed 1"])
+    }
+
+    @Test func aNoteHasTheKeyTheTitleAndTheLink() {
+        #expect(item.noteText == "TEAM-431 Crash when saving a draft offline\nhttps://mysite.atlassian.net/browse/TEAM-431")
     }
 }

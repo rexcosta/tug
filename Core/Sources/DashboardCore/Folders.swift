@@ -8,9 +8,11 @@ public enum ActionFolder: Hashable, Sendable {
     case repository(owner: String, name: String, url: URL)
     /// One for all news items, because they have no repository.
     case news
+    /// One for each project in Jira, because a project mostly has code of its own.
+    case jira(site: String, project: String)
 }
 
-/// The folders where actions open Terminal: the person's own copy of each repository, and one for news.
+/// The folders where actions open Terminal: the person's own copy of each repository, one for news, and one for each Jira project.
 @MainActor @Observable
 public final class FolderLinks {
     private enum Key {
@@ -18,7 +20,7 @@ public final class FolderLinks {
         static let last = "lastActionFolder"
     }
 
-    /// Folder paths by "owner/repo" in lower case, because GitHub ignores the case of names, and by "news".
+    /// Folder paths by "owner/repo" in lower case, because GitHub ignores the case of names, by "news", and by "jira:site/project".
     private var links: [String: String]
     /// The folder linked last.
     private var last: String?
@@ -65,6 +67,7 @@ public final class FolderLinks {
         switch place {
         case .repository(let owner, let name, _): "\(owner)/\(name)".lowercased()
         case .news: "news"
+        case .jira(let site, let project): "jira:\(site)/\(project)".lowercased()
         }
     }
 

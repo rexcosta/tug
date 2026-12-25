@@ -126,8 +126,7 @@ import Testing
         web.answer(address) { await gate.pass(); return .init(status: 304) }
         web.answer(other.absoluteString) { .init(body: rss([1, 2], title: "Other")) }
         let refresh = Task { await store.refresh() }
-        let deadline = ContinuousClock.now + .seconds(3)
-        while store.unreadCount(in: .source(other)) == 0, ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(1)) }
+        await until { store.unreadCount(in: .source(other)) > 0 }
         #expect(store.unreadCount(in: .source(other)) == 1 && store.isRefreshing)
         await gate.open()
         await refresh.value

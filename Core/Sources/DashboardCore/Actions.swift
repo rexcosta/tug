@@ -2,11 +2,11 @@ import Foundation
 import Observation
 
 /// A prompt the person writes once, to run with Claude Code on a repository, on the branch of a
-/// PR, on a comment of a PR, or on a news item.
+/// PR, on a comment of a PR, on a news item, or on a work item.
 public struct Action: Codable, Hashable, Identifiable, Sendable {
     /// What an action runs on.
     public enum Kind: String, Codable, CaseIterable, Sendable {
-        case repository, branch, comment, news
+        case repository, branch, comment, news, jira
 
         public var title: String {
             switch self {
@@ -14,6 +14,7 @@ public struct Action: Codable, Hashable, Identifiable, Sendable {
             case .branch: "Branch"
             case .comment: "Comment"
             case .news: "News"
+            case .jira: "Jira"
             }
         }
     }

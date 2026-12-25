@@ -2,7 +2,7 @@ import DashboardCore
 import SwiftUI
 
 /// A window that shows the sheets and messages of what belongs to it. The raw value is the ID that opens it.
-enum AppWindow: String { case dashboard, notes, news }
+enum AppWindow: String { case dashboard, notes, news, jira }
 
 extension ReminderSubject {
     /// Where the sheet and the messages of its reminders show. Only there, because the store has one of each at a time.
@@ -11,6 +11,7 @@ extension ReminderSubject {
         case .repository, .pullRequest: .dashboard
         case .note: .notes
         case .news: .news
+        case .jira: .jira
         }
     }
 }
@@ -21,6 +22,7 @@ extension ActionTarget {
         switch self {
         case .repository, .branch, .comment: .dashboard
         case .news: .news
+        case .jira: .jira
         }
     }
 }

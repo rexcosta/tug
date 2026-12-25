@@ -37,42 +37,17 @@ struct CommentsSection: View {
 }
 
 private struct CommentRow: View {
-    private static let shortLines = 12
-
     @Environment(\.openURL) private var openURL
     @Environment(ActionStore.self) private var actions
     @Environment(ActionRunner.self) private var runner
     let comment: PRComment
     let pr: PullRequest
     let now: Date
-    @State private var isExpanded = false
-    /// The height of the text as shown, and of the whole text at the same width: the second is
-    /// greater when the line limit cuts the text, however its lines wrap.
-    @State private var shownHeight: CGFloat = 0
-    @State private var fullHeight: CGFloat = 0
-
-    private var text: String { comment.body.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var isCut: Bool { fullHeight > shownHeight + 1 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             header
-            Text(text)
-                .lineLimit(isExpanded ? nil : Self.shortLines)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(alignment: .topLeading) {
-                    Text(text)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .hidden()
-                        .background(HeightReader(height: $fullHeight))
-                }
-                .background(HeightReader(height: $shownHeight))
-            if isExpanded || isCut {
-                Button(isExpanded ? "Show Less" : "Show More") { isExpanded.toggle() }
-                    .buttonStyle(.link)
-            }
+            ExpandableText(text: comment.body.trimmingCharacters(in: .whitespacesAndNewlines))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
@@ -134,19 +109,6 @@ private struct CommentMenuItems: View {
         Button("Copy Link") {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(comment.url.absoluteString, forType: .string)
-        }
-    }
-}
-
-/// Writes the height that its view gets.
-private struct HeightReader: View {
-    @Binding var height: CGFloat
-
-    var body: some View {
-        GeometryReader { geometry in
-            Color.clear
-                .onAppear { height = geometry.size.height }
-                .onChange(of: geometry.size.height) { _, newHeight in height = newHeight }
         }
     }
 }

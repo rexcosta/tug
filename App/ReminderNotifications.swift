@@ -26,6 +26,9 @@ struct NotificationScheduler: ReminderScheduler {
         case .repository, .pullRequest:
             content.body = subject.title.map { oneLine($0) } ?? "\(subject.owner)/\(subject.repo)"
             content.categoryIdentifier = Self.category
+        case .jira:
+            content.body = oneLine(subject.title ?? "")
+            content.categoryIdentifier = Self.category
         case .note:
             content.body = "A note in Tug"
             content.categoryIdentifier = Self.snoozeCategory
@@ -72,7 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     let claude = ClaudeStatus(locator: .live)
     let folders = FolderLinks()
     let comments = CommentsStore(client: .live)
-    lazy var runner = ActionRunner(claude: claude, folders: folders, comments: comments)
+    lazy var runner = ActionRunner(claude: claude, folders: folders, comments: comments, jira: jira)
     /// A deleted note takes its reminders with it.
     lazy var notes = NoteStore(folder: NoteStore.defaultFolder, onDelete: { [reminders] ids in
         Task { await reminders.removeAll(of: Set(ids.map(ReminderSubject.id(ofNote:)))) }
@@ -80,6 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     let news = NewsStore(client: .live)
     let cleanup = CleanupStore(access: CleanupAccess())
     let firebase = FirebaseStore()
+    let jira = JiraStore()
     let windows = WindowOpener()
     let exporter = NoteExporter()
 
@@ -123,6 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             if reminders.problem != nil, let window = subject?.window, window != .dashboard { windows.open(window.rawValue) }
         case NotificationScheduler.openInBrowser:
             if let url = subject?.url { NSWorkspace.shared.open(url) }
+            if let item = subject?.jira { jira.markAsOpened(item) }
             await reminders.setRead(true, id)
         case UNNotificationDefaultActionIdentifier:
             if let subject { show(subject) }
@@ -142,6 +147,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             windows.open(AppWindow.notes.rawValue)
         case .news(let item):
             if let page = subject.url { news.open(page, of: item.id) }
+        case .jira:
+            jira.show(subject)
+            windows.open(AppWindow.jira.rawValue)
         }
     }
 

@@ -10,7 +10,7 @@ The window has three columns:
 2. The open [pull requests](pull-requests.md) of the repository you selected.
 3. The details of the PR you selected: its checks and comments, and buttons to open it in the browser, [remind you](reminders.md) of it, [run an action](actions.md) on it or [ping its reviewers](ping-reviewers.md).
 
-The toolbar has **News**, **Notes**, **Cleanup**, **Firebase**, **Actions**, the alarm clock of your **Reminders**, and **Refresh**.
+The toolbar has **News**, **Notes**, **Cleanup**, **Firebase**, **Jira**, **Actions**, the alarm clock of your **Reminders**, and **Refresh**.
 
 ## Features
 
@@ -26,6 +26,7 @@ The toolbar has **News**, **Notes**, **Cleanup**, **Firebase**, **Actions**, the
 | [News](news.md) | The latest items of the websites you choose, and what you can do with them |
 | [Cleanup](cleanup.md) | The disk space that your dev tools leave behind, and how to delete it |
 | [Firebase](firebase.md) | How often your apps crash, for how many people, and where in the code |
+| [Jira](jira.md) | The open work of a person in Jira, and the comments that mention them |
 | [Actions](actions.md) | Prompts you write once and run with Claude Code |
 | [Refresh](refresh.md) | When Tug reads GitHub again, and what happens when that fails |
 | [Keyboard shortcuts and menus](keyboard-shortcuts.md) | Every shortcut, and the commands in each menu |
