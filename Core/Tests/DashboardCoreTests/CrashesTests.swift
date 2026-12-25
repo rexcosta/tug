@@ -77,4 +77,21 @@ import Testing
     func anAppWithACrashNeverShows100Percent(_ percent: Double, _ text: String) {
         #expect(crashFreeText(percent, locale: Locale(identifier: "en_US")) == text)
     }
+
+    /// An app that doesn't report its crashes must not look like one that never crashes.
+    @Test func anAppIsSilentWhenFirebaseKnowsOfNoEventsAndNoPeople() {
+        func summary(_ events: Int, _ crashFree: Double?) -> CrashSummary {
+            CrashSummary(events: events, affectedUsers: 0, crashFreeUsers: crashFree, crashFreeSessions: crashFree)
+        }
+        #expect(summary(0, nil).isSilent && !summary(0, 100).isSilent && !summary(3, nil).isSilent)
+    }
+
+    /// A chart of its own accord also writes 2.5 crashes, or the same number twice.
+    @Test(arguments: [
+        (0, [0, 1]), (1, [0, 1]), (3, [0, 1, 2, 3]), (4, [0, 1, 2, 3, 4]), (5, [0, 2, 4, 6]), (9, [0, 5, 10]),
+        (40, [0, 10, 20, 30, 40]), (105, [0, 50, 100, 150]), (1529, [0, 500, 1000, 1500, 2000]),
+    ])
+    func theAxisHasOnlyWholeNumbersAndRoomForTheHighestBar(_ most: Int, _ ticks: [Int]) {
+        #expect(axisTicks(upTo: most) == ticks)
+    }
 }

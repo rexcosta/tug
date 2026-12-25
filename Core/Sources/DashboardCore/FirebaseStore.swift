@@ -159,7 +159,8 @@ public final class FirebaseStore {
         }
     }
 
-    private var query: CrashQuery? {
+    /// What the numbers count. Nil while there are none to read.
+    public var query: CrashQuery? {
         guard !needsPermission, let app = selectedApp else { return nil }
         return CrashQuery(app: app.id, period: period, kind: kind)
     }

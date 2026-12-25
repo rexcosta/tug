@@ -45,6 +45,17 @@ import Testing
         #expect(firebase.reports.count { $0.kinds == [.nonFatal] } == 10 && firebase.reports.count { $0.kinds == [.crash] } == 2)
     }
 
+    /// The window scrolls to its top when this changes, so coming back from an issue and new numbers must leave it alone.
+    @Test func onlyAnotherAppPeriodOrKindIsAnotherQuery() async throws {
+        let store = await setup.openStore()
+        let query = try #require(store.query)
+        store.openIssue = store.dashboard?.issues.rows.first
+        store.refresh()
+        #expect(store.openIssue != nil && store.query == query)
+        store.period = .day
+        #expect(store.query == CrashQuery(app: query.app, period: .day, kind: query.kind))
+    }
+
     /// An app that can't be read costs two runs, and not one for each bar too.
     @Test func whenTheNumbersCantBeReadNothingElseIsAsked() async {
         firebase.failures = ["appSummary": .failed("The caller does not have permission")]

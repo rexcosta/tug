@@ -88,6 +88,9 @@ public struct CrashSummary: Equatable, Sendable {
     /// people used the app.
     public var crashFreeUsers: Double?
     public var crashFreeSessions: Double?
+
+    /// Nothing at all came from the app. One that people use has crash-free users, also when it never crashes.
+    public var isSilent: Bool { events == 0 && crashFreeUsers == nil }
 }
 
 /// An issue, and how often it happened in the time that shows.
@@ -171,6 +174,14 @@ public struct CrashDetails: Sendable {
     /// The dashboard that the person came from. A newer one needs new details.
     let dashboard: UUID
     var missing: Set<Part> = Set([.events] + CrashSplit.allCases.map(Part.shares))
+}
+
+/// The numbers at the axis of a chart: whole ones, about four steps, and the last one isn't below the highest bar.
+public func axisTicks(upTo most: Int) -> [Int] {
+    let most = max(most, 1)
+    let steps = sequence(first: 1) { $0 * 10 }.lazy.flatMap { [$0, 2 * $0, 5 * $0] }
+    let step = steps.first { most <= 4 * $0 } ?? most
+    return (0...(most + step - 1) / step).map { $0 * step }
 }
 
 /// "99.98%". Rounded down, so that an app with a crash never shows 100%.
