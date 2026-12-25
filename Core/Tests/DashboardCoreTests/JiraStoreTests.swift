@@ -573,3 +573,174 @@ import Testing
         #expect(try saved() == 0)
     }
 }
+
+@MainActor @Suite(.timeLimit(.minutes(1))) struct JiraStoreItemTests {
+    private let setup = JiraSetup()
+    private var jira: FakeJira { setup.jira }
+
+    /// As when the person selects a row and stays on it.
+    private func select(_ selection: JiraStore.Selection, in store: JiraStore) async {
+        store.selection = selection
+        await store.readItem { _ in }
+    }
+
+    /// One with a new mention on TEAM-412.
+    private func openStoreWithNewMention() async -> JiraStore {
+        let store = await setup.openStore()
+        setup.comment("50", on: "TEAM-412", at: "12:10", mentions: [.sam])
+        await setup.refresh(store, after: 20)
+        return store
+    }
+
+    @Test func whatTheListHasShowsAtOnce() async {
+        let store = await setup.openStore()
+        #expect(store.page == nil)
+        jira.forgetCalls()
+        store.selection = .work("TEAM-431")
+        #expect(store.page?.title == "Crash when saving a draft offline" && store.page?.item?.description == "The app quits when the network drops.")
+        #expect(store.page?.comments?.count == 2 && store.page?.item?.details == nil)
+        await store.readItem { _ in }
+        #expect(store.page?.item?.details?.updatedAt == at("2026-12-24T11:40:00Z") && store.page?.problem == nil)
+        #expect(jira.calls.sorted() == ["comments TEAM-431", "item TEAM-431"])
+    }
+
+    @Test func commentsThatNobodyReadYetAreNotNone() async {
+        let store = await setup.openStore()
+        store.selection = .work("TEAM-412")
+        #expect(store.page?.item != nil && store.page?.comments == nil)
+        await store.readItem { _ in }
+        #expect(store.page?.comments == [])
+    }
+
+    @Test func aRowThatIsPassedIsNeitherReadNorMarked() async {
+        let store = await openStoreWithNewMention()
+        jira.forgetCalls()
+        store.selection = .mention("TEAM-412")
+        var waits: [Duration] = []
+        await Task {
+            await store.readItem { wait in
+                waits.append(wait)
+                withUnsafeCurrentTask { $0?.cancel() }
+            }
+        }.value
+        #expect(waits == [.milliseconds(300)] && jira.calls.isEmpty && store.newCount == 1)
+    }
+
+    @Test func selectingAMentionMarksItAsRead() async {
+        let store = await openStoreWithNewMention()
+        await select(.work("TEAM-412"), in: store)
+        #expect(store.newCount == 1)
+        let before = store.itemTrigger
+        store.selection = .mention("TEAM-412")
+        #expect(store.itemTrigger != before)
+        await store.readItem { _ in }
+        #expect(store.newCount == 0)
+    }
+
+    @Test func aMentionThatComesToTheSelectedRowIsNew() async {
+        let store = await setup.openStore()
+        await select(.mention("TEAM-431"), in: store)
+        setup.comment("50", on: "TEAM-431", at: "12:10", mentions: [.sam])
+        await setup.refresh(store, after: 20)
+        await store.readItem { _ in }
+        #expect(store.newCount == 1 && store.page?.comments?.count == 3)
+        await select(.work("TEAM-412"), in: store)
+        await select(.mention("TEAM-431"), in: store)
+        #expect(store.newCount == 0)
+    }
+
+    @Test func itIsReadAgainAfter5MinutesAndInEachRound() async {
+        let store = await setup.openStore()
+        await select(.work("TEAM-431"), in: store)
+        jira.forgetCalls()
+        jira.now += 4 * 60
+        await store.readItem { _ in }
+        #expect(jira.calls.isEmpty)
+        jira.now += 2 * 60
+        await store.readItem { _ in }
+        #expect(jira.calls.count == 2)
+        let before = store.itemTrigger
+        store.refresh()
+        #expect(store.itemTrigger != before)
+        await store.readItem { _ in Issue.record("The person already looks at it") }
+        #expect(jira.calls.count == 4)
+    }
+
+    @Test func whenItFailsTheOldTextStays() async {
+        let store = await setup.openStore()
+        await select(.work("TEAM-431"), in: store)
+        jira.failures["item"] = .timedOut
+        store.refresh()
+        await store.readItem { _ in }
+        #expect(store.page?.item?.details != nil && store.page?.comments?.count == 2 && store.page?.problem == "The server took too long to answer")
+        // Another try in the same round: it wasn't read, so it is still old.
+        jira.failures = [:]
+        await store.readItem { _ in }
+        #expect(store.page?.problem == nil)
+    }
+
+    @Test func theWorkItemShowsWithoutItsComments() async {
+        jira.failures["comments TEAM-412"] = .timedOut
+        let store = await setup.openStore()
+        await select(.work("TEAM-412"), in: store)
+        #expect(store.page?.item?.details != nil && store.page?.comments == nil && store.page?.problem == "The server took too long to answer")
+    }
+
+    @Test func aLogoutShowsTheLoginStep() async {
+        let store = await setup.openStore()
+        jira.failures["item"] = .loggedOut
+        await select(.work("TEAM-431"), in: store)
+        #expect(store.setupProblem == .loggedOut && store.page?.problem == nil)
+    }
+
+    @Test func aWorkItemThatLeftTheListsStays() async {
+        let store = await setup.openStore()
+        await select(.work("TEAM-412"), in: store)
+        jira.items = jira.items.map { $0.key == "TEAM-412" ? workItem($0.key, .done, $0.summary, by: .mia) : $0 }
+        await setup.refresh(store, after: 1)
+        #expect(store.work(in: .inProgress) == [] && store.page?.title == "Login screen freezes after a failed Face ID")
+        await store.readItem { _ in }
+        #expect(store.page?.item?.status.category == .done)
+    }
+
+    @Test func aMentionOpensThePageAtItsComment() async {
+        let store = await setup.openStore()
+        store.selection = .mention("OPS-77")
+        #expect(store.page?.url?.absoluteString == "https://mysite.atlassian.net/browse/OPS-77?focusedCommentId=21" && store.page?.focus == "21")
+        store.selection = .work("OPS-77")
+        #expect(store.page?.url?.absoluteString == "https://mysite.atlassian.net/browse/OPS-77" && store.page?.focus == nil)
+    }
+
+    @Test func theCommentsForTheShownPersonStandOut() async {
+        let store = await setup.openStore()
+        let (forNobody, forMe) = (jira.comments[0], jira.comments[1])
+        #expect(!store.isMention(forNobody) && store.isMention(forMe))
+        store.show(Tracker.User.ann.person)
+        #expect(!store.isMention(forMe) && store.isMention(jiraComment("9", "2026-12-24T10:00:00Z", mentions: [.ann])))
+    }
+
+    @Test func anAnswerOfAnotherSiteIsNotShown() async {
+        let store = await setup.openStore()
+        await select(.work("TEAM-431"), in: store)
+        setup.switchLogin(to: .sam, items: [workItem("TEAM-431", .done, "Something else", site: "other.atlassian.net")])
+        store.refresh()
+        await store.readItem { _ in }
+        #expect(store.page?.title == "Crash when saving a draft offline" && store.page?.comments?.count == 2)
+        #expect(store.page?.problem == "acli is logged in to other.atlassian.net now")
+        // The lists notice the other login, and forget all of it.
+        await store.read()
+        #expect(store.selection == nil && store.page == nil)
+        store.selection = .work("TEAM-431")
+        #expect(store.page != nil && store.page?.title == nil && store.page?.comments == nil)
+    }
+
+    @Test func anotherPersonAndAClosedWindowEndTheSelection() async {
+        let store = await setup.openStore()
+        store.selection = .work("TEAM-431")
+        store.show(Tracker.User.ann.person)
+        #expect(store.selection == nil)
+        store.selection = .work("TEAM-388")
+        store.leave()
+        #expect(store.selection == nil)
+    }
+}

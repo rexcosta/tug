@@ -25,6 +25,45 @@ public final class JiraStore {
         fileprivate let round: Int
     }
 
+    /// A row. The same work item can be in both parts of the list.
+    public enum Selection: Hashable, Sendable {
+        case mention(Tracker.WorkItemKey), work(Tracker.WorkItemKey)
+
+        public var key: Tracker.WorkItemKey {
+            switch self {
+            case .mention(let key), .work(let key): key
+            }
+        }
+    }
+
+    /// The selected work item. What the lists have shows at once, and the rest once it is read.
+    public struct Page: Equatable, Sendable {
+        public var key: Tracker.WorkItemKey
+        public var title: String?
+        /// With `details` once it is read.
+        public var item: Tracker.WorkItem?
+        /// The newest 100, oldest first. Nil until they are read.
+        public var comments: [Tracker.Comment]?
+        /// From a mention: the newest comment that mentions the person. There the page in the browser opens.
+        public var focus: Tracker.Comment.ID?
+        public var url: URL?
+        /// Why it couldn't be read. What was there before stays.
+        public var problem: String?
+    }
+
+    /// What decides which work item is read.
+    public struct ItemTrigger: Hashable, Sendable {
+        fileprivate let selection: Selection?
+        fileprivate let round: Int
+        fileprivate let login: Tracker.Login?
+    }
+
+    /// When a reading without a problem started, and in which round.
+    private struct Stamp {
+        let at: Date
+        let round: Int
+    }
+
     /// What was read for one person.
     private struct Lists {
         var work: [Tracker.WorkItem]?
@@ -35,9 +74,14 @@ public final class JiraStore {
         var hasMentions = false
         var unreadable: Unreadable?
         var mentionsProblem: String?
-        /// When the last reading without a problem started, and in which round.
-        var readAt: Date?
-        var round = 0
+        var read: Stamp?
+    }
+
+    /// A work item that was selected.
+    private struct Details {
+        var item: Tracker.WorkItem?
+        var problem: String?
+        var read: Stamp?
     }
 
     /// The comments of a work item.
@@ -65,6 +109,9 @@ public final class JiraStore {
     private static let mostTeammates = 30
     private static let mostChosen = 10
     private static let timeUntilOld: TimeInterval = 10 * 60
+    private static let timeUntilItemIsOld: TimeInterval = 5 * 60
+    /// The arrow keys pass many rows.
+    private static let timeUntilSelected: Duration = .milliseconds(300)
     /// A Mac that just woke up often has no network yet.
     private static let timeAfterFailure: TimeInterval = 60
 
@@ -78,6 +125,9 @@ public final class JiraStore {
     public private(set) var me: JiraPerson?
     /// Whose work shows. Nil: the one who is logged in.
     public private(set) var person: JiraPerson?
+    public var selection: Selection? {
+        didSet { if selection != oldValue { isSelectionSeen = false } }
+    }
 
     private var login: Tracker.Login?
     private var saved: Saved?
@@ -85,6 +135,9 @@ public final class JiraStore {
     private var allLists: [Tracker.User.ID?: Lists] = [:]
     /// For everyone's mentions: the same work item can mention several people.
     private var threads: [Tracker.WorkItemKey: Thread] = [:]
+    private var allDetails: [Tracker.WorkItemKey: Details] = [:]
+    /// Whether the person stayed on the selected row.
+    @ObservationIgnored private var isSelectionSeen = false
     private var teammates: [JiraPerson] = []
     private var wantsTeammates = true
 
@@ -168,7 +221,60 @@ public final class JiraStore {
         }.newestFirst
     }
     /// When the last reading without a problem started.
-    public var readAt: Date? { lists?.readAt }
+    public var readAt: Date? { lists?.read?.at }
+
+    // MARK: The selected work item
+
+    public var page: Page? {
+        guard let selection else { return nil }
+        let key = selection.key
+        let item = allDetails[key]?.item ?? (lists?.work ?? []).first { $0.key == key } ?? lists?.mentioning.first { $0.key == key }
+        var page = Page(
+            key: key, title: item?.summary, item: item, comments: threads[key]?.comments, url: item?.url, problem: allDetails[key]?.problem
+        )
+        if case .mention = selection, let mention = mentions(of: person?.id).first(where: { $0.id == key }) {
+            (page.focus, page.url) = (mention.newest.id, mention.url)
+        }
+        return page
+    }
+
+    /// Whether a comment mentions the shown person.
+    public func isMention(_ comment: Tracker.Comment) -> Bool {
+        (person?.id ?? me?.id).map(comment.mentions.contains) ?? false
+    }
+
+    /// The window calls `readItem` when something is selected, and again whenever this changes.
+    public var itemTrigger: ItemTrigger { ItemTrigger(selection: selection, round: round, login: login) }
+
+    /// Reads the selected work item and its comments, if they are missing or old. When the person stays on a mention, it becomes read.
+    public func readItem(after wait: @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) }) async {
+        guard let selection else { return }
+        if !isSelectionSeen {
+            await wait(Self.timeUntilSelected)
+            guard !Task.isCancelled else { return }
+            // A mention that comes later to the same row is new: the person may not be looking any more.
+            isSelectionSeen = true
+            if case .mention(let key) = selection { setRead(true, key) }
+        }
+
+        let key = selection.key
+        guard login != nil, setupProblem == nil, isOld(allDetails[key]?.read, after: Self.timeUntilItemIsOld) else { return }
+        let stamp = Stamp(at: now(), round: round)
+        async let thread = attempt { [comments] () async throws(Tracker.Error) in
+            try await comments.list(on: key, limit: Self.mostComments)
+        }
+        do throws(Tracker.Error) {
+            let items = try await ofThisLogin { [workItems] () async throws(Tracker.Error) in [try await workItems.get(key)] }
+            allDetails[key, default: Details()].item = items.first
+            let found = await thread
+            if Task.isCancelled { throw .cancelled }
+            threads[key] = Thread(comments: try found.get(), checkedAt: stamp.at)
+            allDetails[key]?.problem = nil
+            allDetails[key]?.read = stamp
+        } catch {
+            if error != .cancelled { allDetails[key, default: Details()].problem = words(for: error) }
+        }
+    }
 
     // MARK: What is new
 
@@ -202,6 +308,7 @@ public final class JiraStore {
     /// Nil: the one who is logged in.
     public func show(_ person: JiraPerson?) {
         self.person = person?.id == me?.id ? nil : person
+        selection = nil
     }
 
     /// Those with this full name or email address who have work, or else who reported some: Jira can't list people.
@@ -243,13 +350,13 @@ public final class JiraStore {
 
     /// For when Tug comes to the front. The person may have installed `acli`, or logged in, in Terminal.
     public func cameToFront() {
-        guard !isReading, loginState == .idle, setupProblem != nil || isOld(lists) else { return }
+        guard !isReading, loginState == .idle, setupProblem != nil || isOld(lists?.read) else { return }
         round += 1
     }
 
     /// For when the window closes. The next time, it opens on me, with everything read again.
     public func leave() {
-        person = nil
+        show(nil)
         wantsTeammates = true
         round += 1
     }
@@ -258,7 +365,7 @@ public final class JiraStore {
     public func keepFresh(wait: @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) }) async {
         await read()
         guard setupProblem == nil, !Task.isCancelled else { return }
-        let age = isOld(lists) ? nil : readAt.map { now().timeIntervalSince($0) }
+        let age = isOld(lists?.read) ? nil : readAt.map { now().timeIntervalSince($0) }
         await wait(.seconds(age.map { Self.timeUntilOld - $0 } ?? Self.timeAfterFailure))
         if !Task.isCancelled { round += 1 }
     }
@@ -274,14 +381,14 @@ public final class JiraStore {
         if readTask == task { readTask = nil }
     }
 
-    private func isOld(_ lists: Lists?) -> Bool {
-        guard let lists, let readAt = lists.readAt else { return true }
-        return lists.round < round || now().timeIntervalSince(readAt) >= Self.timeUntilOld
+    private func isOld(_ stamp: Stamp?, after time: TimeInterval = timeUntilOld) -> Bool {
+        guard let stamp else { return true }
+        return stamp.round < round || now().timeIntervalSince(stamp.at) >= time
     }
 
     private func readWhatShows() async {
-        guard setupProblem != nil || isOld(lists) else { return }
-        let (start, round) = (now(), round)
+        guard setupProblem != nil || isOld(lists?.read) else { return }
+        let stamp = Stamp(at: now(), round: round)
         // Without `acli` or a login, the rest would only fail too.
         guard await readLogin() else { return }
 
@@ -290,8 +397,7 @@ public final class JiraStore {
         async let hasWork = readWork(of: shown)
         let hasMentions = await readMentions(of: shown)
         guard await hasWork, hasMentions else { return }
-        allLists[shown]?.readAt = start
-        allLists[shown]?.round = round
+        allLists[shown]?.read = stamp
         await readTeammates()
     }
 
@@ -339,9 +445,10 @@ public final class JiraStore {
         setupProblem = nil
         guard login != self.login else { return }
         self.login = login
-        (allLists, threads) = ([:], [:])
+        (allLists, threads, allDetails) = ([:], [:], [:])
         (teammates, wantsTeammates) = ([], true)
-        (me, person) = (nil, nil)
+        me = nil
+        show(nil)
         let data = defaults.data(forKey: Self.key(of: login))
         saved = data.flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved(marks: MentionMarks(since: now()))
         save()
