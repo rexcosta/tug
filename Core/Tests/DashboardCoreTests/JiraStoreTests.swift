@@ -30,12 +30,6 @@ import Testing
         jira.comments.append(jiraComment(id, on: key, by: author, "2026-12-24T\(time):00Z", mentions: mentions))
     }
 
-    /// For at most 3 seconds.
-    func waitUntil(_ isDone: () -> Bool) async {
-        let deadline = ContinuousClock.now + .seconds(3)
-        while !isDone(), ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(1)) }
-    }
-
     /// As when the person logs in to another site in Terminal.
     func switchLogin(to user: Tracker.User, items: [Tracker.WorkItem] = []) {
         jira.login = Tracker.Login(site: "other.atlassian.net", email: "sam@example.com")
@@ -411,7 +405,7 @@ import Testing
         jira.beforeAnswer = { if $0 == "comments OPS-77" { await gate.pass() } }
         let store = setup.makeStore()
         let reading = Task { await store.read() }
-        await setup.waitUntil { store.mentions?.count == 2 }
+        await until { store.mentions?.count == 2 }
         #expect(store.isReading && store.mentions?.map(\.id) == ["TEAM-431", "TEAM-388"])
         await gate.open()
         await reading.value
@@ -470,7 +464,7 @@ import Testing
         jira.beforeAnswer = { if $0 == "comments OPS-77" || $0 == "comments TEAM-388" { await gate.pass() } }
         let store = setup.makeStore()
         let reading = Task { await store.read() }
-        await setup.waitUntil { store.mentions?.count == 1 }
+        await until { store.mentions?.count == 1 }
         reading.cancel()
         await gate.open()
         await reading.value

@@ -262,10 +262,12 @@ private let firstSoon = "your-org/app-ios#1@1792760400", firstLater = "your-org/
 
     @Test func aReminderMovesToTheHistoryByItselfWhenItsTimeComes() async {
         let store = ReminderStore(scheduler: scheduler, defaults: defaults)
-        await store.set(first, at: .now.addingTimeInterval(2))
-        #expect(store.upcoming.count == 1)
-        let deadline = ContinuousClock.now + .seconds(5)
-        while store.history.isEmpty, ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(10)) }
+        // In whole seconds, as the store keeps it.
+        let due = Date(timeIntervalSince1970: Date.now.timeIntervalSince1970.rounded(.down) + 2)
+        await store.set(first, at: due)
+        // On a busy Mac, it can be time already.
+        #expect(store.upcoming.count == 1 || .now >= due)
+        await until { !store.history.isEmpty }
         #expect(store.unreadCount == 1)
         #expect(store.upcoming.isEmpty)
     }

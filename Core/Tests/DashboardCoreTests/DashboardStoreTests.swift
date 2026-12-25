@@ -20,7 +20,7 @@ actor Gate {
     }
 
     private func wait(until isDone: () -> Bool) async {
-        let deadline = ContinuousClock.now + .seconds(3)
+        let deadline = ContinuousClock.now + patience
         while !isDone(), ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(1)) }
     }
 }
@@ -166,7 +166,7 @@ private var mine: JSON { ["author": ["__typename": "User", "login": "octocat"]] 
     // MARK: Setup
 
     private func wait(until isDone: () -> Bool) async {
-        let deadline = ContinuousClock.now + .seconds(3)
+        let deadline = ContinuousClock.now + patience
         while !isDone(), ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(1)) }
     }
 

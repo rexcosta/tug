@@ -56,7 +56,7 @@ private final class Deleted { var ids: Set<Note.ID> = [] }
         let store = makeStore(saveDelay: .milliseconds(20))
         let note = store.add()
         store.setText("Soon", of: note.id)
-        try await Task.sleep(for: .milliseconds(300))
+        await until { (try? saved(note.id).text) == "Soon" }
         #expect(try saved(note.id).text == "Soon")
     }
 
