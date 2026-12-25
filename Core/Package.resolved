@@ -1,5 +1,5 @@
 {
-  "originHash" : "4c6f3c18981c46402edba0f02fa7a7dcb7deac096b147c260b7de96623f281a8",
+  "originHash" : "6713c7aa12ed8e8c93d290cfb8f843bb1c116b5e3fac2a96d5e4897cdc36b0f6",
   "pins" : [
     {
       "identity" : "dev-sweep",
@@ -44,6 +44,14 @@
       "state" : {
         "revision" : "419235f60359e9a40e453fabbdd4bf48bc359210",
         "version" : "1.1.0"
+      }
+    },
+    {
+      "identity" : "mobile-emulators",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/rexcosta/mobile-emulators.git",
+      "state" : {
+        "revision" : "d47410fd6f32ab3a854a3b6c81c57276c46cdc74"
       }
     },
     {

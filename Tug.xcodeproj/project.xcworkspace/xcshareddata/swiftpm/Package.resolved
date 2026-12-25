@@ -47,6 +47,14 @@
       }
     },
     {
+      "identity" : "mobile-emulators",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/rexcosta/mobile-emulators.git",
+      "state" : {
+        "revision" : "d47410fd6f32ab3a854a3b6c81c57276c46cdc74"
+      }
+    },
+    {
       "identity" : "swift-argument-parser",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-argument-parser",
