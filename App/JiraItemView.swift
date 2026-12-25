@@ -7,6 +7,8 @@ struct JiraItemView: View {
     @Environment(JiraStore.self) private var jira
     @Environment(ReminderStore.self) private var reminders
     @Environment(NoteStore.self) private var notes
+    @Environment(ActionStore.self) private var actions
+    @Environment(ActionRunner.self) private var runner
     @Environment(\.openWindow) private var openWindow
     let page: JiraStore.Page
     /// The page opens at the newest mention only once: later, the person reads where they are.
@@ -76,25 +78,46 @@ struct JiraItemView: View {
 
     private var buttons: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                if let url = page.url {
-                    Button { jira.open(url, page.key) } label: {
-                        Label("Open in Browser", systemImage: "arrow.up.right")
-                    }
-                    .keyboardShortcut("o")
+            // In a narrow window, two rows.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    firstButtons
+                    moreButtons
                 }
-                if let item = page.item {
-                    RemindMenu(reminders: reminders, subject: ReminderSubject(item)).fixedSize()
-                    Button {
-                        notes.add(text: item.noteText)
-                        openWindow(id: "notes")
-                    } label: {
-                        Label("Make a Note", systemImage: "note.text")
-                    }
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 10) { firstButtons }
+                    HStack(spacing: 10) { moreButtons }
                 }
             }
             .controlSize(.large)
             if let item = page.item { ReminderStatusLine(id: ReminderSubject.id(ofJira: item)) }
+        }
+    }
+
+    @ViewBuilder private var firstButtons: some View {
+        if let url = page.url {
+            Button { jira.open(url, page.key) } label: {
+                Label("Open in Browser", systemImage: "arrow.up.right")
+            }
+            .keyboardShortcut("o")
+        }
+        if let item = page.item { RemindMenu(reminders: reminders, subject: ReminderSubject(item)).fixedSize() }
+    }
+
+    @ViewBuilder private var moreButtons: some View {
+        if let item = page.item {
+            Button {
+                notes.add(text: item.noteText)
+                openWindow(id: "notes")
+            } label: {
+                Label("Make a Note", systemImage: "note.text")
+            }
+            Menu {
+                RunActionItems(target: .jira(item), actions: actions, runner: runner)
+            } label: {
+                Label("Run Action", systemImage: "terminal")
+            }
+            .fixedSize()
         }
     }
 
@@ -177,6 +200,8 @@ struct JiraItemMenu: View {
     let jira: JiraStore
     let reminders: ReminderStore
     let notes: NoteStore
+    let actions: ActionStore
+    let runner: ActionRunner
 
     var body: some View {
         Button("Open in Browser") { jira.open(url, item.key) }
@@ -194,6 +219,7 @@ struct JiraItemMenu: View {
             notes.add(text: item.noteText)
             openWindow(id: "notes")
         }
+        Menu("Run Action") { RunActionItems(target: .jira(item), actions: actions, runner: runner) }
     }
 }
 
@@ -259,8 +285,4 @@ extension Tracker.WorkItem {
         default: "doc.text"
         }
     }
-}
-
-extension Tracker.Comment {
-    var authorName: String { author?.name ?? "Deleted account" }
 }

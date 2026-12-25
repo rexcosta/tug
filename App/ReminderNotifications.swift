@@ -75,7 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     let claude = ClaudeStatus(locator: .live)
     let folders = FolderLinks()
     let comments = CommentsStore(client: .live)
-    lazy var runner = ActionRunner(claude: claude, folders: folders, comments: comments)
+    lazy var runner = ActionRunner(claude: claude, folders: folders, comments: comments, jira: jira)
     /// A deleted note takes its reminders with it.
     lazy var notes = NoteStore(folder: NoteStore.defaultFolder, onDelete: { [reminders] ids in
         Task { await reminders.removeAll(of: Set(ids.map(ReminderSubject.id(ofNote:)))) }

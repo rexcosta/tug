@@ -45,6 +45,15 @@ import Testing
         #expect(makeLinks().folder(for: .news)?.path == "/Users/alice/Developer/app-ios" && makeLinks().folder(for: place()) == nil)
     }
 
+    @Test func eachJiraProjectHasAFolder() {
+        #expect(ActionTarget.jira(workItem("TEAM-431")).folder == .jira(site: "mysite.atlassian.net", project: "TEAM"))
+        makeLinks().link(URL(filePath: "/Users/alice/Developer/app-ios"), for: ActionTarget.jira(workItem("TEAM-431")).folder)
+        let links = makeLinks()
+        #expect(links.folder(for: .jira(site: "mysite.atlassian.net", project: "team"))?.path == "/Users/alice/Developer/app-ios")
+        #expect(links.folder(for: .jira(site: "mysite.atlassian.net", project: "OPS")) == nil)
+        #expect(links.folder(for: .jira(site: "other.atlassian.net", project: "TEAM")) == nil && links.folder(for: .news) == nil)
+    }
+
     @Test func thePanelOpensNextToTheFolderChosenLast() {
         #expect(makeLinks().startFolder == nil)
         makeLinks().link(URL(filePath: "/Users/alice/Developer/app-android"), for: place("your-org", "app-android"))

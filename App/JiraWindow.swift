@@ -7,6 +7,7 @@ import SwiftUI
 struct JiraWindow: View {
     @Environment(JiraStore.self) private var jira
     @Environment(ReminderStore.self) private var reminders
+    @Environment(ActionRunner.self) private var runner
 
     var body: some View {
         Group {
@@ -33,6 +34,7 @@ struct JiraWindow: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in jira.cancelLogin() }
         .onDisappear { jira.leave() }
         .reminderDialogs(reminders, for: .jira)
+        .actionDialogs(runner, for: .jira)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { jira.refresh() } label: {
@@ -166,6 +168,8 @@ private struct MentionRow: View {
     @Environment(JiraStore.self) private var jira
     @Environment(ReminderStore.self) private var reminders
     @Environment(NoteStore.self) private var notes
+    @Environment(ActionStore.self) private var actions
+    @Environment(ActionRunner.self) private var runner
     let mention: JiraMention
     let now: Date
 
@@ -204,7 +208,8 @@ private struct MentionRow: View {
         .accessibilityValue(isNew ? "New" : "")
         .contextMenu {
             JiraItemMenu(
-                item: mention.item, url: mention.url, isNew: jira.person == nil ? isNew : nil, jira: jira, reminders: reminders, notes: notes
+                item: mention.item, url: mention.url, isNew: jira.person == nil ? isNew : nil,
+                jira: jira, reminders: reminders, notes: notes, actions: actions, runner: runner
             )
         }
     }
@@ -241,6 +246,8 @@ private struct WorkRow: View {
     @Environment(JiraStore.self) private var jira
     @Environment(ReminderStore.self) private var reminders
     @Environment(NoteStore.self) private var notes
+    @Environment(ActionStore.self) private var actions
+    @Environment(ActionRunner.self) private var runner
     let item: Tracker.WorkItem
 
     var body: some View {
@@ -266,7 +273,9 @@ private struct WorkRow: View {
         .padding(.vertical, 2)
         .help(item.summary)
         .accessibilityElement(children: .combine)
-        .contextMenu { JiraItemMenu(item: item, url: item.url, jira: jira, reminders: reminders, notes: notes) }
+        .contextMenu {
+            JiraItemMenu(item: item, url: item.url, jira: jira, reminders: reminders, notes: notes, actions: actions, runner: runner)
+        }
     }
 }
 

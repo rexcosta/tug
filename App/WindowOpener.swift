@@ -22,6 +22,7 @@ extension ActionTarget {
         switch self {
         case .repository, .branch, .comment: .dashboard
         case .news: .news
+        case .jira: .jira
         }
     }
 }

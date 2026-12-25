@@ -39,6 +39,11 @@ import Testing
         #expect(ActionStore(defaults: defaults).actions.last?.kind == .news && Action.Kind.news.title == "News")
     }
 
+    @Test func aJiraActionIsKept() {
+        ActionStore(defaults: defaults).add(.jira)
+        #expect(ActionStore(defaults: defaults).actions.last?.kind == .jira && Action.Kind.jira.title == "Jira")
+    }
+
     @Test func aNewActionIsNamedNewActionAndSelected() {
         let store = ActionStore(defaults: defaults)
         let added = store.add(.branch)

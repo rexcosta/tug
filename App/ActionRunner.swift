@@ -16,11 +16,13 @@ final class ActionRunner {
     @ObservationIgnored private let claude: ClaudeStatus
     @ObservationIgnored private let folders: FolderLinks
     @ObservationIgnored private let comments: CommentsStore
+    @ObservationIgnored private let jira: JiraStore
 
-    init(claude: ClaudeStatus, folders: FolderLinks, comments: CommentsStore) {
+    init(claude: ClaudeStatus, folders: FolderLinks, comments: CommentsStore, jira: JiraStore) {
         self.claude = claude
         self.folders = folders
         self.comments = comments
+        self.jira = jira
     }
 
     /// Runs at once, with no confirmation: Terminal shows everything, and Claude asks before it
@@ -51,7 +53,19 @@ final class ActionRunner {
             }
         }
 
-        let prompt = Prompt.fill(action.prompt, kind: action.kind, values: Prompt.values(for: target, comments: prComments))
+        var jiraComments: [Tracker.Comment] = []
+        if Prompt.uses(.jiraComments, in: action.prompt), case .jira(let item) = target {
+            do throws(Tracker.Error) {
+                jiraComments = try await jira.freshComments(of: item)
+            } catch {
+                window = target.window
+                failure = "Can’t read the comments of \(item.key): \(error.message)"
+                return
+            }
+        }
+
+        let values = Prompt.values(for: target, comments: prComments, jiraComments: jiraComments)
+        let prompt = Prompt.fill(action.prompt, kind: action.kind, values: values)
         do {
             let script = try TerminalScript.write(prompt: prompt, folder: folder, claude: claudePath, in: TerminalScript.parent)
             try await TerminalLauncher.open(script)
@@ -61,8 +75,8 @@ final class ActionRunner {
         }
     }
 
-    /// Asks for the person's copy of a repository, or for any folder for news, and links it. Nil when
-    /// the person cancels.
+    /// Asks for the person's copy of a repository, or for any folder for news or a Jira project, and links it.
+    /// Nil when the person cancels.
     @discardableResult
     func chooseFolder(for place: ActionFolder) async -> URL? {
         while true {
@@ -103,6 +117,7 @@ final class ActionRunner {
         switch place {
         case .repository(let owner, let name, _): "Choose your copy of \(owner)/\(name)"
         case .news: "Choose a folder for your news actions"
+        case .jira(_, let project): "Choose a folder for your actions on \(project)"
         }
     }
 

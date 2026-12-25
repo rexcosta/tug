@@ -844,6 +844,23 @@ import Testing
         #expect(store.page?.item?.key == "TEAM-350")
     }
 
+    // MARK: For an action
+
+    @Test func anActionGetsTheNewestComments() async throws {
+        let store = await setup.openStore()
+        setup.comment("50", on: "TEAM-431", at: "12:01")
+        #expect(try await store.freshComments(of: workItem("TEAM-431")).map(\.id) == ["10", "11", "50"])
+    }
+
+    @Test func anActionNeverGetsTheCommentsOfAnotherSite() async {
+        let store = await setup.openStore()
+        // In Terminal, and Tug didn't notice yet.
+        setup.switchLogin(to: .sam)
+        await #expect(throws: Tracker.Error.failed("acli is logged in to other.atlassian.net now")) { try await store.freshComments(of: workItem("TEAM-431")) }
+        jira.login = nil
+        await #expect(throws: Tracker.Error.loggedOut) { try await store.freshComments(of: workItem("TEAM-431")) }
+    }
+
     @Test func anotherPersonAndAClosedWindowEndTheSelection() async {
         let store = await setup.openStore()
         store.selection = .work("TEAM-431")

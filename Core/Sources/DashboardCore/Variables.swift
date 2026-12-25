@@ -6,6 +6,8 @@ public enum Variable: String, CaseIterable, Sendable {
     case branch, baseBranch = "base_branch", prNumber = "pr_number", prTitle = "pr_title", prURL = "pr_url", prAuthor = "pr_author"
     case comments, commenter, comment, commentURL = "comment_url", file, line
     case newsTitle = "news_title", newsURL = "news_url", newsSource = "news_source", newsText = "news_text"
+    case jiraKey = "jira_key", jiraTitle = "jira_title", jiraType = "jira_type", jiraStatus = "jira_status", jiraURL = "jira_url"
+    case jiraDescription = "jira_description", jiraComments = "jira_comments"
 
     /// The variable as the prompt holds it: `{repo_url}`.
     public var token: String { "{\(rawValue)}" }
@@ -32,6 +34,13 @@ public enum Variable: String, CaseIterable, Sendable {
         case .newsURL: "The address of its page"
         case .newsSource: "The name of its source, such as Swift.org"
         case .newsText: "The text of the item, as its source sent it"
+        case .jiraKey: "The work item’s key, such as TEAM-431"
+        case .jiraTitle: "The work item’s title"
+        case .jiraType: "The work item’s type, such as Bug"
+        case .jiraStatus: "The work item’s status, such as In Progress"
+        case .jiraURL: "The work item’s address in Jira"
+        case .jiraDescription: "The text of its description, or nothing without one"
+        case .jiraComments: "Its newest 100 comments as text, oldest first"
         }
     }
 
@@ -46,16 +55,18 @@ public enum Variable: String, CaseIterable, Sendable {
         case .branch, .baseBranch, .prNumber, .prTitle, .prURL, .prAuthor, .comments: [.branch, .comment]
         case .commenter, .comment, .commentURL, .file, .line: [.comment]
         case .newsTitle, .newsURL, .newsSource, .newsText: [.news]
+        case .jiraKey, .jiraTitle, .jiraType, .jiraStatus, .jiraURL, .jiraDescription, .jiraComments: [.jira]
         }
     }
 }
 
-/// What an action runs on: a repository, the branch of a PR, a comment of a PR, or a news item.
+/// What an action runs on: a repository, the branch of a PR, a comment of a PR, a news item, or a work item in Jira.
 public enum ActionTarget: Hashable, Sendable {
     case repository(owner: String, name: String, url: URL)
     case branch(PullRequest)
     case comment(PRComment, on: PullRequest)
     case news(NewsItem)
+    case jira(Tracker.WorkItem)
 
     public var kind: Action.Kind {
         switch self {
@@ -63,12 +74,13 @@ public enum ActionTarget: Hashable, Sendable {
         case .branch: .branch
         case .comment: .comment
         case .news: .news
+        case .jira: .jira
         }
     }
 
     public var pr: PullRequest? {
         switch self {
-        case .repository, .news: nil
+        case .repository, .news, .jira: nil
         case .branch(let pr), .comment(_, let pr): pr
         }
     }
@@ -85,6 +97,8 @@ public enum ActionTarget: Hashable, Sendable {
             return .repository(owner: pr.owner, name: pr.repo, url: url)
         case .news:
             return .news
+        case .jira(let item):
+            return .jira(site: item.url.host() ?? "", project: item.key.project)
         }
     }
 }
@@ -99,19 +113,23 @@ public enum PromptWarning: Hashable, Sendable {
     public var message: String {
         switch self {
         case .unknown(let name): "{\(name)} is not a variable."
-        case .otherKind(let variable, let kind): "\(variable.token) is not available in \(kind.title.lowercased()) actions."
+        // Jira is a name.
+        case .otherKind(let variable, let kind): "\(variable.token) is not available in \(kind == .jira ? kind.title : kind.title.lowercased()) actions."
         }
     }
 }
 
 /// Fills the variables of a prompt in.
 public enum Prompt {
-    /// The most characters that the comments of a PR, or the text of a news item, can have in a prompt. It keeps the
-    /// command that starts Claude within the limits of macOS.
+    /// The most characters that the comments of a PR or a work item, its description, or the text of a news item can have
+    /// in a prompt. It keeps the command that starts Claude within the limits of macOS.
     public static let textLimit = 100_000
 
-    /// The values of the target's variables. `comments` are those of its PR, for `{comments}`.
-    public static func values(for target: ActionTarget, comments: [PRComment], timeZone: TimeZone = .current) -> [Variable: String] {
+    /// The values of the target's variables. `comments` are those of its PR, for `{comments}`, and `jiraComments` those of its work item,
+    /// for `{jira_comments}`.
+    public static func values(
+        for target: ActionTarget, comments: [PRComment] = [], jiraComments: [Tracker.Comment] = [], timeZone: TimeZone = .current
+    ) -> [Variable: String] {
         var values: [Variable: String] = [:]
 
         if case .repository(let owner, let name, let url) = target.folder {
@@ -147,11 +165,21 @@ public enum Prompt {
             values[.newsText] = String(item.text.prefix(textLimit))
         }
 
+        if case .jira(let item) = target {
+            values[.jiraKey] = item.key.description
+            values[.jiraTitle] = item.summary
+            values[.jiraType] = item.type
+            values[.jiraStatus] = item.status.name
+            values[.jiraURL] = item.url.absoluteString
+            values[.jiraDescription] = item.description.map { String($0.prefix(textLimit)) }
+            values[.jiraComments] = commentsText(jiraComments, timeZone: timeZone)
+        }
+
         return values
     }
 
     /// Puts each variable of the kind in place, once: a value is never read for variables again,
-    /// so text from GitHub or from a website, such as `{repo}` in a comment, stays as written. A variable without a
+    /// so text from GitHub, Jira or a website, such as `{repo}` in a comment, stays as written. A variable without a
     /// value becomes empty; all other text in braces stays.
     public static func fill(_ prompt: String, kind: Action.Kind, values: [Variable: String]) -> String {
         let available = Set(Variable.available(for: kind))
@@ -189,6 +217,15 @@ public enum Prompt {
     /// The comments as text, in the order given: oldest first, as `GitHubClient.comments(of:)`
     /// returns them. Only the newest that fit in `limit` characters stay.
     public static func commentsText(_ comments: [PRComment], timeZone: TimeZone, limit: Int = textLimit) -> String {
+        text(comments.map(Entry.init), timeZone, limit)
+    }
+
+    /// The same for the comments of a work item.
+    public static func commentsText(_ comments: [Tracker.Comment], timeZone: TimeZone, limit: Int = textLimit) -> String {
+        text(comments.map { Entry(who: $0.authorName, at: $0.createdAt, what: "comment", body: $0.body) }, timeZone, limit)
+    }
+
+    private static func text(_ entries: [Entry], _ timeZone: TimeZone, _ limit: Int) -> String {
         let formatter = DateFormatter()
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -197,7 +234,7 @@ public enum Prompt {
 
         var kept: [String] = []
         var length = 0
-        for entry in comments.reversed().map({ entry($0, formatter) }) {
+        for entry in entries.reversed().map({ "\($0.who), \(formatter.string(from: $0.at)), \($0.what):\n\($0.body)" }) {
             let added = entry.count + (kept.isEmpty ? 0 : 2)
             guard length + added <= limit else { break }
             kept.append(entry)
@@ -205,7 +242,7 @@ public enum Prompt {
         }
 
         let text = kept.reversed().joined(separator: "\n\n")
-        let leftOut = comments.count - kept.count
+        let leftOut = entries.count - kept.count
         guard leftOut > 0 else { return text }
 
         let note = leftOut == 1 ? "(1 older comment left out)" : "(\(leftOut) older comments left out)"
@@ -214,8 +251,17 @@ public enum Prompt {
 
     private static var placeholder: Regex<(Substring, Substring)> { /\{([A-Za-z_][A-Za-z0-9_]*)\}/ }
 
-    private static func entry(_ comment: PRComment, _ formatter: DateFormatter) -> String {
-        let who = comment.author.login + (comment.author.isBot ? " (bot)" : "")
+    /// What the text says about a comment.
+    fileprivate struct Entry {
+        let who: String
+        let at: Date
+        let what: String
+        let body: String
+    }
+}
+
+extension Prompt.Entry {
+    fileprivate init(_ comment: PRComment) {
         let what: String =
             switch comment.kind {
             case .conversation:
@@ -225,7 +271,7 @@ public enum Prompt {
             case .code(let file, let line, let isResolved, let isOutdated):
                 (line.map { "on \(file) line \($0)" } ?? "on \(file)") + (isResolved ? ", resolved" : "") + (isOutdated ? ", outdated" : "")
             }
-        return "\(who), \(formatter.string(from: comment.createdAt)), \(what):\n\(comment.body)"
+        self.init(who: comment.author.login + (comment.author.isBot ? " (bot)" : ""), at: comment.createdAt, what: what, body: comment.body)
     }
 }
 

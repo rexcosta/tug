@@ -27,6 +27,10 @@ extension [JiraMention] {
     var newestFirst: [JiraMention] { sorted { ($0.newest.createdAt, $1.id) > ($1.newest.createdAt, $0.id) } }
 }
 
+extension Tracker.Comment {
+    public var authorName: String { author?.name ?? "Deleted account" }
+}
+
 /// Which mentions the person has read, for one login of `acli`.
 struct MentionMarks: Codable, Equatable {
     struct Mark: Codable, Equatable {

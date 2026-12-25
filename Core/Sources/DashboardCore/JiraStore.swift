@@ -527,8 +527,21 @@ public final class JiraStore {
     ) async throws(Tracker.Error) -> [Tracker.WorkItem] {
         let items = try await ask(work)
         let sites = items.compactMap { $0.url.host()?.lowercased() }
-        if let login, let other = sites.first(where: { $0 != login.site.lowercased() }) { throw .failed("acli is logged in to \(other) now") }
+        if let login, let other = sites.first(where: { $0 != login.site.lowercased() }) { throw Self.isOn(other) }
         return items
+    }
+
+    private static func isOn(_ site: String) -> Tracker.Error { .failed("acli is logged in to \(site) now") }
+
+    /// The comments as they are now, for an action. A comment doesn't say its site. So this throws when `acli` is logged in to another one
+    /// than that of the work item.
+    public func freshComments(of item: Tracker.WorkItem) async throws(Tracker.Error) -> [Tracker.Comment] {
+        async let found = attempt { [comments] () async throws(Tracker.Error) in
+            try await comments.list(on: item.key, limit: Self.mostComments)
+        }
+        guard let login = try await account.currentLogin() else { throw .loggedOut }
+        guard login.site.lowercased() == item.url.host()?.lowercased() else { throw Self.isOn(login.site) }
+        return try await found.get()
     }
 
     private func readWork(of person: Tracker.User.ID?) async -> Bool {
