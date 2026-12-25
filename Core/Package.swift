@@ -9,6 +9,7 @@ let package = Package(
         .package(url: "https://github.com/rexcosta/gh-wrapper.git", from: "1.0.0"),
         .package(url: "https://github.com/rexcosta/feed-readers.git", from: "1.0.0"),
         .package(url: "https://github.com/rexcosta/dev-sweep.git", from: "1.0.0"),
+        .package(url: "https://github.com/rexcosta/firebase-wrapper.git", from: "1.0.0"),
     ],
     targets: [
         .target(name: "DashboardCore", dependencies: [
@@ -16,6 +17,7 @@ let package = Package(
             .product(name: "RSSFeed", package: "feed-readers"),
             .product(name: "AtomFeed", package: "feed-readers"),
             .product(name: "DevSweepKit", package: "dev-sweep"),
+            .product(name: "FirebaseWrapper", package: "firebase-wrapper"),
         ]),
         .testTarget(name: "DashboardCoreTests", dependencies: ["DashboardCore"]),
     ]
