@@ -334,3 +334,40 @@ extension FakeFirebase.ReportCall {
     /// Whether it asks for the bar of this day.
     fileprivate func isDay(_ day: String) -> Bool { start == at("\(day)T00:00:00Z") && duration <= 24 }
 }
+
+/// Reads a real app through the installed `firebase`:
+/// LIVE_FIREBASE_APP=1:1234567890:ios:321abc456def7890 swift test --filter LiveFirebaseTests
+/// Like Tug, it turns on the Crashlytics API of the app's project when that is off.
+@MainActor @Suite(.timeLimit(.minutes(5))) struct LiveFirebaseTests {
+    nonisolated static let app = ProcessInfo.processInfo.environment["LIVE_FIREBASE_APP"]
+
+    @Test(.enabled(if: app != nil)) func googlesAnswersFillTheWindow() async throws {
+        let firebase = Firebase(), app = try #require(Firebase.AppID(Self.app!))
+        let store = FirebaseStore(
+            account: firebase.account, projects: firebase.projects, apps: firebase.apps, crashlytics: firebase.crashlytics,
+            defaults: MemoryDefaults(), now: Date.init, calendar: .current
+        )
+        await store.read()
+        #expect(store.setupProblem == nil && store.projectsProblem == nil)
+        store.selectedProjectID = try #require(store.projects?.first { $0.number == app.projectNumber }).id
+        store.select(app: app)
+        store.allowReading()
+        await store.read()
+        #expect(store.selectedApp?.id == app && store.dashboardProblem == nil)
+
+        let dashboard = try #require(store.dashboard)
+        #expect(dashboard.problem == nil && dashboard.versions != nil)
+        let events = dashboard.bars.compactMap(\.events)
+        #expect(events.count == dashboard.bars.count)
+        // Phones send some events late, also while this reads.
+        #expect(abs(events.reduce(0, +) - dashboard.summary.events) <= 5 + dashboard.summary.events / 50)
+        print("live:", dashboard.summary, "bars:", events, "versions:", dashboard.versions?.map(\.name) ?? [], "issues:", dashboard.issues.total)
+
+        store.openIssue = dashboard.issues.rows.first
+        guard store.openIssue != nil else { return }
+        await store.read()
+        let details = try #require(store.details)
+        #expect(details.problem == nil && details.events?.isEmpty == false && details.shares.count == CrashSplit.allCases.count)
+        print("live issue:", details.events?.count ?? 0, "events,", details.events?.first?.stackTraceText.count ?? 0, "characters of stack trace")
+    }
+}
