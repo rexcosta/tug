@@ -6,7 +6,7 @@ Tug has a few keyboard shortcuts, and adds commands to the menu bar and to right
 
 | Keys | What it does |
 | --- | --- |
-| ⌘R | [Refresh](refresh.md). When the News window is in front, read your [news](news.md#refresh) again. When the Cleanup window is in front, [scan](cleanup.md#scan) again. |
+| ⌘R | [Refresh](refresh.md). When the News window is in front, read your [news](news.md#refresh) again. When the Cleanup window is in front, [scan](cleanup.md#scan) again. When the Firebase window is in front, read the [crashes](firebase.md#refresh) again. |
 | ⌘O | Open the selected PR in the browser |
 | ⇧⌘A | Show the [Actions](actions.md) window |
 | ⇧⌘N | Show the [Notes](notes.md) window |
@@ -14,10 +14,11 @@ Tug has a few keyboard shortcuts, and adds commands to the menu bar and to right
 | ⌥⌘N | Show the [News](news.md) window |
 | ⇧⌘K | Show the [Cleanup](cleanup.md) window |
 | ⌘, | [Choose what Tug may clean](cleanup.md#choose-what-tug-may-clean) |
+| ⇧⌘F | Show the [Firebase](firebase.md) window |
 
 ## Menu bar
 
-Tug adds these commands to the menu bar. They act on the repository, the PR, the notes or the news source you selected.
+Tug adds these commands to the menu bar. They act on the repository, the PR, the notes, the news source or the Firebase project you selected.
 
 | Menu | Commands |
 | --- | --- |
@@ -27,8 +28,9 @@ Tug adds these commands to the menu bar. They act on the repository, the PR, the
 | Notes | **Show Notes**, **New Note**, **Export…**, **Export All Notes…** |
 | News | **Show News**, **Add Source…**, **Mark All as Read**, **Choose Folder for Actions…** |
 | Cleanup | **Show Cleanup**, **Choose What Tug May Clean…** |
+| Firebase | **Show Firebase**, **Open Project in Browser** |
 
-The **Window** menu brings back the Tug window, the Actions window, the Notes window, the News window and the Cleanup window when you closed them.
+The **Window** menu brings back the Tug window, the Actions window, the Notes window, the News window, the Cleanup window and the Firebase window when you closed them.
 
 ## Right-click menus
 
@@ -44,3 +46,5 @@ The **Window** menu brings back the Tug window, the Actions window, the Notes wi
 | An item in the News window | **Open in Browser**, **Copy Link**, **Mark as Read** or **Mark as Unread**, **Remind Me**, **Make a Note**, **Run Action** |
 | A source in the News window | **Mark All as Read**, **Remove…** |
 | A folder or file in the Cleanup window | **Show in Finder** |
+| A project in the Firebase window | **Open Project in Browser** |
+| An issue in the Firebase window | **Open in Browser**, **Copy Link** |
