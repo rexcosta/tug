@@ -38,6 +38,15 @@
       }
     },
     {
+      "identity" : "jira-wrapper",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/rexcosta/jira-wrapper.git",
+      "state" : {
+        "revision" : "419235f60359e9a40e453fabbdd4bf48bc359210",
+        "version" : "1.1.0"
+      }
+    },
+    {
       "identity" : "swift-argument-parser",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-argument-parser",

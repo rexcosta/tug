@@ -1,5 +1,5 @@
 {
-  "originHash" : "d779db1537fbc2fe285ffb485618f22820b5353cc00cf0437aeed940897c1a02",
+  "originHash" : "4c6f3c18981c46402edba0f02fa7a7dcb7deac096b147c260b7de96623f281a8",
   "pins" : [
     {
       "identity" : "dev-sweep",
@@ -35,6 +35,15 @@
       "state" : {
         "revision" : "81fe47d51dd72516da94f1fce22d61e14a0f585b",
         "version" : "1.0.0"
+      }
+    },
+    {
+      "identity" : "jira-wrapper",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/rexcosta/jira-wrapper.git",
+      "state" : {
+        "revision" : "419235f60359e9a40e453fabbdd4bf48bc359210",
+        "version" : "1.1.0"
       }
     },
     {
