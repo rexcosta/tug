@@ -90,6 +90,7 @@ import Testing
 @Suite struct AndroidToolsTests {
     private let fake = FakeAndroid()
     private let id = Device.mediumPhone.id
+    private let notRunning = DeviceError.failed("This emulator isn’t running")
     private var file: URL { get throws { try temporaryFolder().appending(path: "video.mp4") } }
 
     /// `patience` is short, because some tests wait for its end.
@@ -167,15 +168,40 @@ import Testing
         #expect(try await tools.screenshot(of: Device.oldPhone.id, .outer) == fake.png)
         try await tools.startRecording(of: Device.oldPhone.id, .outer, to: file).stop()
         try await tools.stop(Device.oldPhone.id)
-        #expect(fake.calls.suffix(4) == ["screenshot emulator-5556", "record emulator-5556", "stop recording", "shut down emulator-5556"])
+        let calls = fake.calls.filter { $0 != "adb devices" }
+        #expect(calls.suffix(4) == ["screenshot emulator-5556", "record emulator-5556", "stop recording", "shut down emulator-5556"])
+    }
+
+    /// An emulator takes the first free port. So one that starts after another was closed has the port of that one.
+    @Test func noCallReachesTheNextEmulatorAtAPort() async throws {
+        let (tools, file) = (makeTools(), try file)
+        try await tools.start(id)
+        // In the first seconds of a start, `adb` doesn't list an emulator yet, but the port is taken.
+        for listed in [[], [emulator(5554, "Old_Phone", .offline)], [emulator(5554, "Old_Phone")]] {
+            fake.serials = listed
+            await #expect(throws: notRunning) { try await tools.screenshot(of: id, .outer) }
+            await #expect(throws: notRunning) { try await tools.startRecording(of: id, .outer, to: file) }
+            await #expect(throws: notRunning) { try await tools.stop(id) }
+        }
+        #expect(Set(fake.calls) == ["start Medium_Phone", "adb devices"])
+    }
+
+    /// It is in the list too: it may only be busy.
+    @Test func anEmulatorWithoutANameTakesCalls() async throws {
+        let tools = makeTools()
+        try await tools.start(id)
+        fake.serials = [emulator(5554, nil)]
+        #expect(try await tools.screenshot(of: id, .outer) == fake.png)
+        try await tools.stop(id)
+        #expect(fake.count("shut down emulator-5554") == 1)
     }
 
     @Test func oneThatIsOffHasNoScreen() async throws {
         let tools = makeTools()
-        await #expect(throws: DeviceError.failed("This emulator isn’t running")) { try await tools.screenshot(of: id, .outer) }
+        await #expect(throws: notRunning) { try await tools.screenshot(of: id, .outer) }
         try await tools.start(id)
         try await tools.stop(id)
-        await #expect(throws: DeviceError.failed("This emulator isn’t running")) { try await tools.stop(id) }
+        await #expect(throws: notRunning) { try await tools.stop(id) }
     }
 
     /// Until it is copied, the video is on the emulator.

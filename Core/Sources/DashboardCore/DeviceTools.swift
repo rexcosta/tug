@@ -169,21 +169,29 @@ actor AndroidTools: DeviceTools {
     func devices() async throws(DeviceError) -> [Device] {
         let avds = try await run { [emulators] () async throws(Android.Error) -> [Android.VirtualDevice] in try await emulators.list() }
         var listed: [Android.Device] = []
-        if avds.contains(where: { $0.emulator == nil && runs[$0.name] != nil }) {
-            listed = try await run { [devicesClient] () async throws(Android.Error) -> [Android.Device] in try await devicesClient.list() }
-        }
+        if avds.contains(where: { $0.emulator == nil && runs[$0.name] != nil }) { listed = try await self.listed() }
         for avd in avds { note(avd, listed) }
         await askWhichHaveStarted()
         return avds.map { avd in Device(avd, runs[avd.name].map { $0.hasBooted ? .on : .starting } ?? .off) }
+    }
+
+    private func listed() async throws(DeviceError) -> [Android.Device] {
+        try await run { [devicesClient] () async throws(Android.Error) -> [Android.Device] in try await devicesClient.list() }
     }
 
     private func note(_ avd: Android.VirtualDevice, _ listed: [Android.Device]) {
         let known = runs[avd.name]
         if let emulator = avd.emulator {
             runs[avd.name] = Run(emulator: emulator, hasBooted: known?.emulator.serial == emulator.serial && known?.hasBooted == true)
-        } else if let known, !listed.contains(where: { $0.serial == known.emulator.serial && ($0.avdName ?? avd.name) == avd.name }) {
+        } else if let known, !stillRuns(avd.name, known.emulator, listed) {
             runs[avd.name] = nil
         }
+    }
+
+    /// Whether `adb` still lists it. Without a name, it may only be busy. With another name, it is an emulator that started later and took
+    /// the port, which is all that a serial says.
+    private func stillRuns(_ avd: String, _ emulator: Android.Device, _ listed: [Android.Device]) -> Bool {
+        listed.contains { $0.serial == emulator.serial && ($0.avdName ?? avd) == avd }
     }
 
     private func askWhichHaveStarted() async {
@@ -214,27 +222,29 @@ actor AndroidTools: DeviceTools {
     func waitForHomeScreen(_ id: Device.ID) {}
 
     func stop(_ id: Device.ID) async throws(DeviceError) {
-        let emulator = try emulator(of: id)
+        let emulator = try await emulator(of: id)
         try await run { [emulators] () async throws(Android.Error) in try await emulators.shutDown(emulator) }
         runs[id.name] = nil
     }
 
     func screenshot(of id: Device.ID, _: Device.Screen) async throws(DeviceError) -> Data {
-        let emulator = try emulator(of: id)
+        let emulator = try await emulator(of: id)
         return try await run { [screen] () async throws(Android.Error) -> Data in try await screen.screenshot(of: emulator) }
     }
 
     func startRecording(of id: Device.ID, _: Device.Screen, to file: URL) async throws(DeviceError) -> any DeviceRecording {
-        let emulator = try emulator(of: id)
+        let emulator = try await emulator(of: id)
         let recording = try await run { [screen] () async throws(Android.Error) -> any Android.Recording in
             try await screen.startRecording(of: emulator, to: file)
         }
         return AndroidRecording(recording: recording, pause: pause)
     }
 
-    private func emulator(of id: Device.ID) throws(DeviceError) -> Android.Device {
-        guard let run = runs[id.name] else { throw .failed("This emulator isn’t running") }
-        return run.emulator
+    /// Asks `adb` each time: the last reading can be old, and by now another emulator can have the port.
+    private func emulator(of id: Device.ID) async throws(DeviceError) -> Android.Device {
+        let listed = try await listed()
+        guard let emulator = runs[id.name]?.emulator, stillRuns(id.name, emulator, listed) else { throw .failed("This emulator isn’t running") }
+        return emulator
     }
 }
 

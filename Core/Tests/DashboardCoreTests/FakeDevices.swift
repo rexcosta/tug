@@ -213,8 +213,8 @@ final class FakeSimulator: FakeTool<Simulator.Error>, Simulator.Client, @uncheck
 /// Answers in place of `adb` and the emulator.
 final class FakeAndroid: FakeTool<Android.Error>, Android.DevicesClient, Android.EmulatorsClient, Android.ScreenClient, @unchecked Sendable {
     let png = Data("the screen of an emulator".utf8)
-    /// Each with the emulator that the package found for it.
-    var avds: [Android.VirtualDevice] = []
+    /// Each with the emulator that the package found for it. `adb` then lists the same ones, until a test says something else.
+    var avds: [Android.VirtualDevice] = [] { didSet { serials = avds.compactMap(\.emulator) } }
     /// What `adb` lists.
     var serials: [Android.Device] = []
     var hasBooted = true
@@ -223,9 +223,14 @@ final class FakeAndroid: FakeTool<Android.Error>, Android.DevicesClient, Android
 
     func list() async throws(Android.Error) -> [Android.VirtualDevice] { try await answer("list") { avds } }
     func start(_ name: String, options: Android.StartOptions) async throws(Android.Error) -> Android.Device {
-        try await answer("start \(name)") { emulator(5554, name) }
+        let started = try await answer("start \(name)") { emulator(5554, name) }
+        serials.append(started)
+        return started
     }
-    func shutDown(_ emulator: Android.Device) async throws(Android.Error) { try await answer("shut down \(emulator.serial)") {} }
+    func shutDown(_ emulator: Android.Device) async throws(Android.Error) {
+        try await answer("shut down \(emulator.serial)") {}
+        serials.removeAll { $0.serial == emulator.serial }
+    }
 
     func list() async throws(Android.Error) -> [Android.Device] { try await answer("adb devices") { serials } }
     /// Like the real one: it answers at once, or not before Android has started.
