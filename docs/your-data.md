@@ -31,6 +31,8 @@ Tug deletes files of other tools only in [Cleanup](cleanup.md#delete): what you 
 
 Your screenshots and videos go to the Trash when you choose **Move to Trash** in [Emulators](emulators.md#captures), and only then.
 
+If Tug crashes while it records an Android emulator, the video stays on that emulator. Tug deletes it there when you record that emulator again.
+
 ## What Tug sends
 
 - Except for news sources on GitHub, such as the releases of a repository, Tug talks to GitHub only through `gh`, with your login.
