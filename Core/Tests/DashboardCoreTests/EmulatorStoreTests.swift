@@ -7,6 +7,9 @@ import Testing
 @MainActor final class EmulatorSetup {
     final class Clock { var now = at("2026-12-25T21:41:07Z") }
 
+    /// How long a row has to be selected before its picture is taken.
+    static let selection: Duration = .milliseconds(300)
+
     let android = FakeTools([.mediumPhone, .oldPhone], png: Data("the screen of an emulator".utf8))
     let apple = FakeTools([.iPhone18Pro, .iPhone17, .iPhoneDuo, .iPadMini], png: Data("the screen of a simulator".utf8))
     let clock = Clock()
@@ -32,6 +35,21 @@ import Testing
         let store = makeStore()
         await store.read()
         return store
+    }
+
+    /// With one device that runs, and is selected. The 0.3 seconds of a selection are over at once.
+    func openStore(with id: Device.ID) async -> EmulatorStore {
+        (id.platform == .android ? android : apple).set(.on, id)
+        pauses.skipped = [Self.selection]
+        return await openStore()
+    }
+
+    /// Holds the first call that starts like this.
+    func hold(_ call: String, of tools: FakeTools) -> Gate {
+        let gate = Gate()
+        let before = tools.count(call)
+        tools.beforeAnswer = { [unowned tools] in if $0.hasPrefix(call), tools.count(call) == before + 1 { await gate.pass() } }
+        return gate
     }
 
     /// 0o500 as when macOS refuses, and 0o700 as when it allows.
@@ -413,7 +431,6 @@ final class Trash: @unchecked Sendable {
 }
 
 @MainActor @Suite(.timeLimit(.minutes(1))) struct EmulatorCaptureTests {
-    private static let selection: Duration = .milliseconds(300)
     private let setup = EmulatorSetup()
     private var android: FakeTools { setup.android }
     private var apple: FakeTools { setup.apple }
@@ -421,21 +438,6 @@ final class Trash: @unchecked Sendable {
     private let mediumPhone = Device.mediumPhone.id
     private let iPhone17 = Device.iPhone17.id
     private let duo = Device.iPhoneDuo.id
-
-    /// With one device that runs, and is selected. The 0.3 seconds of a selection are over at once.
-    private func openStore(with id: Device.ID) async -> EmulatorStore {
-        (id.platform == .android ? android : apple).set(.on, id)
-        pauses.skipped = [Self.selection]
-        return await setup.openStore()
-    }
-
-    /// Holds the first call that starts like this.
-    private func hold(_ call: String, of tools: FakeTools) -> Gate {
-        let gate = Gate()
-        let before = tools.count(call)
-        tools.beforeAnswer = { [unowned tools] in if $0.hasPrefix(call), tools.count(call) == before + 1 { await gate.pass() } }
-        return gate
-    }
 
     private func files() throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: setup.folder.path).sorted() }
     private func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
@@ -447,9 +449,9 @@ final class Trash: @unchecked Sendable {
         let store = await setup.openStore()
         #expect(store.selectedDevice?.id == iPhone17 && !store.isTakingPicture)
         let taking = Task { await store.takePicture() }
-        await until { pauses.lengths == [Self.selection] }
+        await until { pauses.lengths == [EmulatorSetup.selection] }
         #expect(apple.count("screenshot") == 0 && store.isTakingPicture && store.picture == nil)
-        pauses.end(Self.selection)
+        pauses.end(EmulatorSetup.selection)
         await taking.value
         for _ in 0..<3 { await store.read() }
         #expect(apple.calls(of: iPhone17) == ["screenshot outer"] && !store.isTakingPicture)
@@ -460,14 +462,14 @@ final class Trash: @unchecked Sendable {
         apple.set(.on, iPhone17)
         let store = await setup.openStore()
         let passing = Task { await store.takePicture() }
-        await until { pauses.lengths == [Self.selection] }
+        await until { pauses.lengths == [EmulatorSetup.selection] }
         passing.cancel()
         await passing.value
         #expect(apple.count("screenshot") == 0 && store.picture == nil && !store.isTakingPicture)
     }
 
     @Test func aDeviceThatIsOffHasNoPicture() async {
-        pauses.skipped = [Self.selection]
+        pauses.skipped = [EmulatorSetup.selection]
         let store = await setup.openStore()
         await store.takePicture()
         store.selection = .device(iPhone17)
@@ -494,8 +496,8 @@ final class Trash: @unchecked Sendable {
 
     /// On a busy Mac, one of a simulator can take 30 seconds.
     @Test func comingBackDoesntStartAPictureOver() async {
-        let store = await openStore(with: iPhone17)
-        let gate = hold("screenshot", of: apple)
+        let store = await setup.openStore(with: iPhone17)
+        let gate = setup.hold("screenshot", of: apple)
         let taking = Task { await store.takePicture() }
         await until { apple.count("screenshot") == 1 }
         let trigger = store.pictureTrigger
@@ -509,11 +511,11 @@ final class Trash: @unchecked Sendable {
 
     /// Until then, the Apple logo shows. A home screen that doesn't come is no reason to show nothing.
     @Test func afterAStartItWaitsForTheHomeScreen() async {
-        pauses.skipped = [Self.selection]
+        pauses.skipped = [EmulatorSetup.selection]
         let store = await setup.openStore()
         store.selection = .device(iPhone17)
         await store.start(iPhone17)
-        let gate = hold("home screen", of: apple)
+        let gate = setup.hold("home screen", of: apple)
         apple.failures = ["home screen": .failed("It took too long")]
         let taking = Task { await store.takePicture() }
         await until { apple.count("home screen") == 1 }
@@ -527,11 +529,11 @@ final class Trash: @unchecked Sendable {
 
     /// Another row for a moment, and back.
     @Test func whoLeavesDuringTheStartGetsNoLogoLater() async {
-        pauses.skipped = [Self.selection]
+        pauses.skipped = [EmulatorSetup.selection]
         let store = await setup.openStore()
         store.selection = .device(iPhone17)
         await store.start(iPhone17)
-        let gate = hold("home screen", of: apple)
+        let gate = setup.hold("home screen", of: apple)
         let taking = Task { await store.takePicture() }
         await until { apple.count("home screen") == 1 }
         taking.cancel()
@@ -542,8 +544,8 @@ final class Trash: @unchecked Sendable {
     }
 
     @Test func aSlowPictureHoldsUpNothing() async {
-        let store = await openStore(with: iPhone17)
-        let gate = hold("screenshot", of: apple)
+        let store = await setup.openStore(with: iPhone17)
+        let gate = setup.hold("screenshot", of: apple)
         let taking = Task { await store.takePicture() }
         await until { apple.count("screenshot") == 1 }
         await store.takeScreenshot(iPhone17)
@@ -556,14 +558,14 @@ final class Trash: @unchecked Sendable {
     }
 
     @Test func aDeviceThatWentOffHasNoPictureAnyMore() async {
-        let store = await openStore(with: iPhone17)
+        let store = await setup.openStore(with: iPhone17)
         await store.takePicture()
         #expect(store.picture != nil)
         await store.stop(iPhone17)
         #expect(store.picture == nil)
 
         await store.start(iPhone17)
-        let gate = hold("screenshot", of: apple)
+        let gate = setup.hold("screenshot", of: apple)
         let taking = Task { await store.takePicture() }
         await until { apple.count("screenshot") == 2 }
         #expect(store.picture == nil && store.isTakingPicture)
@@ -576,8 +578,8 @@ final class Trash: @unchecked Sendable {
     }
 
     @Test(arguments: [true, false]) func aLateAnswerShowsNowhere(goesOff: Bool) async {
-        let store = await openStore(with: iPhone17)
-        let gate = hold("screenshot", of: apple)
+        let store = await setup.openStore(with: iPhone17)
+        let gate = setup.hold("screenshot", of: apple)
         let taking = Task { await store.takePicture() }
         await until { apple.count("screenshot") == 1 }
         if goesOff {
@@ -594,7 +596,7 @@ final class Trash: @unchecked Sendable {
     }
 
     @Test func aDuoHasAPictureOfEachScreen() async {
-        let store = await openStore(with: duo)
+        let store = await setup.openStore(with: duo)
         await store.takePicture()
         store.show(.inner, of: duo)
         #expect(store.picture == nil && store.screen(of: duo) == .inner && store.screen(of: iPhone17) == .outer)
@@ -605,7 +607,7 @@ final class Trash: @unchecked Sendable {
     }
 
     @Test func whyThereIsNoPictureShows() async {
-        let store = await openStore(with: iPhone17)
+        let store = await setup.openStore(with: iPhone17)
         await store.takePicture()
         apple.failures = ["screenshot": .failed("simctl took too long")]
         await store.takePicture()
@@ -620,7 +622,7 @@ final class Trash: @unchecked Sendable {
     }
 
     @Test func aPictureIsNoCapture() async {
-        let store = await openStore(with: iPhone17)
+        let store = await setup.openStore(with: iPhone17)
         await store.takePicture()
         await store.read()
         #expect(!exists(setup.folder) && store.captures == nil && store.capturesProblem == nil)
@@ -629,7 +631,7 @@ final class Trash: @unchecked Sendable {
     // MARK: Screenshots
 
     @Test func aScreenshotGoesIntoTheFolder() async throws {
-        let store = await openStore(with: iPhone17)
+        let store = await setup.openStore(with: iPhone17)
         await store.takeScreenshot(iPhone17)
         let capture = try #require(store.captures?.first)
         #expect(store.captures?.count == 1 && capture.name == "iPhone 17 (iOS 27.2) 2026-12-25 at 21.41.07" && capture.kind == .screenshot)
@@ -639,7 +641,7 @@ final class Trash: @unchecked Sendable {
     }
 
     @Test func withoutAccessNothingIsTaken() async {
-        let store = await openStore(with: iPhone17)
+        let store = await setup.openStore(with: iPhone17)
         setup.allow(0o500, setup.documents)
         await store.takeScreenshot(iPhone17)
         #expect(store.message(of: iPhone17) == .noAccess && apple.count("screenshot") == 0 && store.captures == nil && !store.isTakingScreenshot(iPhone17))
@@ -650,7 +652,7 @@ final class Trash: @unchecked Sendable {
 
     @Test func aScreenshotThatFailsSaysWhy() async throws {
         apple.failures = ["screenshot": .failed("simctl took too long")]
-        let store = await openStore(with: iPhone17)
+        let store = await setup.openStore(with: iPhone17)
         await store.takeScreenshot(iPhone17)
         #expect(store.message(of: iPhone17) == .text("simctl took too long") && store.captures == [] && store.picture == nil)
         // The device can't save there any more.
@@ -663,8 +665,8 @@ final class Trash: @unchecked Sendable {
     }
 
     @Test func twoPressesTakeOneScreenshot() async {
-        let store = await openStore(with: iPhone17)
-        let gate = hold("screenshot", of: apple)
+        let store = await setup.openStore(with: iPhone17)
+        let gate = setup.hold("screenshot", of: apple)
         let first = Task { await store.takeScreenshot(iPhone17) }
         await until { apple.count("screenshot") == 1 }
         #expect(store.isTakingScreenshot(iPhone17) && !store.isTakingScreenshot(duo))
@@ -676,8 +678,8 @@ final class Trash: @unchecked Sendable {
 
     /// The person can close the window at once.
     @Test func aScreenshotOutlivesTheWindow() async {
-        let store = await openStore(with: iPhone17)
-        let gate = hold("screenshot", of: apple)
+        let store = await setup.openStore(with: iPhone17)
+        let gate = setup.hold("screenshot", of: apple)
         let taking = Task { await store.takeScreenshot(iPhone17) }
         await until { apple.count("screenshot") == 1 }
         taking.cancel()
@@ -688,7 +690,7 @@ final class Trash: @unchecked Sendable {
     }
 
     @Test func anotherPressAfterADeletedFolder() async throws {
-        let store = await openStore(with: iPhone17)
+        let store = await setup.openStore(with: iPhone17)
         await store.takeScreenshot(iPhone17)
         try FileManager.default.removeItem(at: setup.folder)
         await store.read()
@@ -702,7 +704,7 @@ final class Trash: @unchecked Sendable {
     /// Before, Tug doesn't look into Documents.
     @Test func aFolderFromBeforeShowsOnlyAfterTheFirstCapture() async throws {
         try write("a picture", to: setup.folder.appending(path: "mine.png"))
-        let store = await openStore(with: iPhone17)
+        let store = await setup.openStore(with: iPhone17)
         #expect(store.captures == nil)
         await store.takeScreenshot(iPhone17)
         #expect(store.captures?.count == 2)
@@ -711,7 +713,7 @@ final class Trash: @unchecked Sendable {
     }
 
     @Test func theListFollowsTheFolder() async throws {
-        let store = await openStore(with: iPhone17)
+        let store = await setup.openStore(with: iPhone17)
         await store.takeScreenshot(iPhone17)
         await store.takeScreenshot(iPhone17)
         let names = try files()
@@ -723,7 +725,7 @@ final class Trash: @unchecked Sendable {
     }
 
     @Test func aFolderThatCantBeReadDoesntLookEmpty() async {
-        let store = await openStore(with: iPhone17)
+        let store = await setup.openStore(with: iPhone17)
         await store.takeScreenshot(iPhone17)
         setup.allow(0o000, setup.folder)
         await store.read()
@@ -734,7 +736,7 @@ final class Trash: @unchecked Sendable {
     }
 
     @Test func aCaptureGoesToTheTrash() async throws {
-        let store = await openStore(with: iPhone17)
+        let store = await setup.openStore(with: iPhone17)
         await store.takeScreenshot(iPhone17)
         let capture = try #require(store.captures?.first)
         setup.trash.beforeItTakes = { throw CocoaError(.fileWriteNoPermission) }
@@ -748,7 +750,7 @@ final class Trash: @unchecked Sendable {
 
     /// macOS holds a look into Documents until the person has answered.
     @Test func theFolderHoldsUpNoDevice() async throws {
-        let store = await openStore(with: iPhone17)
+        let store = await setup.openStore(with: iPhone17)
         await store.takeScreenshot(iPhone17)
         let capture = try #require(store.captures?.first)
         let answer = DispatchSemaphore(value: 0)
@@ -760,5 +762,325 @@ final class Trash: @unchecked Sendable {
         #expect(store.running.count == 2)
         answer.signal()
         await asking.value
+    }
+}
+
+@MainActor @Suite(.timeLimit(.minutes(1))) struct EmulatorVideoTests {
+    private let setup = EmulatorSetup()
+    private var android: FakeTools { setup.android }
+    private var apple: FakeTools { setup.apple }
+    private var pauses: Pauses { setup.pauses }
+    private let mediumPhone = Device.mediumPhone.id
+    private let oldPhone = Device.oldPhone.id
+    private let iPhone17 = Device.iPhone17.id
+
+    private func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
+    /// Whether the folder that a video had to itself is gone.
+    private func leftNothing(_ tools: FakeTools) -> Bool { !tools.videoFiles.isEmpty && !tools.videoFiles.contains { exists($0.deletingLastPathComponent()) } }
+
+    // MARK: From the start to the folder
+
+    @Test func aVideoIsSavedWhenItEnds() async throws {
+        let store = await setup.openStore(with: iPhone17)
+        #expect(store.video(of: iPhone17) == nil && !store.isRecording)
+        let start = setup.hold("record", of: apple)
+        let starting = Task { await store.startRecording(iPhone17) }
+        await until { apple.count("record") == 1 }
+        #expect(store.video(of: iPhone17) == .starting && store.isRecording && store.video(of: mediumPhone) == nil)
+        setup.clock.now += 2
+        let began = setup.clock.now
+        await start.open()
+        await starting.value
+        #expect(store.video(of: iPhone17) == .running(since: began) && store.state(of: iPhone17) == .running)
+
+        setup.clock.now += 42
+        let end = setup.hold("end", of: apple)
+        let stopping = Task { await store.stopRecording(iPhone17) }
+        await until { apple.count("end") == 1 }
+        await store.read()
+        // One that isn't complete yet is nowhere in the list.
+        #expect(store.video(of: iPhone17) == .saving && store.isRecording && store.captures == [])
+        await end.open()
+        await stopping.value
+        #expect(store.video(of: iPhone17) == nil && !store.isRecording && store.message(of: iPhone17) == nil)
+        let capture = try #require(store.captures?.first)
+        #expect(capture.url.lastPathComponent == "iPhone 17 (iOS 27.2) 2026-12-25 at 21.41.07.mov" && capture.kind == .video && capture.madeAt == began)
+        #expect(try Data(contentsOf: capture.url) == Data("start and end".utf8))
+        #expect(store.captures?.count == 1 && leftNothing(apple))
+    }
+
+    @Test func androidMakesMP4() async {
+        let store = await setup.openStore(with: mediumPhone)
+        await store.startRecording(mediumPhone)
+        await store.stopRecording(mediumPhone)
+        #expect(store.captures?.map(\.url.lastPathComponent) == ["Medium Phone (API 36) 2026-12-25 at 21.41.07.mp4"])
+    }
+
+    @Test func aVideoIsOfTheScreenThatShows() async {
+        let duo = Device.iPhoneDuo.id
+        let store = await setup.openStore(with: duo)
+        store.show(.inner, of: duo)
+        await store.startRecording(duo)
+        await store.stopRecording(duo)
+        #expect(apple.calls(of: duo) == ["record inner", "end"])
+    }
+
+    @Test func withoutAccessNothingIsRecorded() async {
+        let store = await setup.openStore(with: iPhone17)
+        setup.allow(0o500, setup.documents)
+        await store.startRecording(iPhone17)
+        #expect(store.message(of: iPhone17) == .noAccess && apple.count("record") == 0 && !store.isRecording)
+        setup.allow(0o700, setup.documents)
+        await store.startRecording(iPhone17)
+        #expect(store.message(of: iPhone17) == nil && store.isRecording)
+        await store.stopRecording(iPhone17)
+        #expect(store.captures?.count == 1)
+    }
+
+    @Test func aStartThatFailsSaysWhy() async {
+        apple.failures = ["record": .failed("Recording isn’t supported")]
+        let store = await setup.openStore(with: iPhone17)
+        await store.startRecording(iPhone17)
+        #expect(store.message(of: iPhone17) == .text("Recording isn’t supported") && !store.isRecording && leftNothing(apple))
+        // Nothing is lost by that, so the device stops.
+        let gate = setup.hold("record", of: apple)
+        let starting = Task { await store.startRecording(iPhone17) }
+        await until { apple.count("record") == 2 }
+        let stopping = Task { await store.stop(iPhone17) }
+        await gate.open()
+        await starting.value
+        await stopping.value
+        #expect(store.state(of: iPhone17) == .off && apple.count("end") == 0)
+    }
+
+    @Test func aDeviceThatIsOffRecordsNothing() async {
+        let store = await setup.openStore()
+        await store.startRecording(iPhone17)
+        await store.stopRecording(iPhone17)
+        #expect(!store.isRecording && apple.calls(of: iPhone17).isEmpty && !exists(setup.folder))
+    }
+
+    @Test func twoPressesRecordOnce() async {
+        let store = await setup.openStore(with: iPhone17)
+        async let first: Void = store.startRecording(iPhone17)
+        async let second: Void = store.startRecording(iPhone17)
+        _ = await (first, second)
+        async let third: Void = store.stopRecording(iPhone17)
+        async let fourth: Void = store.stopRecording(iPhone17)
+        _ = await (third, fourth)
+        #expect(apple.count("record") == 1 && apple.count("end") == 1 && store.captures?.count == 1)
+    }
+
+    @Test func twoDevicesRecordAtTheSameTime() async {
+        android.set(.on, mediumPhone)
+        let store = await setup.openStore(with: iPhone17)
+        await store.startRecording(iPhone17)
+        await store.startRecording(mediumPhone)
+        // A screenshot does them no harm.
+        await store.takeScreenshot(iPhone17)
+        #expect(store.video(of: iPhone17) != nil && store.video(of: mediumPhone) != nil && store.captures?.map(\.kind) == [.screenshot])
+        await store.stopRecording(iPhone17)
+        #expect(store.isRecording)
+        await store.stopRecording(mediumPhone)
+        #expect(!store.isRecording && store.captures?.count == 3)
+    }
+
+    // MARK: What ends a video
+
+    @Test func stopSavesFirst() async {
+        let store = await setup.openStore(with: iPhone17)
+        await store.startRecording(iPhone17)
+        async let first: Void = store.stop(iPhone17)
+        async let second: Void = store.stop(iPhone17)
+        _ = await (first, second)
+        #expect(apple.calls(of: iPhone17) == ["record outer", "end", "stop"] && store.captures?.count == 1 && store.state(of: iPhone17) == .off)
+    }
+
+    @Test func stopWaitsForAStart() async {
+        let store = await setup.openStore(with: iPhone17)
+        let gate = setup.hold("record", of: apple)
+        let starting = Task { await store.startRecording(iPhone17) }
+        await until { apple.count("record") == 1 }
+        let stopping = Task { await store.stop(iPhone17) }
+        await store.read()
+        #expect(store.state(of: iPhone17) == .running && store.video(of: iPhone17) == .starting)
+        await gate.open()
+        await starting.value
+        await stopping.value
+        #expect(apple.calls(of: iPhone17) == ["record outer", "end", "stop"] && store.captures?.count == 1 && store.state(of: iPhone17) == .off)
+    }
+
+    /// A copy from the emulator can fail. After the stop, the video would be gone for good.
+    @Test func whatCantBeSavedKeepsTheDeviceOn() async {
+        android.failures = ["end": .failed("adb is stuck")]
+        let store = await setup.openStore(with: mediumPhone)
+        await store.startRecording(mediumPhone)
+        await store.stop(mediumPhone)
+        #expect(store.state(of: mediumPhone) == .running && store.message(of: mediumPhone) == .text("The video is lost: adb is stuck"))
+        #expect(!store.isRecording && android.count("stop") == 0 && leftNothing(android))
+        await store.stop(mediumPhone)
+        #expect(store.state(of: mediumPhone) == .off && store.message(of: mediumPhone) == nil)
+    }
+
+    @Test func aDeviceThatGoesAwayEndsItsVideo() async {
+        android.set(.on, mediumPhone)
+        let store = await setup.openStore(with: iPhone17)
+        await store.startRecording(iPhone17)
+        await store.startRecording(mediumPhone)
+        // It is still there for a moment.
+        apple.set(.stopping, iPhone17)
+        await store.read()
+        await until { store.video(of: iPhone17) == nil }
+        await store.read()
+        #expect(store.captures?.count == 1 && store.message(of: iPhone17) == nil && store.video(of: mediumPhone) != nil)
+
+        // The one on an emulator is only there.
+        android.failures = ["end": .failed("Not found")]
+        android.set(.off, mediumPhone)
+        await store.read()
+        await until { !store.isRecording }
+        #expect(!store.isRecording && store.message(of: mediumPhone) == .text("The video is lost: Not found") && store.captures?.count == 1)
+    }
+
+    @Test func aFailedReadingEndsNoVideo() async {
+        let store = await setup.openStore(with: iPhone17)
+        await store.startRecording(iPhone17)
+        apple.failures = ["devices": .failed("simctl took too long")]
+        await store.read()
+        #expect(store.problem == "simctl took too long" && store.video(of: iPhone17) != nil && apple.count("end") == 0)
+        await store.stopRecording(iPhone17)
+        #expect(store.captures?.count == 1)
+    }
+
+    /// In Xcode, while it records.
+    @Test func aRenamedDeviceKeepsItsVideo() async {
+        let store = await setup.openStore(with: iPhone17)
+        await store.startRecording(iPhone17)
+        apple.list = [Device(
+            id: iPhone17, name: "Test phone", system: "iOS 27.2", kind: .phone, hasTwoScreens: false, longestVideo: nil, power: .on
+        )]
+        await store.read()
+        #expect(store.running.map(\.name) == ["Test phone"] && store.video(of: iPhone17) != nil)
+        apple.list = []
+        await store.read()
+        await until { !store.isRecording }
+        await store.read()
+        #expect(store.captures?.map(\.name) == ["iPhone 17 (iOS 27.2) 2026-12-25 at 21.41.07"])
+    }
+
+    @Test func before14ItEndsAfter3Minutes() async {
+        android.set(.on, mediumPhone)
+        let store = await setup.openStore(with: oldPhone)
+        let limit: Duration = .seconds(180)
+        // One that ends before.
+        await store.startRecording(oldPhone)
+        await until { pauses.lengths.contains(limit) }
+        await store.stopRecording(oldPhone)
+        await until { !pauses.lengths.contains(limit) }
+        #expect(!pauses.lengths.contains(limit) && store.captures?.count == 1 && store.message(of: oldPhone) == nil)
+
+        await store.startRecording(oldPhone)
+        await until { pauses.lengths.contains(limit) }
+        pauses.end(limit)
+        await until { store.message(of: oldPhone) != nil }
+        #expect(store.message(of: oldPhone) == .text("Before Android 14, a recording ends after 3 minutes. The video is saved."))
+        #expect(store.captures?.count == 2 && !store.isRecording && android.count("end") == 2)
+
+        await store.startRecording(mediumPhone)
+        #expect(!pauses.lengths.contains(limit))
+        await store.stopRecording(mediumPhone)
+    }
+
+    // MARK: Into the folder
+
+    /// The person takes the access away while it records.
+    @Test func aVideoThatCantMoveStaysWhereItIs() async throws {
+        let store = await setup.openStore(with: iPhone17)
+        await store.startRecording(iPhone17)
+        setup.allow(0o500, setup.folder)
+        await store.stop(iPhone17)
+        let file = try #require(apple.videoFiles.first)
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        #expect(store.message(of: iPhone17) == .videoElsewhere(file, reason: "macOS doesn’t let Tug save there."))
+        #expect(try Data(contentsOf: file) == Data("start and end".utf8) && file.lastPathComponent == "iPhone 17 (iOS 27.2) 2026-12-25 at 21.41.07.mov")
+        // The person couldn't read that any more if the device stopped now.
+        #expect(!store.isRecording && store.state(of: iPhone17) == .running)
+    }
+
+    @Test func aFolderThatWasDeletedMeanwhileIsMadeAgain() async throws {
+        let store = await setup.openStore(with: iPhone17)
+        await store.startRecording(iPhone17)
+        try FileManager.default.removeItem(at: setup.folder)
+        await store.stopRecording(iPhone17)
+        #expect(store.captures?.count == 1 && store.message(of: iPhone17) == nil)
+    }
+
+    // MARK: The window, and quitting
+
+    @Test func itGoesOnWhenTheWindowCloses() async {
+        let store = await setup.openStore(with: iPhone17)
+        store.opened()
+        await store.startRecording(iPhone17)
+        await until { pauses.lengths.count == 3 }
+        store.closed()
+        #expect(store.isRecording && !store.isVisible && apple.count("devices") == 2)
+        pauses.end(.seconds(5))
+        await until { apple.count("devices") == 3 && pauses.lengths.count == 3 }
+        #expect(store.isRecording && apple.count("devices") == 3)
+        await store.stopRecording(iPhone17)
+        await until { pauses.lengths.isEmpty }
+        #expect(pauses.lengths.isEmpty && apple.count("devices") == 3 && store.captures?.count == 1)
+    }
+
+    /// Of a closed window, too.
+    @Test func whoClosesTheWindowDuringAStartGetsTheVideo() async {
+        let store = await setup.openStore(with: iPhone17)
+        store.opened()
+        let gate = setup.hold("record", of: apple)
+        let starting = Task { await store.startRecording(iPhone17) }
+        await until { apple.count("record") == 1 }
+        starting.cancel()
+        store.closed()
+        await gate.open()
+        await starting.value
+        #expect(store.isRecording && store.message(of: iPhone17) == nil)
+        let stopping = Task { await store.stopRecording(iPhone17) }
+        stopping.cancel()
+        await stopping.value
+        #expect(store.captures?.count == 1 && !store.isRecording)
+    }
+
+    /// One records, and one is still starting.
+    @Test func quittingSavesEverything() async {
+        android.set(.on, mediumPhone)
+        let store = await setup.openStore(with: iPhone17)
+        await store.startRecording(iPhone17)
+        let gate = setup.hold("record", of: android)
+        let starting = Task { await store.startRecording(mediumPhone) }
+        await until { android.count("record") == 1 }
+        let quitting = Task { await store.finishRecordings() }
+        await until { store.video(of: iPhone17) == nil }
+        #expect(store.video(of: mediumPhone) == .starting)
+        await gate.open()
+        await quitting.value
+        await starting.value
+        #expect(!store.isRecording && store.captures?.count == 2 && apple.count("stop") + android.count("stop") == 0)
+        await until { pauses.lengths.isEmpty }
+        #expect(pauses.lengths.isEmpty)
+    }
+
+    @Test func quittingWaits30SecondsAtMost() async {
+        let store = await setup.openStore(with: iPhone17)
+        await store.finishRecordings()
+        #expect(pauses.lengths.isEmpty)
+        await store.startRecording(iPhone17)
+        let gate = setup.hold("end", of: apple)
+        let quitting = Task { await store.finishRecordings() }
+        await until { pauses.lengths.contains(.seconds(30)) && apple.count("end") == 1 }
+        pauses.end(.seconds(30))
+        await quitting.value
+        #expect(store.video(of: iPhone17) == .saving)
+        await gate.open()
+        await until { !store.isRecording }
     }
 }

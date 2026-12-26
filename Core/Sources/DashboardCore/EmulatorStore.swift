@@ -15,7 +15,11 @@ public final class EmulatorStore {
         case text(String)
         /// macOS keeps Tug out of Documents.
         case noAccess
+        /// It is complete, but it couldn't be moved to the others.
+        case videoElsewhere(URL, reason: String)
     }
+    /// How far a video is, from the press until it is saved.
+    public enum Video: Hashable, Sendable { case starting, running(since: Date), saving }
     /// What a device showed at a moment. It isn't live, and it isn't a capture.
     public struct Picture: Equatable, Sendable {
         public let png: Data
@@ -49,14 +53,33 @@ public final class EmulatorStore {
         var round = 0
     }
 
+    /// What was recorded.
+    private struct Footage: Sendable {
+        let recording: any DeviceRecording
+        /// In a temporary folder of its own, because it isn't complete yet.
+        let file: URL
+        let startedAt: Date
+    }
+
+    private struct Recorder {
+        var video = Video.starting
+        /// Gives nothing when it didn't start. Then the device has a message.
+        let start: Task<Footage?, Never>
+        /// Whatever ends the video first makes this, and everything else waits for it. False when the device has a message about the video.
+        var end: Task<Bool, Never>?
+        var limit: Task<Void, Never>?
+    }
+
     private static let pause: Duration = .seconds(5)
     /// Rows that the person only passes take no picture.
     private static let selectionPause: Duration = .milliseconds(300)
+    /// macOS, or the person, wants Tug to quit.
+    private static let longestQuit: Duration = .seconds(30)
 
     public var search = ""
     /// Whether someone can see the window. The window says so.
     public var isVisible = false {
-        didSet { for poll in polls.values + [folderPoll] { poll.isOn = isVisible } }
+        didSet { turnReading() }
     }
     /// Nil while there is no folder, or while Tug hasn't looked: it doesn't before the first capture.
     public private(set) var captures: [Capture]?
@@ -83,6 +106,10 @@ public final class EmulatorStore {
     private var pictureRound = 0
     /// Those of which a screenshot is being taken.
     private var screenshots: Set<Device.ID> = []
+    /// Of the devices that record. One that goes away ends its video, so Tug keeps looking when the window is closed.
+    private var recorders: [Device.ID: Recorder] = [:] {
+        didSet { turnReading() }
+    }
 
     /// When the window opens, Tug chooses what it shows, once each of these has answered. The person can be faster.
     @ObservationIgnored private var unansweredBeforeChoice: Set<Device.Platform>?
@@ -192,8 +219,9 @@ public final class EmulatorStore {
         await change(id, .starting, to: .on) { tools async throws(DeviceError) in try await tools.start(id) }
     }
 
+    /// Saves its video first. When that fails, the device stays on until the next press: without it, the video would be gone for good.
     public func stop(_ id: Device.ID) async {
-        guard state(of: id) == .running else { return }
+        guard state(of: id) == .running, await endRecording(id), state(of: id) == .running else { return }
         await change(id, .stopping, to: .off) { tools async throws(DeviceError) in try await tools.stop(id) }
     }
 
@@ -369,6 +397,125 @@ public final class EmulatorStore {
         }
     }
 
+    // MARK: Videos
+
+    public func video(of id: Device.ID) -> Video? { recorders[id]?.video }
+    /// Any device, also while a video starts or is saved.
+    public var isRecording: Bool { !recorders.isEmpty }
+
+    /// Returns when it records, or when the device has a message.
+    public func startRecording(_ id: Device.ID) async {
+        guard let device = device(id), state(of: id) == .running, let tools = tools[id.platform], recorders[id] == nil else { return }
+        messages[id] = nil
+        let screen = screen(of: id)
+        // In a task of its own, so it doesn't end with the window.
+        let start = Task {
+            let footage = await record(device, screen, tools)
+            if let footage {
+                recorders[id]?.video = .running(since: footage.startedAt)
+                if let longest = device.longestVideo { recorders[id]?.limit = Task { await endRecording(id, after: longest) } }
+            } else {
+                recorders[id] = nil
+            }
+            return footage
+        }
+        recorders[id] = Recorder(start: start)
+        _ = await start.value
+    }
+
+    /// Returns when the video is in the folder, or when the device has a message.
+    public func stopRecording(_ id: Device.ID) async { _ = await endRecording(id) }
+
+    /// For when Tug quits. Returns when all videos are saved, or after 30 seconds.
+    public func finishRecordings() async {
+        let ends = recorders.keys.map { id in Task { await endRecording(id) } }
+        guard !ends.isEmpty else { return }
+        let (isOver, over) = AsyncStream.makeStream(of: Never.self)
+        Task {
+            for end in ends { _ = await end.value }
+            over.finish()
+        }
+        let waiting = Task {
+            await wait(Self.longestQuit)
+            over.finish()
+        }
+        for await _ in isOver {}
+        waiting.cancel()
+    }
+
+    private func record(_ device: Device, _ screen: Device.Screen, _ tools: any DeviceTools) async -> Footage? {
+        // First, so nothing is lost when the person refuses.
+        if let problem = await prepareFolder() {
+            messages[device.id] = problem
+            return nil
+        }
+        let folder = FileManager.default.temporaryDirectory.appending(path: "Tug-\(UUID().uuidString)", directoryHint: .isDirectory)
+        // It has its name already, for when it can't be moved.
+        let file = folder.appending(path: "\(Capture.name(of: device, at: now(), in: timeZone)).\(device.id.platform == .android ? "mp4" : "mov")")
+        let starting = await attempt { () async throws(DeviceError) in
+            do { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) } catch { throw .failed(error.localizedDescription) }
+            return try await tools.startRecording(of: device.id, screen, to: file)
+        }
+        switch starting {
+        case .success(let recording):
+            return Footage(recording: recording, file: file, startedAt: now())
+        case .failure(let error):
+            try? FileManager.default.removeItem(at: folder)
+            messages[device.id] = words(for: error, device.id.platform).map(Message.text)
+            return nil
+        }
+    }
+
+    /// Everything that ends a video comes here. False when the device has a message about it now.
+    private func endRecording(_ id: Device.ID) async -> Bool {
+        guard let recorder = recorders[id] else { return true }
+        if let end = recorder.end { return await end.value }
+        let end = Task {
+            // Without a start, nothing is lost.
+            guard let footage = await recorder.start.value else { return true }
+            recorders[id]?.video = .saving
+            recorders[id]?.limit?.cancel()
+            let problem = await save(footage, of: id.platform)
+            recorders[id] = nil
+            if let problem { messages[id] = problem }
+            await folderPoll.now()
+            return problem == nil
+        }
+        recorders[id]?.end = end
+        return await end.value
+    }
+
+    /// Android itself ends it then.
+    private func endRecording(_ id: Device.ID, after longest: Duration) async {
+        await wait(longest)
+        guard !Task.isCancelled, await endRecording(id) else { return }
+        messages[id] = .text("Before Android 14, a recording ends after 3 minutes. The video is saved.")
+    }
+
+    /// Gives what was wrong. A video that can't be moved stays where it is.
+    private func save(_ footage: Footage, of platform: Device.Platform) async -> Message? {
+        let folder = footage.file.deletingLastPathComponent()
+        if case .failure(let error) = await attempt({ () async throws(DeviceError) in try await footage.recording.stop() }) {
+            try? FileManager.default.removeItem(at: folder)
+            return .text(words(for: error, platform).map { "The video is lost: \($0)" } ?? "The video is lost.")
+        }
+        let name = footage.file.deletingPathExtension().lastPathComponent
+        let moving = await attempt { () async throws(FolderError) in
+            // The person may have deleted the folder meanwhile.
+            try await captureFolder.prepare()
+            _ = try await captureFolder.take(footage.file, named: name, madeAt: footage.startedAt)
+        }
+        switch moving {
+        case .success:
+            try? FileManager.default.removeItem(at: folder)
+            return nil
+        case .failure(.noAccess): return .videoElsewhere(footage.file, reason: "macOS doesn’t let Tug save there.")
+        case .failure(.failed(let words)): return .videoElsewhere(footage.file, reason: words)
+        }
+    }
+
+    // MARK: The folder
+
     public func moveToTrash(_ capture: Capture) async {
         switch await attempt({ () async throws(FolderError) in try await captureFolder.moveToTrash(capture.url) }) {
         case .success: break
@@ -391,6 +538,8 @@ public final class EmulatorStore {
     }
 
     // MARK: Reading
+
+    private func turnReading() { for poll in polls.values + [folderPoll] { poll.isOn = isVisible || isRecording } }
 
     /// Whether the person waits for an answer. The readings every 5 seconds don't count.
     public var isReading: Bool { askers > 0 }
@@ -459,6 +608,8 @@ public final class EmulatorStore {
             platforms[platform]?.problem = words(for: error, platform)
         }
         noteWhatRuns()
+        // Closed or deleted somewhere else. What there is of its video can still be saved.
+        for id in recorders.keys where id.platform == platform && state(of: id) != .running { Task { await endRecording(id) } }
 
         guard opening == openings else { return }
         unansweredBeforeChoice?.remove(platform)

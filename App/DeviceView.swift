@@ -188,6 +188,11 @@ struct MessageView: View {
                 Link(destination: URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders")!) { Text("Open System Settings") }
                     .buttonStyle(.bordered)
             }
+        case .videoElsewhere(let file, let reason):
+            VStack(alignment: .leading, spacing: 8) {
+                warning("Tug couldn’t move the video to Documents/Tug: \(reason) It’s still in a temporary folder.")
+                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+            }
         }
     }
 

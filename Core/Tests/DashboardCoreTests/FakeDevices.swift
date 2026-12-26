@@ -73,6 +73,8 @@ class FakeTool<Failure: Error>: @unchecked Sendable {
 /// Answers in place of Android or Xcode. `start` and `stop` change its devices, as they do for real.
 final class FakeTools: FakeTool<DeviceError>, DeviceTools, @unchecked Sendable {
     let png: Data
+    /// Where the videos went first, also of those that didn't start.
+    private(set) var videoFiles: [URL] = []
     private var devicesNow: [Device]
     private var isThere = true
 
@@ -112,6 +114,7 @@ final class FakeTools: FakeTool<DeviceError>, DeviceTools, @unchecked Sendable {
         try await answer("screenshot \(screen)", of: id.name) { png }
     }
     func startRecording(of id: Device.ID, _ screen: Device.Screen, to file: URL) async throws(DeviceError) -> any DeviceRecording {
+        locked { videoFiles.append(file) }
         try await answer("record \(screen)", of: id.name) {}
         try! Data("start".utf8).write(to: file)
         return FakeRecording(tools: self, device: id, file: file)
