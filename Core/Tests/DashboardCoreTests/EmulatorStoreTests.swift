@@ -7,8 +7,8 @@ import Testing
 @MainActor final class EmulatorSetup {
     final class Clock { var now = at("2026-12-25T21:41:07Z") }
 
-    let android = FakeTools([.mediumPhone, .oldPhone], png: "the screen of an emulator")
-    let apple = FakeTools([.iPhone18Pro, .iPhone17, .iPhoneDuo, .iPadMini], png: "the screen of a simulator")
+    let android = FakeTools([.mediumPhone, .oldPhone], png: Data("the screen of an emulator".utf8))
+    let apple = FakeTools([.iPhone18Pro, .iPhone17, .iPhoneDuo, .iPadMini], png: Data("the screen of a simulator".utf8))
     let clock = Clock()
     let defaults = MemoryDefaults()
     let pauses = Pauses()

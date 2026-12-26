@@ -101,6 +101,7 @@ struct TugApp: App {
         Window("Emulators", id: "emulators") {
             EmulatorsWindow()
                 .environment(delegate.emulators)
+                .environment(delegate.notes)
                 .environment(delegate.windows)
                 .frame(minWidth: 720, minHeight: 440)
         }

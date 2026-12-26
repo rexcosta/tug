@@ -25,6 +25,13 @@ private struct SelectedDeviceItems: View {
         let state = device.flatMap { emulators?.state(of: $0.id) }
         let isOn = state == .running || state == .stopping
 
+        Button("Take Screenshot") {
+            guard let emulators, let device else { return }
+            Task { await emulators.takeScreenshot(device.id) }
+        }
+        .keyboardShortcut("s")
+        .disabled(state != .running || device.map { emulators?.isTakingScreenshot($0.id) == true } ?? true)
+        Divider()
         Button("\(isOn ? "Stop" : "Start") \(device?.name ?? "Device")") {
             guard let emulators, let device else { return }
             Task { if isOn { await emulators.stop(device.id) } else { await emulators.start(device.id) } }

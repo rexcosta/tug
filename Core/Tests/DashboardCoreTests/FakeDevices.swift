@@ -76,9 +76,9 @@ final class FakeTools: FakeTool<DeviceError>, DeviceTools, @unchecked Sendable {
     private var devicesNow: [Device]
     private var isThere = true
 
-    init(_ devices: [Device], png: String) {
+    init(_ devices: [Device], png: Data) {
         devicesNow = devices
-        self.png = Data(png.utf8)
+        self.png = png
         super.init(cancelled: .cancelled)
     }
 

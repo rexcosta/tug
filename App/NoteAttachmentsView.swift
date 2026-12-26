@@ -1,6 +1,5 @@
 import AppKit
 import DashboardCore
-import QuickLookThumbnailing
 import SwiftUI
 
 /// The attachments of one note, under its text: a picture of each, with its name and size. The Notes
@@ -72,7 +71,7 @@ private struct AttachmentTile: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            Thumbnail(url: url)
+            Thumbnail(url: url, size: 48)
             Text(attachment.fileName)
                 .font(.callout)
                 .lineLimit(2)
@@ -88,25 +87,5 @@ private struct AttachmentTile: View {
         .help("Double-click to open \(attachment.fileName)")
         .accessibilityElement(children: .combine)
         .accessibilityAction(named: "Open") { NSWorkspace.shared.open(url) }
-    }
-}
-
-/// A picture of the file from Quick Look, and its icon until then or when there is none.
-private struct Thumbnail: View {
-    let url: URL
-    @Environment(\.displayScale) private var scale
-    @State private var picture: NSImage?
-
-    var body: some View {
-        Image(nsImage: picture ?? NSWorkspace.shared.icon(forFile: url.path))
-            .resizable()
-            .aspectRatio(contentMode: .fit)
-            .frame(width: 48, height: 48)
-            .task(id: url) {
-                let request = QLThumbnailGenerator.Request(
-                    fileAt: url, size: CGSize(width: 48, height: 48), scale: scale, representationTypes: .thumbnail
-                )
-                picture = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request).nsImage
-            }
     }
 }

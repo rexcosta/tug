@@ -28,6 +28,11 @@ struct EmulatorsWindow: View {
         .background { WindowWatcher(onVisibility: { emulators.isVisible = $0 }, onFront: { emulators.cameToFront() }) }
         .onAppear { emulators.opened() }
         .onDisappear { emulators.closed() }
+        .alert("Can’t Move to the Trash", isPresented: Binding(get: { emulators.trashProblem != nil }, set: { if !$0 { emulators.trashProblem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(emulators.trashProblem ?? "")
+        }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { emulators.refresh() } label: {
@@ -108,6 +113,10 @@ private struct DeviceList: View {
         let (running, groups) = (emulators.running, emulators.groups)
 
         List(selection: selection) {
+            // Also when it can't be read: the right side says why.
+            if emulators.captures != nil || emulators.capturesProblem != nil {
+                CapturesRow(count: emulators.captures?.count).tag(EmulatorStore.Selection.captures)
+            }
             if !running.isEmpty {
                 Section("Running") { rows(running) }
             }
@@ -133,6 +142,24 @@ private struct DeviceList: View {
     /// A device that moves to another section, or that a search hides, stays on the right side. So the list can't select nothing.
     private var selection: Binding<EmulatorStore.Selection?> {
         Binding(get: { emulators.selection }, set: { if let row = $0 { emulators.selection = row } })
+    }
+}
+
+private struct CapturesRow: View {
+    let count: Int?
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "photo.on.rectangle")
+                .foregroundStyle(.secondary)
+                .frame(width: 16)
+                .accessibilityHidden(true)
+            Text("All Captures")
+            Spacer(minLength: 0)
+            if let count { Text(count, format: .number).foregroundStyle(.secondary).monospacedDigit() }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -192,7 +219,10 @@ private struct EmulatorDetail: View {
     @Environment(EmulatorStore.self) private var emulators
 
     var body: some View {
-        if let device = emulators.selectedDevice {
+        if emulators.selection == .captures {
+            CapturesView(title: "All Captures", captures: emulators.captures ?? [], showsDevices: true)
+                .padding(20)
+        } else if let device = emulators.selectedDevice {
             DeviceView(device: device)
                 // Another device starts at its own place.
                 .id(device.id)
