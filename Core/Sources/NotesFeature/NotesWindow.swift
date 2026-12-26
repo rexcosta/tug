@@ -1,23 +1,29 @@
-import DashboardCore
+import Shared
 import SwiftUI
 
 /// The person's notes: a list with a search field, and the selected note. It needs no GitHub, so it
 /// works while the dashboard shows the setup steps.
-struct NotesWindow: View {
-    @Environment(NoteStore.self) private var notes
-    @Environment(ReminderStore.self) private var reminders
-    @Environment(NoteExporter.self) private var exporter
+public struct NotesWindow: View {
+    public static let id = "notes"
 
-    var body: some View {
+    let notes: NoteStore
+    let exporter: NoteExporter
+    let reminders: any Reminding
+
+    public init(notes: NoteStore, exporter: NoteExporter, reminders: any Reminding) {
+        self.notes = notes
+        self.exporter = exporter
+        self.reminders = reminders
+    }
+
+    public var body: some View {
         NavigationSplitView {
-            NoteList()
+            NoteList(reminders: reminders)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 250, max: 340)
         } detail: {
-            NoteDetail()
+            NoteDetail(reminders: reminders)
         }
         .onDisappear { notes.leave() }
-        .attachesWindowOpener()
-        .reminderDialogs(reminders, for: .notes)
         .noteNotFoundAlert(notes)
         .alert("Can’t save the note", isPresented: Binding(get: { notes.saveError != nil }, set: { if !$0 { notes.saveError = nil } })) {
             Button("OK", role: .cancel) {}
@@ -35,6 +41,8 @@ struct NotesWindow: View {
         } message: {
             Text(copyFailureText)
         }
+        .environment(notes)
+        .environment(exporter)
     }
 
     /// For each note, its title, then one line for each file: its name and why it could not be attached.
@@ -50,8 +58,8 @@ struct NotesWindow: View {
 
 private struct NoteList: View {
     @Environment(NoteStore.self) private var notes
-    @Environment(ReminderStore.self) private var reminders
     @Environment(NoteExporter.self) private var exporter
+    let reminders: any Reminding
     /// The notes the person is asked about before they are deleted.
     @State private var deleting: Set<Note.ID> = []
 
@@ -152,13 +160,14 @@ private struct NoteRow: View {
 private struct NoteDetail: View {
     @Environment(NoteStore.self) private var notes
     @Environment(NoteExporter.self) private var exporter
+    let reminders: any Reminding
 
     var body: some View {
         let selected = notes.notes.filter { notes.selection.contains($0.id) }
         if notes.notes.isEmpty {
             ContentUnavailableView("No Notes", systemImage: "note.text", description: Text("Click + to make a note."))
         } else if selected.count == 1, let note = selected.first {
-            NoteEditor(note: note)
+            NoteEditor(note: note, reminders: reminders)
                 .id(note.id)
         } else if selected.count > 1 {
             ContentUnavailableView {
@@ -175,8 +184,8 @@ private struct NoteDetail: View {
 /// The text of one note, with its attachments under it. Files dropped anywhere on it are attached.
 private struct NoteEditor: View {
     @Environment(NoteStore.self) private var notes
-    @Environment(ReminderStore.self) private var reminders
     let note: Note
+    let reminders: any Reminding
     @State private var inserter = PromptInserter()
 
     var body: some View {
@@ -204,5 +213,29 @@ private struct NoteEditor: View {
             Task { await notes.addAttachments(files, to: note.id) }
             return true
         }
+    }
+}
+
+extension View {
+    /// The message for a note that a reminder asked for, and that is gone.
+    func noteNotFoundAlert(_ notes: NoteStore) -> some View {
+        modifier(NoteNotFoundAlert(notes: notes))
+    }
+}
+
+private struct NoteNotFoundAlert: ViewModifier {
+    @Bindable var notes: NoteStore
+
+    func body(content: Content) -> some View {
+        content
+            .alert(
+                "Can’t find the note",
+                isPresented: Binding(get: { notes.notFound != nil }, set: { if !$0 { notes.notFound = nil } }),
+                presenting: notes.notFound
+            ) { _ in
+                Button("OK", role: .cancel) {}
+            } message: { name in
+                Text("“\(name)” may have been deleted.")
+            }
     }
 }

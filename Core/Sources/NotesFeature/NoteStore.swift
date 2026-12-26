@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import Shared
 
 /// The person's notes: a folder for each, named by its ID, with its `note.json` and the copies of its
 /// attachments. Typing is saved a moment after it stops; everything else at once.

@@ -361,7 +361,7 @@ private let firstSoon = "your-org/app-ios#1@1792760400", firstLater = "your-org/
     private let scheduler = FakeScheduler()
     private let defaults = MemoryDefaults()
     private let clock = Clock()
-    private let note = ReminderSubject(Note(text: "Release checklist", createdAt: at("2026-10-23T09:00:00Z")))
+    private let note = ReminderSubject(note: UUID(), title: "Release checklist")
 
     private func makeStore() -> ReminderStore {
         ReminderStore(scheduler: scheduler, defaults: defaults, now: { [clock] in clock.now })
@@ -459,9 +459,13 @@ private let firstSoon = "your-org/app-ios#1@1792760400", firstLater = "your-org/
     }
 
     @Test func eachSubjectKnowsItsKind() {
-        let note = Note(text: "a", createdAt: soon), news = ReminderSubject(item)
-        #expect(ReminderSubject(note).kind == .note(note.id) && news.kind == .news(news.news!))
+        let note = UUID(), news = ReminderSubject(item)
+        #expect(ReminderSubject(note: note, title: "a").kind == .note(note) && news.kind == .news(news.news!))
         #expect(first.kind == .pullRequest && ReminderSubject(repo("app-ios"), owner: "your-org").kind == .repository)
+    }
+
+    @Test func aNoteHasTheTitleAndTheLink() {
+        #expect(item.noteText == "Item 7\nhttps://example.com/7")
     }
 
     @Test func aNewsReminderComesBackAtTheNextStart() async {

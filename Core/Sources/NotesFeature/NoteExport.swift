@@ -1,4 +1,5 @@
 import Foundation
+import Shared
 
 /// Saves notes in one zip file: a folder for each note, named after its title, with its text in a text
 /// file, a copy of its `note.json` (so that a later Tug can read it back), and copies of its attachments.

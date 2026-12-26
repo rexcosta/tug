@@ -11,7 +11,7 @@ private let item = NewsItem(id: .init(feed: feedURL, item: "7"), source: "Exampl
         (ReminderSubject(pr(1)), #"{"number":1,"owner":"your-org","repo":"app-ios","title":"PR 1","url":"https://github.com/your-org/app-ios/pull/1"}"#),
         (ReminderSubject(repo("app-ios"), owner: "your-org"), #"{"owner":"your-org","repo":"app-ios","url":"https://github.com/your-org/app-ios"}"#),
         (
-            ReminderSubject(Note(id: noteID, text: "Release checklist", createdAt: at("2026-10-23T09:00:00Z"))),
+            ReminderSubject(note: noteID, title: "Release checklist"),
             #"{"note":"6F9619FF-8B86-D011-B42D-00C04FC964FF","owner":"","repo":"","title":"Release checklist"}"#
         ),
         (

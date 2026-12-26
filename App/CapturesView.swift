@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import DashboardCore
+import NotesFeature
 import SwiftUI
 
 /// Screenshots and videos, the newest first, by day.

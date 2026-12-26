@@ -1,6 +1,7 @@
 import Foundation
 import Testing
-@testable import DashboardCore
+import TestSupport
+@testable import NotesFeature
 
 @MainActor @Suite struct NoteExportTests {
     private let folder = try! temporaryFolder()

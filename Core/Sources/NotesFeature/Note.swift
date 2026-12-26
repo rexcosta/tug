@@ -1,4 +1,5 @@
 import Foundation
+import Shared
 
 /// A file attached to a note: a copy in the note's `attachments` folder.
 public struct NoteAttachment: Codable, Hashable, Identifiable, Sendable {

@@ -1,4 +1,5 @@
 import DashboardCore
+import NotesFeature
 import SwiftUI
 
 // MARK: - Setting a reminder
@@ -348,11 +349,6 @@ extension View {
     func notFoundAlert(_ dashboard: DashboardStore) -> some View {
         modifier(NotFoundAlert(dashboard: dashboard))
     }
-
-    /// The message for a note that a reminder asked for, and that is gone.
-    func noteNotFoundAlert(_ notes: NoteStore) -> some View {
-        modifier(NoteNotFoundAlert(notes: notes))
-    }
 }
 
 private struct ReminderDialogs: ViewModifier {
@@ -418,23 +414,6 @@ private struct NotFoundAlert: ViewModifier {
                 Text(subject.number == nil
                     ? "It isn’t among the repositories of \(subject.owner) that you can read. It may be archived or renamed."
                     : "It isn’t among the open PRs of \(subject.repo). It may be merged or closed.")
-            }
-    }
-}
-
-private struct NoteNotFoundAlert: ViewModifier {
-    @Bindable var notes: NoteStore
-
-    func body(content: Content) -> some View {
-        content
-            .alert(
-                "Can’t find the note",
-                isPresented: Binding(get: { notes.notFound != nil }, set: { if !$0 { notes.notFound = nil } }),
-                presenting: notes.notFound
-            ) { _ in
-                Button("OK", role: .cancel) {}
-            } message: { name in
-                Text("“\(name)” may have been deleted.")
             }
     }
 }

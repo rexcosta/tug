@@ -1,5 +1,6 @@
 import AppKit
 import DashboardCore
+import NotesFeature
 import SwiftUI
 
 /// The news of the person: their sources, and the items of the selected one. It needs no GitHub, so it works while the dashboard

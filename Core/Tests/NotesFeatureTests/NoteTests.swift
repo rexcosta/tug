@@ -1,6 +1,8 @@
 import Foundation
+import Shared
 import Testing
-@testable import DashboardCore
+import TestSupport
+@testable import NotesFeature
 
 private let day = at("2026-12-17T10:00:00Z")
 
@@ -41,5 +43,11 @@ private let day = at("2026-12-17T10:00:00Z")
         let json = try #require(String(data: Note(createdAt: day).encoded(), encoding: .utf8))
         let newer = json.replacingOccurrences(of: #""format" : 1"#, with: #""format" : 2"#)
         #expect(throws: Note.NewerFormat(format: 2)) { try Note.decode(Data(newer.utf8)) }
+    }
+
+    @Test func aReminderAboutANoteHasItsIDAndItsTitle() {
+        let note = Note(text: "Release checklist\nShip on Friday", createdAt: day)
+        #expect(ReminderSubject(note) == ReminderSubject(note: note.id, title: "Release checklist"))
+        #expect(ReminderSubject(note).id == ReminderSubject.id(ofNote: note.id))
     }
 }

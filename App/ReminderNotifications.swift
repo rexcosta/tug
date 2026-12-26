@@ -1,5 +1,6 @@
 import AppKit
 import DashboardCore
+import NotesFeature
 import UserNotifications
 
 /// Shows reminders as macOS notifications, which also come while the app is closed.
