@@ -7,10 +7,6 @@ func isSameLogin(_ a: String, _ b: String) -> Bool {
     a.caseInsensitiveCompare(b) == .orderedSame
 }
 
-extension String {
-    var isBlank: Bool { allSatisfy(\.isWhitespace) }
-}
-
 extension Review {
     /// An approval, a change request, or a comment with text: not the empty review
     /// GitHub records for a reply on a line of code.
@@ -167,18 +163,6 @@ extension Snapshot {
 }
 
 // MARK: - Text
-
-public func ago(_ then: Date, now: Date) -> String {
-    let minutes = Int(now.timeIntervalSince(then) / 60)
-
-    return switch minutes {
-    case ..<1: "just now"
-    case ..<60: "\(minutes) min ago"
-    case ..<(24 * 60): "\(minutes / 60) h ago"
-    case ..<(48 * 60): "yesterday"
-    default: "\(minutes / (24 * 60)) days ago"
-    }
-}
 
 public func oneLine(_ text: String, max: Int = 120) -> String {
     let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")

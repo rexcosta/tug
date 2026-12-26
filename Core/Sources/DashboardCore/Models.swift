@@ -172,3 +172,9 @@ public struct Snapshot: Hashable, Sendable {
         self.repositories = repositories
     }
 }
+
+extension ReminderSubject {
+    public init(_ pr: PullRequest) { self.init(owner: pr.owner, repo: pr.repo, number: pr.number, title: pr.title, url: pr.url) }
+
+    public init(_ repository: Repository, owner: String) { self.init(owner: owner, repo: repository.name, url: repository.url) }
+}

@@ -6,3 +6,5 @@
 @_exported import struct FirebaseWrapper.Firebase
 /// Only `Tracker`, which holds the models, the protocols and the errors, for the same reason.
 @_exported import enum JiraWrapper.Tracker
+/// What the features share. The app and the code here get it without an import of its own.
+@_exported import Shared

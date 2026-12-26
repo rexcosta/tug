@@ -41,3 +41,15 @@ extension [NewsItem] {
     /// Items without a date come last. Those, and items with the same date, keep their order.
     var newestFirst: [NewsItem] { sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) } }
 }
+
+extension ReminderSubject {
+    public init(_ item: NewsItem) {
+        self.init(news: News(feed: item.id.feed, item: item.id.item, source: item.source), title: item.title, url: item.page)
+    }
+
+    public static func id(ofNews id: NewsItem.ID) -> ID { Self.id(ofNews: id.item, in: id.feed) }
+}
+
+extension ReminderSubject.News {
+    public var id: NewsItem.ID { NewsItem.ID(feed: feed, item: item) }
+}
