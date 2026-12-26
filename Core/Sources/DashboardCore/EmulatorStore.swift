@@ -193,8 +193,8 @@ public final class EmulatorStore {
     }
     /// The others.
     public var groups: [DeviceGroup] { found.filter { state(of: $0.id) == .off }.grouped() }
-    /// Whatever the person searches for.
-    public var runningCount: Int { order.count }
+    /// Without those that start or stop, and whatever the person searches for.
+    public var runningCount: Int { order.count { state(of: $0) == .running } }
 
     /// False while there is nothing to show yet.
     public var hasRead: Bool { needsSetup || platforms.values.contains { $0.devices != nil || $0.problem != nil } }

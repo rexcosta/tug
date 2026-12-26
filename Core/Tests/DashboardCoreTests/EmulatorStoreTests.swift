@@ -146,6 +146,24 @@ final class Trash: @unchecked Sendable {
         #expect(store.running.map(\.name) == ["Medium Phone", "iPhone 17", "iPad mini (A17 Pro)"])
     }
 
+    /// They are under Running too, but only these have the green dot.
+    @Test func onlyThoseThatRunAreCounted() async {
+        let store = await setup.openStore()
+        await store.start(mediumPhone)
+        apple.set(.starting, iPhone17)
+        apple.set(.stopping, iPadMini)
+        await store.read()
+        #expect(store.running.map(\.name) == ["Medium Phone", "iPhone 17", "iPad mini (A17 Pro)"] && store.runningCount == 1)
+
+        let gate = Gate()
+        android.beforeAnswer = { _ in await gate.pass() }
+        async let stop: Void = store.stop(mediumPhone)
+        await until { store.state(of: mediumPhone) == .stopping }
+        #expect(store.runningCount == 0)
+        await gate.open()
+        await stop
+    }
+
     @Test func aSearchLeavesTheRightSideAlone() async {
         let store = await setup.openStore()
         await store.start(mediumPhone)
