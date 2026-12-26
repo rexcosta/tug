@@ -1,4 +1,5 @@
 import DashboardCore
+import NotesFeature
 import SwiftUI
 
 @main
@@ -47,12 +48,12 @@ struct TugApp: App {
         }
         .defaultSize(width: 860, height: 560)
 
-        Window("Notes", id: "notes") {
-            NotesWindow()
-                .environment(delegate.notes)
+        Window("Notes", id: NotesWindow.id) {
+            NotesWindow(notes: delegate.notes, exporter: delegate.exporter, reminders: delegate.reminders)
+                .reminderDialogs(delegate.reminders, for: .notes)
+                .attachesWindowOpener()
                 .environment(delegate.reminders)
                 .environment(delegate.windows)
-                .environment(delegate.exporter)
                 .frame(minWidth: 640, minHeight: 400)
         }
         .defaultSize(width: 860, height: 560)

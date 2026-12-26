@@ -698,3 +698,13 @@ extension Array where Element: Identifiable, Element.ID == Tracker.User.ID {
         }
     }
 }
+
+extension ReminderSubject {
+    public init(_ item: Tracker.WorkItem) { self.init(jira: Jira(item), title: item.summary, url: item.url) }
+
+    public static func id(ofJira item: Tracker.WorkItem) -> ID { id(ofJira: Jira(item)) }
+}
+
+extension ReminderSubject.Jira {
+    public init(_ item: Tracker.WorkItem) { self.init(site: item.url.host() ?? "", key: item.key.description) }
+}

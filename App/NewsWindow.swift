@@ -1,5 +1,6 @@
 import AppKit
 import DashboardCore
+import NotesFeature
 import SwiftUI
 
 /// The news of the person: their sources, and the items of the selected one. It needs no GitHub, so it works while the dashboard
@@ -184,7 +185,7 @@ private struct NewsRow: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .help(item.page.absoluteString)
-                ReminderMark(id: ReminderSubject.id(ofNews: item.id))
+                ReminderMark(reminders: reminders, id: ReminderSubject.id(ofNews: item.id))
             }
             .padding(.vertical, 2)
             .contentShape(.rect)

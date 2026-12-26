@@ -1,67 +1,8 @@
 import DashboardCore
+import NotesFeature
 import SwiftUI
 
 // MARK: - Setting a reminder
-
-/// The times a reminder can have. The store is passed in, because the menu bar has no environment.
-struct ReminderTimes: View {
-    @Environment(\.openWindow) private var openWindow
-    let reminders: ReminderStore
-    let subject: ReminderSubject
-    /// The entry of the history that the new reminder takes the place of.
-    var replacing: Reminder.ID?
-    /// Runs before the sheet for a custom time opens.
-    var willCustomize: () -> Void = {}
-
-    var body: some View {
-        ForEach(ReminderPreset.allCases, id: \.self) { preset in
-            Button(preset.title) {
-                Task {
-                    await reminders.set(subject, preset, replacing: replacing)
-                    if reminders.problem != nil { showItsWindow() }
-                }
-            }
-        }
-        Divider()
-        Button("Custom…") {
-            willCustomize()
-            reminders.customizing = .init(subject, replacing: replacing)
-            showItsWindow()
-        }
-    }
-
-    /// The sheet and the messages show in the window of the subject, also when the person asked from the
-    /// reminders panel or that window was closed.
-    private func showItsWindow() {
-        if subject.window != .dashboard { openWindow(id: subject.window.rawValue) }
-    }
-}
-
-struct ReminderMenuItems: View {
-    let reminders: ReminderStore
-    let subject: ReminderSubject
-
-    var body: some View {
-        ReminderTimes(reminders: reminders, subject: subject)
-        if let reminder = reminders.upcoming(for: subject.id) {
-            Divider()
-            Button("Delete Reminder for \(reminderTime(reminder.dueAt))") { Task { await reminders.remove(reminder.id) } }
-        }
-    }
-}
-
-struct RemindMenu: View {
-    let reminders: ReminderStore
-    let subject: ReminderSubject
-
-    var body: some View {
-        Menu {
-            ReminderMenuItems(reminders: reminders, subject: subject)
-        } label: {
-            Label("Remind Me", systemImage: "alarm")
-        }
-    }
-}
 
 /// The menu bar's way to what is otherwise in context menus.
 struct ReminderCommands: Commands {
@@ -170,40 +111,6 @@ struct CustomReminderSheet: View {
 }
 
 // MARK: - Seeing reminders
-
-/// Marks what has a reminder that is to come, or that went off and is unread.
-struct ReminderMark: View {
-    @Environment(ReminderStore.self) private var reminders
-    let id: ReminderSubject.ID
-
-    var body: some View {
-        if let text = reminderStatus(of: id, in: reminders) {
-            let isUnread = reminders.unread(for: id) != nil
-            Image(systemName: isUnread ? "alarm.fill" : "alarm")
-                .imageScale(.small)
-                .rowColor(isUnread ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
-                .help(text)
-                .accessibilityLabel(text)
-        }
-    }
-}
-
-/// The same in words, for the page of what has the reminder.
-struct ReminderStatusLine: View {
-    @Environment(ReminderStore.self) private var reminders
-    let id: ReminderSubject.ID
-
-    var body: some View {
-        if let status = reminderStatus(of: id, in: reminders) {
-            HStack(spacing: 6) {
-                ReminderMark(id: id)
-                Text(status).foregroundStyle(.secondary)
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(status)
-        }
-    }
-}
 
 /// The alarm clock in the toolbar, with the number of unread reminders.
 struct RemindersButton: View {
@@ -442,11 +349,6 @@ extension View {
     func notFoundAlert(_ dashboard: DashboardStore) -> some View {
         modifier(NotFoundAlert(dashboard: dashboard))
     }
-
-    /// The message for a note that a reminder asked for, and that is gone.
-    func noteNotFoundAlert(_ notes: NoteStore) -> some View {
-        modifier(NoteNotFoundAlert(notes: notes))
-    }
 }
 
 private struct ReminderDialogs: ViewModifier {
@@ -516,36 +418,7 @@ private struct NotFoundAlert: ViewModifier {
     }
 }
 
-private struct NoteNotFoundAlert: ViewModifier {
-    @Bindable var notes: NoteStore
-
-    func body(content: Content) -> some View {
-        content
-            .alert(
-                "Can’t find the note",
-                isPresented: Binding(get: { notes.notFound != nil }, set: { if !$0 { notes.notFound = nil } }),
-                presenting: notes.notFound
-            ) { _ in
-                Button("OK", role: .cancel) {}
-            } message: { name in
-                Text("“\(name)” may have been deleted.")
-            }
-    }
-}
-
 // MARK: - Text
-
-extension ReminderPreset {
-    var title: String {
-        switch self {
-        case .in30Minutes: "In 30 Minutes"
-        case .in1Hour: "In 1 Hour"
-        case .in3Hours: "In 3 Hours"
-        case .tomorrowMorning: "Tomorrow at \(clockTime(date(from: .now)))"
-        case .in3Days: "In 3 Days"
-        }
-    }
-}
 
 extension ReminderUnit {
     var title: String {
@@ -555,19 +428,4 @@ extension ReminderUnit {
         case .days: "days"
         }
     }
-}
-
-/// Nil without a reminder that is to come or unread.
-@MainActor func reminderStatus(of id: ReminderSubject.ID, in reminders: ReminderStore) -> String? {
-    if let unread = reminders.unread(for: id) { return "Reminder went off: \(reminderTime(unread.dueAt))" }
-    return reminders.upcoming(for: id).map { "Reminder: \(reminderTime($0.dueAt))" }
-}
-
-/// "Today at 15:30", "Tomorrow at 9:00", "12 Dec 2026 at 9:00".
-func reminderTime(_ date: Date) -> String {
-    let formatter = DateFormatter()
-    formatter.dateStyle = .medium
-    formatter.timeStyle = .short
-    formatter.doesRelativeDateFormatting = true
-    return formatter.string(from: date)
 }

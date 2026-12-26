@@ -2,35 +2,6 @@ import Foundation
 import Testing
 @testable import DashboardCore
 
-private let berlin: Calendar = {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
-    return calendar
-}()
-
-/// Clocks in Berlin go back one hour on 25 October 2026, so 24 October has 24 hours and the next day 25.
-@Suite struct ReminderTimeTests {
-    @Test(arguments: [
-        (ReminderPreset.in30Minutes, "2026-10-24T13:30:00+02:00"), (.in1Hour, "2026-10-24T14:00:00+02:00"),
-        (.in3Hours, "2026-10-24T16:00:00+02:00"), (.tomorrowMorning, "2026-10-25T09:00:00+01:00"),
-        (.in3Days, "2026-10-27T13:00:00+01:00"),
-    ])
-    func aPresetKeepsTheClockTimeAcrossDays(preset: ReminderPreset, expected: String) {
-        #expect(preset.date(from: at("2026-10-24T13:00:00+02:00"), calendar: berlin) == at(expected))
-    }
-
-    @Test func tomorrowIsTheNextCalendarDayAlsoAfterMidnight() {
-        #expect(ReminderPreset.tomorrowMorning.date(from: at("2026-10-07T00:30:00+02:00"), calendar: berlin) == at("2026-10-08T09:00:00+02:00"))
-    }
-
-    @Test(arguments: [
-        (ReminderUnit.minutes, 45, "2026-10-24T13:45:00+02:00"), (.hours, 24, "2026-10-25T12:00:00+01:00"), (.days, 1, "2026-10-25T13:00:00+01:00"),
-    ])
-    func aTypedTimeCountsHoursAndDaysApart(unit: ReminderUnit, amount: Int, expected: String) {
-        #expect(unit.date(amount, from: at("2026-10-24T13:00:00+02:00"), calendar: berlin) == at(expected))
-    }
-}
-
 /// Keeps reminders like macOS does: those that wait, and those that show in Notification Center.
 private final class FakeScheduler: ReminderScheduler, @unchecked Sendable {
     struct Refused: LocalizedError { var errorDescription: String? { "no room" } }
@@ -390,7 +361,7 @@ private let firstSoon = "your-org/app-ios#1@1792760400", firstLater = "your-org/
     private let scheduler = FakeScheduler()
     private let defaults = MemoryDefaults()
     private let clock = Clock()
-    private let note = ReminderSubject(Note(text: "Release checklist", createdAt: at("2026-10-23T09:00:00Z")))
+    private let note = ReminderSubject(note: UUID(), title: "Release checklist")
 
     private func makeStore() -> ReminderStore {
         ReminderStore(scheduler: scheduler, defaults: defaults, now: { [clock] in clock.now })
@@ -428,6 +399,56 @@ private let firstSoon = "your-org/app-ios#1@1792760400", firstLater = "your-org/
     }
 }
 
+/// The sheet and the messages of a reminder show only in the window of its subject, which may be closed.
+@MainActor @Suite struct ReminderWindowTests {
+    private final class Windows { var opened: [ReminderSubject] = [] }
+
+    private let scheduler = FakeScheduler()
+    private let windows = Windows()
+    private let store: ReminderStore
+
+    init() {
+        let clock = Clock()
+        store = ReminderStore(scheduler: scheduler, defaults: MemoryDefaults(), now: { clock.now }, showWindow: { [windows] in windows.opened.append($0) })
+    }
+
+    @Test func aReminderThatCannotBeSetOpensTheWindow() async {
+        await store.set(first, .in1Hour)
+        #expect(windows.opened.isEmpty)
+        scheduler.isAllowed = false
+        await store.set(second, .in1Hour)
+        #expect(store.problem == .notAllowed && windows.opened == [second])
+    }
+
+    @Test func aSnoozeThatFailsOpensTheWindow() async {
+        await store.set(first, at: soon)
+        scheduler.isAllowed = false
+        await store.snooze(firstSoon)
+        #expect(windows.opened == [first])
+    }
+
+    @Test func snoozingAReminderThatIsGoneOpensNoWindow() async {
+        store.problem = .notAllowed
+        await store.snooze(firstSoon)
+        #expect(windows.opened.isEmpty)
+    }
+
+    @Test func aTimeOfTheirOwnIsAskedInTheWindow() {
+        store.customize(first, replacing: secondLater)
+        #expect(store.customizing?.subject == first && store.customizing?.replacing == secondLater)
+        #expect(windows.opened == [first])
+    }
+
+    /// It runs by itself every 5 minutes, and nobody asked for it.
+    @Test func aSyncOpensNoWindow() async {
+        await store.set(first, at: soon)
+        scheduler.ids = []
+        scheduler.refuses = { _ in true }
+        await store.sync()
+        #expect(store.problem == nil && windows.opened.isEmpty)
+    }
+}
+
 @MainActor @Suite struct NewsReminderTests {
     private let item = NewsItem(id: .init(feed: feedURL, item: "7"), source: "Example", title: "Item 7", page: URL(string: "https://example.com/7")!, date: nil, text: "")
 
@@ -438,9 +459,13 @@ private let firstSoon = "your-org/app-ios#1@1792760400", firstLater = "your-org/
     }
 
     @Test func eachSubjectKnowsItsKind() {
-        let note = Note(text: "a", createdAt: soon), news = ReminderSubject(item)
-        #expect(ReminderSubject(note).kind == .note(note.id) && news.kind == .news(news.news!))
+        let note = UUID(), news = ReminderSubject(item)
+        #expect(ReminderSubject(note: note, title: "a").kind == .note(note) && news.kind == .news(news.news!))
         #expect(first.kind == .pullRequest && ReminderSubject(repo("app-ios"), owner: "your-org").kind == .repository)
+    }
+
+    @Test func aNoteHasTheTitleAndTheLink() {
+        #expect(item.noteText == "Item 7\nhttps://example.com/7")
     }
 
     @Test func aNewsReminderComesBackAtTheNextStart() async {

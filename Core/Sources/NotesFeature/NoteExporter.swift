@@ -1,15 +1,16 @@
 import AppKit
-import DashboardCore
 import SwiftUI
 import UniformTypeIdentifiers
 
 /// Asks where to save, then exports notes in the background. The Notes window shows `isExporting` and
 /// `failure`.
 @MainActor @Observable
-final class NoteExporter {
+public final class NoteExporter {
     /// Exports that still run.
     private var running = 0
     var failure: String?
+
+    public init() {}
 
     var isExporting: Bool { running > 0 }
 

@@ -1,12 +1,13 @@
 import Foundation
+import Shared
 
 /// Saves notes in one zip file: a folder for each note, named after its title, with its text in a text
 /// file, a copy of its `note.json` (so that a later Tug can read it back), and copies of its attachments.
-public enum NoteExport {
-    public enum Failure: LocalizedError, Equatable {
+enum NoteExport {
+    enum Failure: LocalizedError, Equatable {
         case zip(status: Int32)
 
-        public var errorDescription: String? {
+        var errorDescription: String? {
             switch self {
             case .zip(let status): "Tug couldn’t make the zip file (ditto ended with status \(status))."
             }
@@ -14,7 +15,7 @@ public enum NoteExport {
     }
 
     /// The title of the note and ".zip" for one note; "Tug Notes", the date and ".zip" for several.
-    public static func suggestedName(for notes: [Note], on date: Date, calendar: Calendar = .current) -> String {
+    static func suggestedName(for notes: [Note], on date: Date, calendar: Calendar = .current) -> String {
         if notes.count == 1, let note = notes.first { return fileSafeName(note.title) + ".zip" }
 
         let formatter = DateFormatter()
@@ -28,7 +29,7 @@ public enum NoteExport {
     /// Writes the notes into one zip file at `destination`, in the order given. It works in temporary
     /// folders and puts the zip in place only at the end, so a failure leaves `destination` as it was.
     /// The folder of the notes is only read.
-    public static func export(_ notes: [Note], from notesFolder: URL, to destination: URL) async throws {
+    static func export(_ notes: [Note], from notesFolder: URL, to destination: URL) async throws {
         let fileManager = FileManager.default
         let work = fileManager.temporaryDirectory.appending(path: "Tug Export \(UUID().uuidString)", directoryHint: .isDirectory)
         // On the disk of the destination, so that the zip can take its place there.

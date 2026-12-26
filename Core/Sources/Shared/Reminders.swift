@@ -12,7 +12,11 @@ public struct ReminderSubject: Codable, Hashable, Identifiable, Sendable {
         /// The name of the source.
         public var source: String
 
-        public var id: NewsItem.ID { NewsItem.ID(feed: feed, item: item) }
+        public init(feed: URL, item: String, source: String) {
+            self.feed = feed
+            self.item = item
+            self.source = source
+        }
     }
 
     /// A work item in Jira. Another site can have the same key.
@@ -55,8 +59,8 @@ public struct ReminderSubject: Codable, Hashable, Identifiable, Sendable {
         switch kind {
         case .repository, .pullRequest: number.map { "\(owner)/\(repo)#\($0)" } ?? "\(owner)/\(repo)"
         case .note(let note): Self.id(ofNote: note)
-        case .news(let news): Self.id(ofNews: news.id)
-        case .jira(let item): Self.id(of: item)
+        case .news(let news): Self.id(ofNews: news.item, in: news.feed)
+        case .jira(let item): Self.id(ofJira: item)
         }
     }
 
@@ -74,52 +78,34 @@ public struct ReminderSubject: Codable, Hashable, Identifiable, Sendable {
     public static func id(ofNote noteID: UUID) -> ID { "note:\(noteID.uuidString)" }
 
     /// "news:<address of the feed> <ID of the item>". It never matches anything else either.
-    public static func id(ofNews id: NewsItem.ID) -> ID { "news:\(id.feed.absoluteString) \(id.item)" }
+    public static func id(ofNews item: String, in feed: URL) -> ID { "news:\(feed.absoluteString) \(item)" }
 
     /// "jira:<site>/<key>". It never matches anything else either.
-    public static func id(ofJira item: Tracker.WorkItem) -> ID { id(of: Jira(item)) }
-    private static func id(of item: Jira) -> ID { "jira:\(item.site)/\(item.key)" }
+    public static func id(ofJira item: Jira) -> ID { "jira:\(item.site)/\(item.key)" }
 
-    public init(_ note: Note) {
-        owner = ""
-        repo = ""
-        title = note.title
-        self.note = note.id
-    }
-
-    public init(_ item: NewsItem) {
-        owner = ""
-        repo = ""
-        title = item.title
-        url = item.page
-        news = News(feed: item.id.feed, item: item.id.item, source: item.source)
-    }
-
-    public init(_ item: Tracker.WorkItem) {
-        owner = ""
-        repo = ""
-        title = item.summary
-        url = item.url
-        jira = Jira(item)
-    }
-
-    public init(_ pr: PullRequest) {
-        owner = pr.owner
-        repo = pr.repo
-        number = pr.number
-        title = pr.title
-        url = pr.url
-    }
-
-    public init(_ repository: Repository, owner: String) {
+    /// A PR, or a repository when there is no number.
+    public init(owner: String, repo: String, number: Int? = nil, title: String? = nil, url: URL?) {
         self.owner = owner
-        repo = repository.name
-        url = repository.url
+        self.repo = repo
+        self.number = number
+        self.title = title
+        self.url = url
     }
-}
 
-extension ReminderSubject.Jira {
-    public init(_ item: Tracker.WorkItem) { self.init(site: item.url.host() ?? "", key: item.key.description) }
+    public init(note: UUID, title: String) {
+        self.init(owner: "", repo: "", title: title, url: nil)
+        self.note = note
+    }
+
+    public init(news: News, title: String, url: URL) {
+        self.init(owner: "", repo: "", title: title, url: url)
+        self.news = news
+    }
+
+    public init(jira: Jira, title: String, url: URL) {
+        self.init(owner: "", repo: "", title: title, url: url)
+        self.jira = jira
+    }
 }
 
 /// A reminder that waits for its time, or that went off and is part of the history.

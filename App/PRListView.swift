@@ -59,7 +59,7 @@ private struct PRRow: View {
                     .fontWeight(.medium)
                     .lineLimit(2)
                 Spacer(minLength: 4)
-                ReminderMark(id: pr.id)
+                ReminderMark(reminders: reminders, id: pr.id)
                 if let role { RoleTag(role: role) }
             }
             HStack(spacing: 8) {

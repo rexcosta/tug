@@ -96,7 +96,7 @@ private struct RepositoryRow: View {
                     .help("Could not read the PRs: \(error)")
                     .accessibilityLabel("Could not read the PRs: \(error)")
             }
-            if let subject { ReminderMark(id: subject.id) }
+            if let subject { ReminderMark(reminders: reminders, id: subject.id) }
             Spacer(minLength: 4)
             Button { store.togglePin(repository) } label: {
                 Image(systemName: isPinned ? "pin.fill" : "pin")

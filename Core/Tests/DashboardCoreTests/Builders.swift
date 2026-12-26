@@ -1,9 +1,10 @@
 import Foundation
 @testable import DashboardCore
+/// The other test files here get it without an import of their own.
+@_exported import TestSupport
 
 let me = "octocat"
 
-func at(_ text: String) -> Date { try! Date(text, strategy: .iso8601) }
 func user(_ login: String) -> Actor { Actor(login: login) }
 func bot(_ login: String) -> Actor { Actor(login: login, isBot: true) }
 

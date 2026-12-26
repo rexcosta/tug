@@ -1,6 +1,7 @@
 import Foundation
 import Testing
-@testable import DashboardCore
+import TestSupport
+@testable import NotesFeature
 
 private final class Clock { var now = at("2026-12-17T10:00:00Z") }
 private final class Deleted { var ids: Set<Note.ID> = [] }
@@ -33,11 +34,11 @@ private final class Deleted { var ids: Set<Note.ID> = [] }
         #expect(try saved(note.id) == note)
     }
 
-    @Test func aNoteFromANewsItemIsSavedSelectedAndShown() throws {
-        let item = NewsItem(id: .init(feed: feedURL, item: "7"), source: "Example", title: "Item 7", page: URL(string: "https://example.com/7")!, date: nil, text: "")
+    /// As one that is made from a news item.
+    @Test func aNoteWithTextIsSavedSelectedAndShown() throws {
         let store = makeStore()
         store.search = "something else"
-        let note = store.add(text: item.noteText)
+        let note = store.add(text: "Item 7\nhttps://example.com/7")
         #expect(store.search == "" && store.shown.map(\.id) == [note.id] && store.selection == [note.id])
         #expect(try saved(note.id).text == "Item 7\nhttps://example.com/7")
     }

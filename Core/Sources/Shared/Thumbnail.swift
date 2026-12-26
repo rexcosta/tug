@@ -3,13 +3,18 @@ import QuickLookThumbnailing
 import SwiftUI
 
 /// A picture of the file from Quick Look, and its icon until then or when there is none.
-struct Thumbnail: View {
+public struct Thumbnail: View {
     let url: URL
     let size: CGFloat
     @Environment(\.displayScale) private var scale
     @State private var picture: NSImage?
 
-    var body: some View {
+    public init(url: URL, size: CGFloat) {
+        self.url = url
+        self.size = size
+    }
+
+    public var body: some View {
         Image(nsImage: picture ?? NSWorkspace.shared.icon(forFile: url.path))
             .resizable()
             .aspectRatio(contentMode: .fit)

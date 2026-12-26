@@ -1,5 +1,6 @@
 import AppKit
 import DashboardCore
+import NotesFeature
 import SwiftUI
 
 /// The selected work item: what it is about, and its comments.
@@ -90,7 +91,7 @@ struct JiraItemView: View {
                 }
             }
             .controlSize(.large)
-            if let item = page.item { ReminderStatusLine(id: ReminderSubject.id(ofJira: item)) }
+            if let item = page.item { ReminderStatusLine(reminders: reminders, id: ReminderSubject.id(ofJira: item)) }
         }
     }
 

@@ -1,5 +1,5 @@
 import AppKit
-import DashboardCore
+import Shared
 import SwiftUI
 
 /// The attachments of one note, under its text: a picture of each, with its name and size. The Notes

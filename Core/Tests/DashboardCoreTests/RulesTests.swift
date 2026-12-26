@@ -50,13 +50,6 @@ private let noon = at("2026-10-23T12:00:00Z")
         #expect(!quiet.isIdle(at: noon))
         #expect(quiet.isIdle(at: noon.addingTimeInterval(1)))
     }
-
-    @Test(arguments: [
-        (30, "just now"), (12 * 60, "12 min ago"), (3 * 3600, "3 h ago"), (30 * 3600, "yesterday"), (3 * 86400, "3 days ago"),
-    ] as [(Double, String)])
-    func timesAreShort(seconds: Double, text: String) {
-        #expect(ago(noon.addingTimeInterval(-seconds), now: noon) == text)
-    }
 }
 
 @Suite struct PingTests {

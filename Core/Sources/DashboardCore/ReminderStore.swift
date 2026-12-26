@@ -16,7 +16,7 @@ public protocol ReminderScheduler: Sendable {
 /// The person's reminders: those to come, one at most for each PR or repository, and the
 /// history of those that went off. Only its time moves a reminder from one to the other.
 @MainActor @Observable
-public final class ReminderStore {
+public final class ReminderStore: Reminding {
     public enum Problem: Equatable, Sendable { case notAllowed, failed(String) }
 
     /// What the person is choosing a time of their own for.
@@ -52,13 +52,19 @@ public final class ReminderStore {
     @ObservationIgnored private let scheduler: any ReminderScheduler
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private let showWindow: (ReminderSubject) -> Void
     @ObservationIgnored private var lastArrangement: Task<[Reminder.ID: String], Never>?
     @ObservationIgnored private var nextCheck: Task<Void, Never>?
 
-    public init(scheduler: any ReminderScheduler, defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init) {
+    /// `showWindow` opens the window of a subject. The sheet and the messages of its reminders show only there.
+    public init(
+        scheduler: any ReminderScheduler, defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init,
+        showWindow: @escaping (ReminderSubject) -> Void = { _ in }
+    ) {
         self.scheduler = scheduler
         self.defaults = defaults
         self.now = now
+        self.showWindow = showWindow
         checkedAt = now()
         all = defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode([Reminder].self, from: $0) } ?? []
         dropOldHistory()
@@ -82,6 +88,7 @@ public final class ReminderStore {
     public func set(_ subject: ReminderSubject, at date: Date, replacing entry: Reminder.ID? = nil) async {
         problem = nil
         problemSubject = subject
+        defer { if problem != nil { showWindow(subject) } }
         // macOS keeps whole seconds.
         let reminder = Reminder(subject: subject, dueAt: Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down)))
 
@@ -110,6 +117,11 @@ public final class ReminderStore {
 
     public func set(_ subject: ReminderSubject, _ preset: ReminderPreset, replacing entry: Reminder.ID? = nil) async {
         await set(subject, at: preset.date(from: now()), replacing: entry)
+    }
+
+    public func customize(_ subject: ReminderSubject, replacing entry: Reminder.ID? = nil) {
+        customizing = Customizing(subject, replacing: entry)
+        showWindow(subject)
     }
 
     /// Reminds again in an hour. The reminder may be gone when the person answers its notification.
