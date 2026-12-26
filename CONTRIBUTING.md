@@ -20,6 +20,17 @@ xcodebuild -project Tug.xcodeproj -scheme Tug -configuration Debug -derivedDataP
 
 If `swift test` or `xcodebuild` says that it requires Xcode, the active developer folder is the Command Line Tools. Put `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` in front of the command.
 
+## Where the code goes
+
+`Core` is a Swift package with several modules. Each feature gets one of its own, so that the features don't depend on each other. So far, Notes has one: `NotesFeature`. The other features still have their views in `App` and the rest in `DashboardCore`.
+
+- A feature imports `Shared` and the packages it wraps, never another feature. `Core/Package.swift` lists nothing else for it. An import that isn't in that list can still build, with only a warning. So a test, `ModuleTests`, fails when a feature imports another one.
+- What a feature needs from another one is a protocol in `Shared`, such as `Reminding` for reminders. The app passes in what implements it.
+- `Shared` has the plain values, the protocols, the views and the helpers that several modules use. It imports no other module of Tug, and none of the packages. Something moves there only when two modules use it.
+- Only `App` knows several features. It makes their stores, connects them, and has the windows and the menu bar.
+- Only what the app needs of a feature is `public`: its window, its menu, its toolbar button and its stores.
+- The tests of a module are in a folder with its name, such as `Core/Tests/NotesFeatureTests`. `Core/Tests/TestSupport` has what several of them use.
+
 ## Branches and pull requests
 
 - `main` accepts changes only through a pull request. Nobody pushes to it.
