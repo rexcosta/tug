@@ -1,12 +1,12 @@
 import Foundation
 
 /// How far back the numbers of an app go. Firebase takes less than 90 days.
-public enum CrashPeriod: String, CaseIterable, Identifiable, Sendable {
+enum CrashPeriod: String, CaseIterable, Identifiable, Sendable {
     case day, week, month, quarter
 
-    public var id: Self { self }
+    var id: Self { self }
 
-    public var title: String {
+    var title: String {
         switch self {
         case .day: "Last 24 Hours"
         case .week: "Last 7 Days"
@@ -18,7 +18,7 @@ public enum CrashPeriod: String, CaseIterable, Identifiable, Sendable {
     /// The time of each bar in the chart, the oldest first. They touch, and Google leaves out the end of a time, so each event
     /// counts once. The last bar ends with the last full minute, so that every report of a page counts the same events. No bar is
     /// ever without time, as today is at midnight: `firebase` fails for that.
-    public func bars(until now: Date, calendar: Calendar = .current) -> [DateInterval] {
+    func bars(until now: Date, calendar: Calendar = .current) -> [DateInterval] {
         let end = Date(timeIntervalSinceReferenceDate: (now.timeIntervalSinceReferenceDate / 60).rounded(.down) * 60)
         let lastSecond = end.addingTimeInterval(-1)
         let starts: [Date]
@@ -44,12 +44,12 @@ public enum CrashPeriod: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// Which events the numbers count.
-public enum CrashKind: String, CaseIterable, Identifiable, Sendable {
+enum CrashKind: String, CaseIterable, Identifiable, Sendable {
     case crashes, nonFatals, anrs, all
 
-    public var id: Self { self }
+    var id: Self { self }
 
-    public var title: String {
+    var title: String {
         switch self {
         case .crashes: "Crashes"
         case .nonFatals: "Non-fatals"
@@ -59,7 +59,7 @@ public enum CrashKind: String, CaseIterable, Identifiable, Sendable {
     }
 
     /// Those that an app can have. Firebase doesn't tell the errors of a web app apart.
-    public static func choices(for platform: Firebase.Platform) -> [CrashKind] {
+    static func choices(for platform: Firebase.Platform) -> [CrashKind] {
         switch platform {
         case .apple: [.crashes, .nonFatals, .all]
         case .android: [.crashes, .nonFatals, .anrs, .all]
@@ -69,88 +69,88 @@ public enum CrashKind: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// What the numbers count: which app, how far back, and which events.
-public struct CrashQuery: Hashable, Sendable {
-    public let app: Firebase.AppID
-    public let period: CrashPeriod
-    public let kind: CrashKind
+struct CrashQuery: Hashable, Sendable {
+    let app: Firebase.AppID
+    let period: CrashPeriod
+    let kind: CrashKind
 
-    public init(app: Firebase.AppID, period: CrashPeriod, kind: CrashKind) {
+    init(app: Firebase.AppID, period: CrashPeriod, kind: CrashKind) {
         self.app = app
         self.period = period
         self.kind = kind
     }
 }
 
-public struct CrashSummary: Equatable, Sendable {
-    public var events = 0
-    public var affectedUsers = 0
+struct CrashSummary: Equatable, Sendable {
+    var events = 0
+    var affectedUsers = 0
     /// In percent, and about crashes, whatever the other numbers count. Nil for a web app, and when Firebase doesn't know how many
     /// people used the app.
-    public var crashFreeUsers: Double?
-    public var crashFreeSessions: Double?
+    var crashFreeUsers: Double?
+    var crashFreeSessions: Double?
 
     /// Nothing at all came from the app. One that people use has crash-free users, also when it never crashes.
-    public var isSilent: Bool { events == 0 && crashFreeUsers == nil }
+    var isSilent: Bool { events == 0 && crashFreeUsers == nil }
 }
 
 /// An issue, and how often it happened in the time that shows.
-public struct CountedIssue: Identifiable, Hashable, Sendable {
-    public let issue: Firebase.CrashIssue
-    public let events: Int
-    public let affectedUsers: Int
+struct CountedIssue: Identifiable, Hashable, Sendable {
+    let issue: Firebase.CrashIssue
+    let events: Int
+    let affectedUsers: Int
 
-    public var id: Firebase.CrashIssue.ID { issue.id }
+    var id: Firebase.CrashIssue.ID { issue.id }
 }
 
-public struct CrashIssues: Equatable, Sendable {
+struct CrashIssues: Equatable, Sendable {
     /// The one with the most events first.
-    public let rows: [CountedIssue]
+    let rows: [CountedIssue]
     /// How many there are. `firebase` gives 100 at most.
-    public let total: Int
+    let total: Int
 }
 
-public struct CrashVersion: Identifiable, Equatable, Sendable {
-    public let name: String
-    public let events: Int
+struct CrashVersion: Identifiable, Equatable, Sendable {
+    let name: String
+    let events: Int
     /// In percent. Nil for a web app, and when Firebase doesn't know it.
-    public let crashFreeUsers: Double?
+    let crashFreeUsers: Double?
 
-    public var id: String { name }
+    var id: String { name }
 }
 
 /// What the events of an issue are split by. Web apps have browsers, and the others have devices.
-public enum CrashSplit: Hashable, CaseIterable, Sendable { case versions, devices, systems }
+enum CrashSplit: Hashable, CaseIterable, Sendable { case versions, devices, systems }
 
 /// How many events of an issue came from a version, a device or a system.
-public struct CrashShare: Identifiable, Equatable, Sendable {
-    public let name: String
-    public let events: Int
+struct CrashShare: Identifiable, Equatable, Sendable {
+    let name: String
+    let events: Int
 
-    public var id: String { name }
+    var id: String { name }
 }
 
 /// One bar of the chart.
-public struct CrashBar: Identifiable, Equatable, Sendable {
-    public let time: DateInterval
+struct CrashBar: Identifiable, Equatable, Sendable {
+    let time: DateInterval
     /// Nil until it is read.
-    public internal(set) var events: Int?
+    var events: Int?
 
-    public var id: Date { time.start }
+    var id: Date { time.start }
 }
 
 /// What Tug knows of an app for a `CrashQuery`. All of it counts the same time. The versions and the bars come after the rest, one
 /// by one.
-public struct CrashDashboard: Sendable {
+struct CrashDashboard: Sendable {
     enum Part: Hashable, Sendable { case versions, bar(Int) }
 
     /// When Tug started to read it.
-    public let readAt: Date
-    public let summary: CrashSummary
-    public let issues: CrashIssues
-    public internal(set) var versions: [CrashVersion]?
-    public internal(set) var bars: [CrashBar]
+    let readAt: Date
+    let summary: CrashSummary
+    let issues: CrashIssues
+    var versions: [CrashVersion]?
+    var bars: [CrashBar]
     /// Why some of the versions or bars couldn't be read.
-    public internal(set) var problem: String?
+    var problem: String?
 
     let id = UUID()
     /// How often the person had asked for new numbers.
@@ -158,18 +158,18 @@ public struct CrashDashboard: Sendable {
     /// What is still to be read. Its values from the time before, if any, show until then.
     var missing: Set<Part>
 
-    public var time: DateInterval { DateInterval(start: bars[0].time.start, end: bars[bars.count - 1].time.end) }
+    var time: DateInterval { DateInterval(start: bars[0].time.start, end: bars[bars.count - 1].time.end) }
 }
 
 /// What Tug knows of an issue, besides its row in the list. The parts come one by one.
-public struct CrashDetails: Sendable {
+struct CrashDetails: Sendable {
     enum Part: Hashable, Sendable { case events, shares(CrashSplit) }
 
     /// The newest first.
-    public internal(set) var events: [Firebase.CrashEvent]?
-    public internal(set) var shares: [CrashSplit: [CrashShare]] = [:]
+    var events: [Firebase.CrashEvent]?
+    var shares: [CrashSplit: [CrashShare]] = [:]
     /// Why some of it couldn't be read.
-    public internal(set) var problem: String?
+    var problem: String?
 
     /// The dashboard that the person came from. A newer one needs new details.
     let dashboard: UUID
@@ -177,7 +177,7 @@ public struct CrashDetails: Sendable {
 }
 
 /// The numbers at the axis of a chart: whole ones, about four steps, and the last one isn't below the highest bar.
-public func axisTicks(upTo most: Int) -> [Int] {
+func axisTicks(upTo most: Int) -> [Int] {
     let most = max(most, 1)
     let steps = sequence(first: 1) { $0 * 10 }.lazy.flatMap { [$0, 2 * $0, 5 * $0] }
     let step = steps.first { most <= 4 * $0 } ?? most
@@ -185,7 +185,7 @@ public func axisTicks(upTo most: Int) -> [Int] {
 }
 
 /// "99.98%". Rounded down, so that an app with a crash never shows 100%.
-public func crashFreeText(_ percent: Double, locale: Locale = .current) -> String {
+func crashFreeText(_ percent: Double, locale: Locale = .current) -> String {
     // As a decimal number: 99.99 / 100 as a `Double` is a little too small, and would show as 99.98%.
     let part = (Decimal(string: String(percent)) ?? Decimal(percent)) / 100
     return part.formatted(.percent.precision(.fractionLength(percent == 100 ? 0 : 2)).rounded(rule: .down).locale(locale))

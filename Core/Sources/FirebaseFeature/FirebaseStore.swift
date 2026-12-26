@@ -8,12 +8,12 @@ import Shared
 @MainActor @Observable
 public final class FirebaseStore {
     /// Why nothing can be read until the person sets up `firebase`. `outdated` names what is too old: "firebase 15.1.0".
-    public enum SetupProblem: Equatable, Sendable { case missing, outdated(String), loggedOut }
+    enum SetupProblem: Equatable, Sendable { case missing, outdated(String), loggedOut }
     /// `waiting` is for the person, who gets a code from Google.
-    public enum LoginState: Equatable, Sendable { case idle, starting, waiting(Firebase.LoginSession), finishing }
+    enum LoginState: Equatable, Sendable { case idle, starting, waiting(Firebase.LoginSession), finishing }
 
     /// What the person chose to see.
-    public struct Trigger: Hashable, Sendable {
+    struct Trigger: Hashable, Sendable {
         fileprivate let project: Firebase.Project.ID?
         fileprivate let app: String?
         fileprivate let period: CrashPeriod
@@ -50,25 +50,25 @@ public final class FirebaseStore {
     /// Older numbers are read again when they show.
     private static let timeUntilOld: TimeInterval = 5 * 60
 
-    public private(set) var setupProblem: SetupProblem?
-    public private(set) var loginState = LoginState.idle
+    private(set) var setupProblem: SetupProblem?
+    private(set) var loginState = LoginState.idle
     /// Why the last login failed.
-    public private(set) var loginError: String?
+    private(set) var loginError: String?
     /// Why the projects couldn't be read. Those of the time before stay.
-    public private(set) var projectsProblem: String?
+    private(set) var projectsProblem: String?
 
-    public var selectedProjectID: Firebase.Project.ID? {
+    var selectedProjectID: Firebase.Project.ID? {
         didSet {
             guard selectedProjectID != oldValue else { return }
             openIssue = nil
             defaults.set(selectedProjectID, forKey: Key.project)
         }
     }
-    public var period: CrashPeriod {
+    var period: CrashPeriod {
         didSet { defaults.set(period.rawValue, forKey: Key.period) }
     }
     /// The issue whose page shows in place of the dashboard.
-    public var openIssue: CountedIssue?
+    var openIssue: CountedIssue?
 
     private var chosenKind: CrashKind
     /// By project.
@@ -128,19 +128,19 @@ public final class FirebaseStore {
     // MARK: What shows
 
     /// From A to Z. Nil until they are read.
-    public var projects: [Firebase.Project]? { projectList?.items }
-    public var selectedProject: Firebase.Project? { projects?.first { $0.id == selectedProjectID } }
+    var projects: [Firebase.Project]? { projectList?.items }
+    var selectedProject: Firebase.Project? { projects?.first { $0.id == selectedProjectID } }
 
     /// Those of the selected project: first Apple's, then Android's and the web's. Nil until they are read.
-    public var apps: [Firebase.App]? { selectedProjectID.flatMap { appLists[$0]?.items } }
-    public var appsProblem: String? { selectedProjectID.flatMap { appsProblems[$0] } }
+    var apps: [Firebase.App]? { selectedProjectID.flatMap { appLists[$0]?.items } }
+    var appsProblem: String? { selectedProjectID.flatMap { appsProblems[$0] } }
 
-    public var selectedApp: Firebase.App? {
+    var selectedApp: Firebase.App? {
         guard let selectedProjectID, let apps else { return nil }
         return apps.first { $0.id.description == chosenApps[selectedProjectID] } ?? apps.first
     }
 
-    public func select(app: Firebase.AppID) {
+    func select(app: Firebase.AppID) {
         guard let selectedProjectID else { return }
         chosenApps[selectedProjectID] = app.description
         defaults.set(chosenApps, forKey: Key.apps)
@@ -148,7 +148,7 @@ public final class FirebaseStore {
     }
 
     /// What the person chose, or the first kind of an app that doesn't have that one.
-    public var kind: CrashKind {
+    var kind: CrashKind {
         get {
             guard let platform = selectedApp?.id.platform else { return chosenKind }
             let choices = CrashKind.choices(for: platform)
@@ -161,18 +161,18 @@ public final class FirebaseStore {
     }
 
     /// What the numbers count. Nil while there are none to read.
-    public var query: CrashQuery? {
+    var query: CrashQuery? {
         guard !needsPermission, let app = selectedApp else { return nil }
         return CrashQuery(app: app.id, period: period, kind: kind)
     }
 
     /// Nil until its first numbers are read.
-    public var dashboard: CrashDashboard? { query.flatMap { dashboards[$0] } }
+    var dashboard: CrashDashboard? { query.flatMap { dashboards[$0] } }
     /// Why the numbers couldn't be read. Those of the time before stay.
-    public var dashboardProblem: String? { query.flatMap { dashboardProblems[$0] } }
+    var dashboardProblem: String? { query.flatMap { dashboardProblems[$0] } }
 
     /// Those of the open issue. Nil until Tug starts to read them.
-    public var details: CrashDetails? {
+    var details: CrashDetails? {
         guard let query, let openIssue else { return nil }
         return allDetails[DetailsKey(query: query, issue: openIssue.id)]
     }
@@ -180,9 +180,9 @@ public final class FirebaseStore {
     // MARK: Permission
 
     /// Each project is asked for once, because the first read turns on the Crashlytics API there when it is off.
-    public var needsPermission: Bool { selectedProjectID.map { !allowedProjects.contains($0) } ?? false }
+    var needsPermission: Bool { selectedProjectID.map { !allowedProjects.contains($0) } ?? false }
 
-    public func allowReading() {
+    func allowReading() {
         guard let selectedProjectID else { return }
         allowedProjects.insert(selectedProjectID)
         defaults.set(allowedProjects.sorted(), forKey: Key.allowed)
@@ -190,10 +190,10 @@ public final class FirebaseStore {
 
     // MARK: Reading
 
-    public var isReading: Bool { readTask != nil }
+    var isReading: Bool { readTask != nil }
 
     /// The window reads when it opens, and again whenever this changes.
-    public var readTrigger: Trigger {
+    var readTrigger: Trigger {
         Trigger(
             project: selectedProjectID, app: selectedProjectID.flatMap { chosenApps[$0] }, period: period, kind: chosenKind,
             issue: openIssue?.id, isAllowed: !needsPermission, round: round
@@ -207,7 +207,7 @@ public final class FirebaseStore {
 
     /// Reads what shows, as far as it is missing or old. A new reading ends the one before, which may still be busy: when
     /// `readTrigger` changes, the window starts the new one first. So each reading runs in a task of its own.
-    public func read() async {
+    func read() async {
         readTask?.cancel()
         let task = Task { await readWhatShows() }
         readTask = task
@@ -383,13 +383,13 @@ public final class FirebaseStore {
     // MARK: Setup
 
     /// For when Tug comes to the front: the person may have installed `firebase`, or logged in, in Terminal.
-    public func recheckSetup() async {
+    func recheckSetup() async {
         guard setupProblem != nil, loginState == .idle, !isReading else { return }
         await read()
     }
 
     /// Asks Google for a page where the person logs in. The page gives them a code for `finishLogin`.
-    public func startLogin() async {
+    func startLogin() async {
         guard loginState == .idle else { return }
         loginState = .starting
         loginError = nil
@@ -401,7 +401,7 @@ public final class FirebaseStore {
     }
 
     /// Logs in with the code from the page, and then reads what shows. `firebase` ends the login after a wrong code.
-    public func finishLogin(code: String) async {
+    func finishLogin(code: String) async {
         guard case .waiting = loginState else { return }
         loginState = .finishing
         await inLoginTask { [account] () async throws(Firebase.Error) in
@@ -412,7 +412,7 @@ public final class FirebaseStore {
         }
     }
 
-    public func cancelLogin() {
+    func cancelLogin() {
         loginTask?.cancel()
         loginTask = nil
         loginState = .idle
@@ -451,9 +451,9 @@ extension Sequence {
 }
 
 extension Firebase.Project {
-    public var title: String { name ?? id }
+    var title: String { name ?? id }
 }
 
 extension Firebase.App {
-    public var title: String { name ?? bundleID ?? id.description }
+    var title: String { name ?? bundleID ?? id.description }
 }

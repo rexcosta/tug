@@ -1,26 +1,26 @@
 import Foundation
 
 /// A log of the app, or a breadcrumb: something that Google Analytics saw in the same session.
-public struct CrashMoment: Equatable, Sendable {
-    public let date: Date
-    public let text: String
-    public let isBreadcrumb: Bool
+struct CrashMoment: Equatable, Sendable {
+    let date: Date
+    let text: String
+    let isBreadcrumb: Bool
 }
 
 extension Firebase.CrashEvent {
     /// The ones that say what went wrong: the exceptions and errors, and the thread that crashed. All of them, when none is marked.
-    public var mainTraces: [StackTrace] {
+    var mainTraces: [StackTrace] {
         let main = stackTraces.filter(\.isMain)
         return main.isEmpty ? stackTraces : main
     }
 
     /// The threads that only ran at that moment.
-    public var otherTraces: [StackTrace] {
+    var otherTraces: [StackTrace] {
         stackTraces.contains(where: \.isMain) ? stackTraces.filter { !$0.isMain } : []
     }
 
     /// What happened before, the oldest first.
-    public var moments: [CrashMoment] {
+    var moments: [CrashMoment] {
         let logs = logs.map { CrashMoment(date: $0.date, text: $0.message, isBreadcrumb: false) }
         let breadcrumbs = breadcrumbs.map { breadcrumb in
             let parameters = breadcrumb.parameters.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }.joined(separator: ", ")
@@ -32,7 +32,7 @@ extension Firebase.CrashEvent {
     }
 
     /// The main traces as text, for an issue or a chat.
-    public var stackTraceText: String {
+    var stackTraceText: String {
         let place = [version?.title, device?.title, operatingSystem?.title, date.formatted(.iso8601)].compactMap(\.self).joined(separator: ", ")
         return ([place] + mainTraces.map(\.text)).joined(separator: "\n\n")
     }
@@ -41,7 +41,7 @@ extension Firebase.CrashEvent {
 extension Firebase.CrashEvent.StackTrace {
     fileprivate var isMain: Bool { source != .thread || isCrashed || isBlamed }
 
-    public var heading: String {
+    var heading: String {
         if let title = title ?? name { return title }
         return switch source {
         case .thread: "Thread"
@@ -51,7 +51,7 @@ extension Firebase.CrashEvent.StackTrace {
     }
 
     /// What the system or the exception says about it.
-    public var reasons: [String] { [subtitle, message == subtitle ? nil : message].compactMap(\.self) }
+    var reasons: [String] { [subtitle, message == subtitle ? nil : message].compactMap(\.self) }
 
     fileprivate var text: String {
         let lines = frames.enumerated().map { index, frame in
@@ -64,10 +64,10 @@ extension Firebase.CrashEvent.StackTrace {
 
 extension Firebase.CrashEvent.Frame {
     /// The function. Without the symbols of the build, Crashlytics doesn't know it.
-    public var title: String { symbol ?? "(no symbol)" }
+    var title: String { symbol ?? "(no symbol)" }
 
     /// "Cart.swift:128". Google gives line 0 for code that the compiler wrote.
-    public var place: String? {
+    var place: String? {
         guard let file else { return nil }
         guard let line, line > 0 else { return file }
         return "\(file):\(line)"

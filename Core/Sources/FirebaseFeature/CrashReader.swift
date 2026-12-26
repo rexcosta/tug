@@ -144,17 +144,17 @@ extension CrashSplit {
 
 extension Firebase.AppVersion {
     /// "2.0 (20)".
-    public var title: String { displayName ?? version ?? unknown }
+    var title: String { displayName ?? version ?? unknown }
 }
 
 extension Firebase.Device {
     /// "iPhone 16 Pro", or "Chrome (143)" for a web app.
-    public var title: String { marketingName ?? browser ?? displayName ?? unknown }
+    var title: String { marketingName ?? browser ?? displayName ?? unknown }
 }
 
 extension Firebase.OperatingSystem {
     /// "iOS 19.2".
-    public var title: String {
+    var title: String {
         if let name, let version { return "\(name) \(version)" }
         return displayName ?? name ?? deviceType?.capitalized ?? unknown
     }
