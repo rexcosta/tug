@@ -11,7 +11,7 @@ let package = Package(
         .package(url: "https://github.com/rexcosta/dev-sweep.git", from: "1.0.0"),
         .package(url: "https://github.com/rexcosta/firebase-wrapper.git", from: "1.0.0"),
         .package(url: "https://github.com/rexcosta/jira-wrapper.git", from: "1.1.0"),
-        .package(url: "https://github.com/rexcosta/mobile-emulators.git", revision: "d47410fd6f32ab3a854a3b6c81c57276c46cdc74"),
+        .package(url: "https://github.com/rexcosta/mobile-emulators.git", from: "1.0.0"),
     ],
     targets: [
         .target(name: "DashboardCore", dependencies: [
