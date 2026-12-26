@@ -1,5 +1,6 @@
 import CleanupFeature
 import DashboardCore
+import FirebaseFeature
 import SwiftUI
 
 /// Refresh in the View menu: the news, the scan, the crashes, Jira or the emulators when their window is in front, and GitHub otherwise.

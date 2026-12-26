@@ -1,5 +1,5 @@
 import Charts
-import DashboardCore
+import Shared
 import SwiftUI
 
 /// A bar for each part of the time. The last one is lighter, because its part isn't over. One that couldn't be read is a question

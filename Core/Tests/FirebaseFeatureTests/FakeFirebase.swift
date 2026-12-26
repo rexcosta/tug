@@ -1,5 +1,5 @@
 import Foundation
-@testable import DashboardCore
+@testable import FirebaseFeature
 
 /// Answers in place of `firebase`, and records what it was asked. Without other orders, an app has one event in each hour.
 final class FakeFirebase: Firebase.AccountClient, Firebase.ProjectsClient, Firebase.AppsClient, Firebase.CrashlyticsClient, @unchecked Sendable {

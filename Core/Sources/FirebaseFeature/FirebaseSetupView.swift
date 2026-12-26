@@ -1,4 +1,4 @@
-import DashboardCore
+import Shared
 import SwiftUI
 
 /// Shown instead of the projects until `firebase` can read them: first to install or update it, then to log in.

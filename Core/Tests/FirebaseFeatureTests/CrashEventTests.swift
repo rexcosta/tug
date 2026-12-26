@@ -1,6 +1,7 @@
 import Foundation
 import Testing
-@testable import DashboardCore
+import TestSupport
+@testable import FirebaseFeature
 
 @Suite struct CrashEventTests {
     private typealias StackTrace = Firebase.CrashEvent.StackTrace

@@ -1,5 +1,5 @@
 import AppKit
-import DashboardCore
+import Shared
 import SwiftUI
 
 /// The crashes of an app: the numbers on top, the chart, the versions and the issues.

@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import Shared
 
 /// The Firebase projects of the person, and the crashes of the selected app. It reads only what the open window shows, and keeps
 /// what it read in memory only. It changes nothing in Firebase, but the first read of a project can turn on an API there: so Tug

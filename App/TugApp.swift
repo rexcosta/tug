@@ -1,5 +1,6 @@
 import CleanupFeature
 import DashboardCore
+import FirebaseFeature
 import NotesFeature
 import SwiftUI
 
@@ -80,9 +81,9 @@ struct TugApp: App {
         }
         .defaultSize(width: 860, height: 560)
 
-        Window("Firebase", id: "firebase") {
-            FirebaseWindow()
-                .environment(delegate.firebase)
+        Window("Firebase", id: FirebaseWindow.id) {
+            FirebaseWindow(firebase: delegate.firebase)
+                .attachesWindowOpener()
                 .environment(delegate.windows)
                 .frame(minWidth: 720, minHeight: 440)
         }

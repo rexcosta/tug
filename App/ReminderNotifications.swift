@@ -1,6 +1,7 @@
 import AppKit
 import CleanupFeature
 import DashboardCore
+import FirebaseFeature
 import NotesFeature
 import UserNotifications
 

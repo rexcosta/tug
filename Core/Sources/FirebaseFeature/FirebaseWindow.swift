@@ -1,13 +1,17 @@
 import AppKit
-import DashboardCore
+import Shared
 import SwiftUI
 
 /// The Firebase projects of the person, and the crashes of the selected one. It needs no GitHub, so it works while the dashboard
 /// shows the setup steps.
-struct FirebaseWindow: View {
-    @Environment(FirebaseStore.self) private var firebase
+public struct FirebaseWindow: View {
+    public static let id = "firebase"
 
-    var body: some View {
+    let firebase: FirebaseStore
+
+    public init(firebase: FirebaseStore) { self.firebase = firebase }
+
+    public var body: some View {
         Group {
             if let problem = firebase.setupProblem {
                 FirebaseSetupView(problem: problem)
@@ -23,7 +27,6 @@ struct FirebaseWindow: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle(firebase.selectedProject?.title ?? "Firebase")
         .navigationSubtitle(firebase.dashboard.map { "Updated \(clockTime($0.readAt))" } ?? "")
-        .attachesWindowOpener()
         // Tells ⌘R that this window is in front.
         .focusedSceneValue(firebase)
         .task(id: firebase.readTrigger) { await firebase.read() }
@@ -43,6 +46,7 @@ struct FirebaseWindow: View {
                 .help("Refresh (⌘R)")
             }
         }
+        .environment(firebase)
     }
 }
 

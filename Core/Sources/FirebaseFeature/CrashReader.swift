@@ -1,4 +1,5 @@
 import Foundation
+import Shared
 
 /// Asks Crashlytics for what the Firebase window shows. Each function runs `firebase` once, and `summary` up to twice.
 struct CrashReader: Sendable {

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
-@testable import DashboardCore
+import TestSupport
+@testable import FirebaseFeature
 
 @MainActor @Suite struct FirebaseCrashesTests {
     private let setup = FirebaseSetup()

@@ -1,5 +1,5 @@
 import AppKit
-import DashboardCore
+import Shared
 import SwiftUI
 
 /// The page of an issue: how often and where it happens, and its latest events.

@@ -1,5 +1,6 @@
 import CleanupFeature
 import DashboardCore
+import FirebaseFeature
 import NotesFeature
 import SwiftUI
 
@@ -88,7 +89,7 @@ private struct DashboardView: View {
                 .help("Cleanup (⇧⌘K)")
             }
             ToolbarItem(placement: .primaryAction) {
-                Button { openWindow(id: "firebase") } label: {
+                Button { openWindow(id: FirebaseWindow.id) } label: {
                     Label("Firebase", systemImage: "flame")
                 }
                 .help("Firebase (⇧⌘F)")

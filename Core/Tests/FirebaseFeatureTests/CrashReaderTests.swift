@@ -1,6 +1,7 @@
 import Foundation
 import Testing
-@testable import DashboardCore
+import TestSupport
+@testable import FirebaseFeature
 
 @Suite struct CrashReaderTests {
     private let firebase = FakeFirebase()
