@@ -1084,3 +1084,29 @@ final class Trash: @unchecked Sendable {
         await until { !store.isRecording }
     }
 }
+
+/// Lists the emulators and simulators of this Mac, and starts, stops and captures nothing:
+/// LIVE_EMULATORS=1 swift test --filter LiveEmulatorTests
+/// It prints numbers and no names. When the server of `adb` isn't running, this starts it, and the server goes on.
+@MainActor @Suite(.timeLimit(.minutes(5))) struct LiveEmulatorTests {
+    nonisolated static let isOn = ProcessInfo.processInfo.environment["LIVE_EMULATORS"] != nil
+
+    @Test(.enabled(if: isOn)) func thisMacFillsTheList() async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = EmulatorStore(
+            tools: .onThisMac, folder: CaptureFolder(url: folder), defaults: MemoryDefaults(), timeZone: .current, showSimulator: { _ in },
+            now: Date.init, wait: { try? await Task.sleep(for: $0) }
+        )
+        let time = await ContinuousClock().measure { await store.read() }
+        let (canRead, devices) = (store.problem == nil, store.running + store.groups.flatMap(\.devices))
+        #expect(canRead)
+        for platform in Device.Platform.allCases {
+            let count = devices.count { $0.id.platform == platform }
+            let isMissing = store.gaps.contains(.notInstalled(platform)), isEmpty = store.gaps.contains(.empty(platform))
+            #expect((count == 0) == (isMissing || isEmpty))
+            print("live \(platform):", isMissing ? "not installed" : "\(count) devices")
+        }
+        print("live:", store.runningCount, "running, read in", time)
+    }
+}
