@@ -12,11 +12,11 @@ public final class NoteStore {
         URL.applicationSupportDirectory.appending(path: "Tug/Notes", directoryHint: .isDirectory)
     }
 
-    public nonisolated static func noteFile(of id: Note.ID, in folder: URL) -> URL {
+    nonisolated static func noteFile(of id: Note.ID, in folder: URL) -> URL {
         folder.appending(path: id.uuidString, directoryHint: .isDirectory).appending(path: "note.json", directoryHint: .notDirectory)
     }
 
-    public nonisolated static func attachmentFile(_ fileName: String, of id: Note.ID, in folder: URL) -> URL {
+    nonisolated static func attachmentFile(_ fileName: String, of id: Note.ID, in folder: URL) -> URL {
         folder.appending(path: id.uuidString, directoryHint: .isDirectory)
             .appending(path: "attachments", directoryHint: .isDirectory)
             .appending(path: fileName, directoryHint: .notDirectory)
@@ -24,31 +24,31 @@ public final class NoteStore {
 
     /// A file that could not be attached, named as the person knows it, and why.
     public struct CopyFailure: Equatable, Sendable {
-        public var fileName: String
-        public var reason: String
+        var fileName: String
+        var reason: String
 
-        public init(fileName: String, reason: String) {
+        init(fileName: String, reason: String) {
             self.fileName = fileName
             self.reason = reason
         }
     }
 
-    public let folder: URL
+    let folder: URL
     /// The note changed last first.
-    public private(set) var notes: [Note] = []
-    public private(set) var selection: Set<Note.ID> = []
-    public var search = ""
+    private(set) var notes: [Note] = []
+    private(set) var selection: Set<Note.ID> = []
+    var search = ""
     /// Notes whose `note.json` could not be read. Their folders stay as they are, and Tug never writes them.
-    public private(set) var unreadableCount = 0
+    private(set) var unreadableCount = 0
     /// Why the last save or delete failed.
-    public var saveError: String?
+    var saveError: String?
     /// The name of a note that a reminder asked for, and that is gone.
-    public var notFound: String?
+    var notFound: String?
     /// How many groups of files are still being copied into each note. The store keeps it, and not the
     /// view, because the person may select another note while large files copy.
-    public private(set) var copying: [Note.ID: Int] = [:]
+    private(set) var copying: [Note.ID: Int] = [:]
     /// The files that could not be attached to each note, until the window has shown them.
-    public var copyFailures: [Note.ID: [CopyFailure]] = [:]
+    var copyFailures: [Note.ID: [CopyFailure]] = [:]
 
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let saveDelay: Duration
@@ -74,7 +74,7 @@ public final class NoteStore {
     // MARK: What shows
 
     /// The notes that match the search, the note changed last first.
-    public var shown: [Note] { notes.filter { $0.matches(search) } }
+    var shown: [Note] { notes.filter { $0.matches(search) } }
 
     public func note(_ id: Note.ID) -> Note? { notes.first { $0.id == id } }
 
@@ -93,7 +93,7 @@ public final class NoteStore {
     }
 
     /// Changes the text of a note. It is saved after `saveDelay`, or at the next `flush()`.
-    public func setText(_ text: String, of id: Note.ID) {
+    func setText(_ text: String, of id: Note.ID) {
         guard let index = notes.firstIndex(where: { $0.id == id }), notes[index].text != text else { return }
         notes[index].text = text
         notes[index].changedAt = wholeSeconds(now())
@@ -119,7 +119,7 @@ public final class NoteStore {
     }
 
     /// Selects these notes, and saves. The empty notes that lose the selection are deleted.
-    public func select(_ ids: Set<Note.ID>) {
+    func select(_ ids: Set<Note.ID>) {
         let left = selection.subtracting(ids)
         selection = ids
         flush()
@@ -127,13 +127,13 @@ public final class NoteStore {
     }
 
     /// For when the window closes: saves, and deletes the selected notes that are empty.
-    public func leave() {
+    func leave() {
         flush()
         deleteEmpty(selection)
     }
 
     /// Deletes notes and their folders, then tells `onDelete`.
-    public func delete(_ ids: Set<Note.ID>) {
+    func delete(_ ids: Set<Note.ID>) {
         guard !ids.isEmpty else { return }
         notes.removeAll { ids.contains($0.id) }
         selection.subtract(ids)
@@ -163,7 +163,7 @@ public final class NoteStore {
 
     // MARK: Attachments
 
-    public func url(of attachment: NoteAttachment, in id: Note.ID) -> URL {
+    func url(of attachment: NoteAttachment, in id: Note.ID) -> URL {
         Self.attachmentFile(attachment.fileName, of: id, in: folder)
     }
 
@@ -230,7 +230,7 @@ public final class NoteStore {
     }
 
     /// Takes an attachment out of the note, saves the note, then deletes the copy.
-    public func removeAttachment(_ attachmentID: NoteAttachment.ID, from id: Note.ID) {
+    func removeAttachment(_ attachmentID: NoteAttachment.ID, from id: Note.ID) {
         guard let index = notes.firstIndex(where: { $0.id == id }),
             let position = notes[index].attachments.firstIndex(where: { $0.id == attachmentID })
         else { return }

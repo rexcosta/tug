@@ -2,14 +2,14 @@ import Foundation
 import Shared
 
 /// A file attached to a note: a copy in the note's `attachments` folder.
-public struct NoteAttachment: Codable, Hashable, Identifiable, Sendable {
-    public var id: UUID
+struct NoteAttachment: Codable, Hashable, Identifiable, Sendable {
+    var id: UUID
     /// The name of the copy in the note's `attachments` folder.
-    public var fileName: String
-    public var size: Int64
-    public var addedAt: Date
+    var fileName: String
+    var size: Int64
+    var addedAt: Date
 
-    public init(id: UUID = UUID(), fileName: String, size: Int64, addedAt: Date) {
+    init(id: UUID = UUID(), fileName: String, size: Int64, addedAt: Date) {
         self.id = id
         self.fileName = fileName
         self.size = size
@@ -20,21 +20,21 @@ public struct NoteAttachment: Codable, Hashable, Identifiable, Sendable {
 /// Text that the person keeps in Tug, with files attached to it. Saved as `note.json` in a folder of its own.
 public struct Note: Codable, Hashable, Identifiable, Sendable {
     /// The version of `note.json` that this Tug writes.
-    public static let format = 1
+    static let format = 1
 
     /// A `note.json` that a later Tug wrote. This Tug neither reads nor writes it.
-    public struct NewerFormat: Error, Equatable {
-        public let format: Int
+    struct NewerFormat: Error, Equatable {
+        let format: Int
     }
 
     public var id: UUID
-    public var text: String
-    public var createdAt: Date
-    public var changedAt: Date
+    var text: String
+    var createdAt: Date
+    var changedAt: Date
     /// In the order they were added.
-    public var attachments: [NoteAttachment]
+    var attachments: [NoteAttachment]
 
-    public init(id: UUID = UUID(), text: String = "", createdAt: Date, changedAt: Date? = nil, attachments: [NoteAttachment] = []) {
+    init(id: UUID = UUID(), text: String = "", createdAt: Date, changedAt: Date? = nil, attachments: [NoteAttachment] = []) {
         self.id = id
         self.text = text
         self.createdAt = createdAt
@@ -51,10 +51,10 @@ public struct Note: Codable, Hashable, Identifiable, Sendable {
     }
 
     /// No text but spaces, and no attachments: such a note is deleted when the person leaves it.
-    public var isEmpty: Bool { text.isBlank && attachments.isEmpty }
+    var isEmpty: Bool { text.isBlank && attachments.isEmpty }
 
     /// Whether the text holds every word of the search, with case and accents ignored.
-    public func matches(_ search: String) -> Bool {
+    func matches(_ search: String) -> Bool {
         search.split(whereSeparator: \.isWhitespace).allSatisfy { text.localizedStandardContains($0) }
     }
 
@@ -87,14 +87,14 @@ public struct Note: Codable, Hashable, Identifiable, Sendable {
     }
 
     /// The note in a `note.json`. Throws `NewerFormat` for a file of a later Tug.
-    public static func decode(_ data: Data) throws -> Note {
+    static func decode(_ data: Data) throws -> Note {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         return try decoder.decode(Note.self, from: data)
     }
 
     /// The contents of its `note.json`, readable by people too.
-    public func encoded() throws -> Data {
+    func encoded() throws -> Data {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -103,5 +103,5 @@ public struct Note: Codable, Hashable, Identifiable, Sendable {
 }
 
 extension ReminderSubject {
-    public init(_ note: Note) { self.init(note: note.id, title: note.title) }
+    init(_ note: Note) { self.init(note: note.id, title: note.title) }
 }
