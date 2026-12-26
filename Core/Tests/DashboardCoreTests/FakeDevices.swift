@@ -73,16 +73,24 @@ class FakeTool<Failure: Error>: @unchecked Sendable {
 /// Answers in place of Android or Xcode. `start` and `stop` change its devices, as they do for real.
 final class FakeTools: FakeTool<DeviceError>, DeviceTools, @unchecked Sendable {
     /// How a video comes out when its recording ends.
-    enum VideoEnd {
-        case whole, broken
-        /// The device went off or started again. The video is whole until then, and the tool says an error.
-        case early(DeviceError)
+    struct VideoEnd {
+        var content = FakeRecording.wholeVideo
+        /// What the tool says all the same.
+        var error: DeviceError?
+
+        static let whole = Self(), broken = Self(content: Data("start".utf8))
+        /// The device went off or started again, and the video is whole until then.
+        static func early(_ error: DeviceError) -> Self { Self(error: error) }
     }
 
     let png: Data
     var videoEnd = VideoEnd.whole
     /// Where the videos went first, also of those that didn't start.
     private(set) var videoFiles: [URL] = []
+    /// How many recordings someone still holds. When nobody holds a real one any more, its video is deleted from the emulator.
+    var heldRecordings: Int { locked { recordings.count { $0.recording != nil } } }
+    private struct Started { weak var recording: FakeRecording? }
+    private var recordings: [Started] = []
     private var devicesNow: [Device]
     private var isThere = true
 
@@ -125,23 +133,32 @@ final class FakeTools: FakeTool<DeviceError>, DeviceTools, @unchecked Sendable {
         locked { videoFiles.append(file) }
         try await answer("record \(screen)", of: id.name) {}
         try! Data("start".utf8).write(to: file)
-        return FakeRecording(tools: self, device: id, file: file)
+        let recording = FakeRecording(tools: self, device: id, file: file)
+        locked { recordings.append(Started(recording: recording)) }
+        return recording
     }
 }
 
-/// Its video is whole once `stop` has returned.
-struct FakeRecording: DeviceRecording {
+/// Its video is at its place once `stop` has returned. Before that, and after a failure, there is a file that doesn't play.
+final class FakeRecording: DeviceRecording {
     static let wholeVideo = Data("start and end".utf8)
 
-    let tools: FakeTools
-    let device: Device.ID
-    let file: URL
+    private let tools: FakeTools
+    private let device: Device.ID
+    private let file: URL
+
+    init(tools: FakeTools, device: Device.ID, file: URL) {
+        self.tools = tools
+        self.device = device
+        self.file = file
+    }
+
+    var staysOnDevice: Bool { device.platform == .android }
 
     func stop() async throws(DeviceError) {
         try await tools.answer("end", of: device.name) {}
-        if case .broken = tools.videoEnd { return }
-        try! Self.wholeVideo.write(to: file)
-        if case .early(let error) = tools.videoEnd { throw error }
+        try! tools.videoEnd.content.write(to: file)
+        if let error = tools.videoEnd.error { throw error }
     }
 }
 

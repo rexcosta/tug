@@ -28,10 +28,11 @@ struct DeviceView: View {
                     }
                     // The captures may say the same already.
                     if let message = emulators.message(of: device.id), message != emulators.capturesProblem {
+                        let view = MessageView(message: message, device: device.id)
                         // An emulator can say a lot. The captures keep half of the room.
                         ViewThatFits(in: .vertical) {
-                            MessageView(message: message)
-                            ScrollView { MessageView(message: message).frame(maxWidth: .infinity, alignment: .leading) }
+                            view
+                            ScrollView { view.frame(maxWidth: .infinity, alignment: .leading) }
                         }
                     }
                     CapturesView(title: "Its Captures", captures: emulators.captures?.filter { $0.isOf(device) } ?? [], showsDevices: false)
@@ -227,7 +228,10 @@ struct DeviceStateLabel: View {
 
 /// What went wrong, and what to do about it.
 struct MessageView: View {
+    @Environment(EmulatorStore.self) private var emulators
     let message: EmulatorStore.Message
+    /// Whose message it is. Nil for one about the captures.
+    var device: Device.ID?
 
     var body: some View {
         switch message {
@@ -242,9 +246,25 @@ struct MessageView: View {
         case .videoElsewhere(let file, let reason):
             VStack(alignment: .leading, spacing: 8) {
                 warning("Tug couldn’t move the video to Documents/Tug: \(reason) It’s still in a temporary folder.")
-                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+                let buttons = HStack {
+                    saveAgain
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+                }
+                // Below each other, the second one would be out of sight in a small window.
+                ViewThatFits(in: .horizontal) { buttons; buttons.controlSize(.small) }
+            }
+        case .videoOnEmulator(let reason):
+            VStack(alignment: .leading, spacing: 8) {
+                warning("The video is still on the emulator. It’s lost when that stops, or when you quit Tug. Tug couldn’t copy it: \(reason)")
+                saveAgain
             }
         }
+    }
+
+    private var saveAgain: some View {
+        Button("Try Again") { if let device { Task { await emulators.saveAgain(device) } } }
+            // One at a time: the device records again.
+            .disabled(device.map { emulators.video(of: $0) != nil } ?? true)
     }
 
     private func warning(_ words: String) -> some View {

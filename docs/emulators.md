@@ -65,13 +65,13 @@ You can record several devices at the same time, and take screenshots meanwhile.
 A recording goes on when you close the window. Until it ends, **Emulators** in the toolbar of the main window is red. Tug also ends and saves a video when:
 
 - **you click Stop.** If Tug can't save the video, the device stays on, and Tug says why. Click **Stop** again to stop it anyway.
-- **you quit Tug.** This can take some seconds, at most 30. If Tug can't save a video, it stays open and says why. Quit again to quit anyway.
+- **you quit Tug.** This can take some seconds. If a video isn't saved after 30 seconds, or can't be saved, Tug stays open and says so. Quit again to quit anyway.
 - **an emulator with a system before Android 14 has recorded for 3 minutes.** Android doesn't record longer there.
 - **a simulator goes off,** such as when you stop it in Xcode.
 
 If a simulator starts again while it records, the video ends there. Tug saves it up to that point, and tells you when you stop the recording.
 
-An Android emulator keeps its video until the recording ends. So if you close its window while it records, the video is lost. Use **Stop** in Tug instead.
+An Android emulator keeps its video until Tug has copied it. So if you close its window while it records, the video is lost. Use **Stop** in Tug instead.
 
 ## Captures
 
@@ -104,6 +104,8 @@ To read Android emulators, Tug starts the server of `adb` when it isn't running.
 ## When something goes wrong
 
 - **There is no picture of a simulator:** on a busy Mac, Xcode's tool can take half a minute for one, or not answer at all. Click **Try Again**.
-- **Tug couldn't move a video to Documents/Tug:** the video is complete, but still in a temporary folder. Click **Show in Finder**, and move it to a place of your own.
+- **Tug couldn't move a video to Documents/Tug:** the video is complete, but still in a temporary folder. If you can, do something about the reason, and click **Try Again**. Or click **Show in Finder**, and move the video to a place of your own.
+- **Tug couldn't copy a video from an emulator:** the video is complete, but still on the emulator. Do something about the reason, such as a full disk, and click **Try Again**. When the emulator stops, or when you quit Tug, the video is lost.
+- **macOS can't play a video:** a part of it can be missing. Tug keeps the file in the folder, because another app may be able to play it.
 - **A video is gone after Tug crashed:** Tug saves a video when its recording ends, and a crash leaves no time for that.
 - **macOS asks for your Documents folder again:** it can do that after each new build of Tug.

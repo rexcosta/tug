@@ -15,8 +15,10 @@ public final class EmulatorStore {
         case text(String)
         /// macOS keeps Tug out of Documents.
         case noAccess
-        /// It is complete, but it couldn't be moved to the others.
+        /// It is complete, but it couldn't be moved to the others. `saveAgain` tries again.
         case videoElsewhere(URL, reason: String)
+        /// It couldn't be copied to this Mac. `saveAgain` tries again, until the emulator goes off.
+        case videoOnEmulator(reason: String)
     }
     /// How far a video is, from the press until it is saved.
     public enum Video: Hashable, Sendable { case starting, running(since: Date), saving }
@@ -59,6 +61,18 @@ public final class EmulatorStore {
         /// In a temporary folder of its own, because it isn't complete yet.
         let file: URL
         let startedAt: Date
+        var folder: URL { file.deletingLastPathComponent() }
+    }
+
+    /// A video that Tug couldn't save. As long as Tug holds the recording, a video on an emulator stays there.
+    private struct Unsaved {
+        let device: Device.ID
+        let footage: Footage
+        let message: Message
+
+        var isOnEmulator: Bool { if case .videoOnEmulator = message { true } else { false } }
+        /// With Show in Finder, the person can move it to a place of their own.
+        var wasMoved: Bool { !isOnEmulator && !FileManager.default.fileExists(atPath: footage.file.path) }
     }
 
     private struct Recorder {
@@ -110,6 +124,10 @@ public final class EmulatorStore {
     private var recorders: [Device.ID: Recorder] = [:] {
         didSet { turnReading() }
     }
+    /// Only their messages say where these videos are. So those stay until the video is saved, whatever else the person does.
+    private var unsaved: [Unsaved] = []
+    /// Tug was to quit, and stayed because of a video.
+    private var hasHeldQuit = false
 
     /// When the window opens, Tug chooses what it shows, once each of these has answered. The person can be faster.
     @ObservationIgnored private var unansweredBeforeChoice: Set<Device.Platform>?
@@ -121,6 +139,8 @@ public final class EmulatorStore {
     @ObservationIgnored private lazy var folderPoll = Poll { [wait] in await wait(Self.pause) } read: { [weak self] in await self?.readFolder() }
     /// Tug started them, and they may still show the Apple logo.
     @ObservationIgnored private var justStarted: Set<Device.ID> = []
+    /// How often each device went off. A picture that was asked for before says nothing about now.
+    @ObservationIgnored private var ends: [Device.ID: Int] = [:]
     @ObservationIgnored private var pictureCount = 0
 
     @ObservationIgnored private let tools: [Device.Platform: any DeviceTools]
@@ -211,8 +231,11 @@ public final class EmulatorStore {
         }
     }
 
-    /// Until the person tries again, or has seen it and selects something else.
-    public func message(of id: Device.ID) -> Message? { messages[id] }
+    /// Until the person tries again, or has seen it and selects something else. One about a video that isn't saved stays until it is.
+    public func message(of id: Device.ID) -> Message? {
+        if hasHeldQuit, video(of: id) == .saving { return .text("The video isn’t saved yet, so Tug didn’t quit. If you quit now, it’s lost.") }
+        return messages[id] ?? unsaved.first { $0.device == id }?.message
+    }
 
     private func device(_ id: Device.ID) -> Device? { platforms[id.platform]?.devices?.first { $0.id == id } }
 
@@ -256,6 +279,7 @@ public final class EmulatorStore {
 
     private func noteWhatRuns() {
         let on = devices.map(\.id).filter { state(of: $0) != .off }
+        for id in order where !on.contains(id) { ends[id, default: 0] += 1 }
         order = order.filter(on.contains) + on.filter { !order.contains($0) }
         justStarted.formIntersection(on)
         // What a device showed before it went off says nothing about its next start.
@@ -301,7 +325,7 @@ public final class EmulatorStore {
     /// The device of the last time, or one that runs if that one is off. One with a message stays: nobody has read it yet.
     private func choose() {
         guard chosen != .captures else { return }
-        if case .device(let id) = chosen, messages[id] != nil { return }
+        if case .device(let id) = chosen, message(of: id) != nil { return }
         let last = defaults.string(forKey: Key.lastDevice).flatMap(Device.ID.init).flatMap(device)
         if let last, order.isEmpty || order.contains(last.id) { select(.device(last.id)) } else if let first = order.first { select(.device(first)) }
     }
@@ -364,7 +388,7 @@ public final class EmulatorStore {
         guard let device = device(id), state(of: id) == .running, let tools = tools[id.platform], !screenshots.contains(id) else { return }
         screenshots.insert(id)
         messages[id] = nil
-        let (pressedAt, display) = (now(), Display(device: id, screen: screen(of: id)))
+        let (pressedAt, display, endsBefore) = (now(), Display(device: id, screen: screen(of: id)), ends[id])
         // In a task of its own, so it doesn't end with the window.
         await Task {
             defer { screenshots.remove(id) }
@@ -372,7 +396,7 @@ public final class EmulatorStore {
             if let problem = await prepareFolder() { return messages[id] = problem }
             switch await attempt({ () async throws(DeviceError) in try await tools.screenshot(of: id, display.screen) }) {
             case .success(let png):
-                if state(of: id) != .off { pictures[display] = Picture(png: png, takenAt: now()) }
+                if ends[id] == endsBefore { pictures[display] = Picture(png: png, takenAt: now()) }
                 let name = Capture.name(of: device, at: pressedAt, in: timeZone)
                 let saving = await attempt { () async throws(FolderError) in try await captureFolder.save(png, named: name, madeAt: pressedAt) }
                 if case .failure(let error) = saving { messages[id] = message(for: error) }
@@ -411,6 +435,7 @@ public final class EmulatorStore {
     public func startRecording(_ id: Device.ID) async {
         guard let device = device(id), state(of: id) == .running, let tools = tools[id.platform], recorders[id] == nil else { return }
         messages[id] = nil
+        hasHeldQuit = false
         let screen = screen(of: id)
         // In a task of its own, so it doesn't end with the window.
         let start = Task {
@@ -430,24 +455,39 @@ public final class EmulatorStore {
     /// Returns when the video is in the folder, or when the device has a message.
     public func stopRecording(_ id: Device.ID) async { _ = await endRecording(id) }
 
-    /// For when Tug quits. Returns when all videos are saved, or after 30 seconds. False when one couldn't be saved: its device is selected
-    /// then, because after the quit nobody could read why.
+    /// Tries once more with a video that couldn't be saved. Returns when it is in the folder, or when the device has a message again.
+    public func saveAgain(_ id: Device.ID) async {
+        guard recorders[id] == nil, let index = unsaved.firstIndex(where: { $0.device == id }) else { return }
+        let footage = unsaved.remove(at: index).footage
+        recorders[id] = Recorder(video: .saving, start: Task { footage })
+        _ = await endRecording(id)
+    }
+
+    /// Whether a video is lost when Tug quits now. Tug stays only once for it: the next quit goes, unless there is a new video.
+    public var holdsQuit: Bool { !hasHeldQuit && (isRecording || !unsaved.isEmpty) }
+
+    /// For when Tug quits. Returns when all videos are saved, or after 30 seconds. False when one isn't: its device is selected then, because
+    /// after the quit nobody could read why.
     public func finishRecordings() async -> Bool {
-        let ends = recorders.keys.map { id in (id, Task { await endRecording(id) }) }
-        guard !ends.isEmpty else { return true }
-        let (unsaved, over) = AsyncStream.makeStream(of: Device.ID.self)
-        Task {
-            for (id, end) in ends { if await !end.value { over.yield(id) } }
-            over.finish()
-        }
-        let waiting = Task {
+        let ids = Array(recorders.keys)
+        let (results, result) = AsyncStream.makeStream(of: (id: Device.ID, isSaved: Bool).self)
+        // Each for itself, so a slow one hides no other.
+        for id in ids { Task { result.yield((id, await endRecording(id))) } }
+        let limit = Task {
             await wait(Self.longestQuit)
-            over.finish()
+            result.finish()
         }
-        var first: Device.ID?
-        for await id in unsaved { first = first ?? id }
-        waiting.cancel()
-        guard let first else { return true }
+        var ended = results.makeAsyncIterator()
+        var (open, failed) = (ids.count, [Device.ID]())
+        while open > 0, let next = await ended.next() {
+            open -= 1
+            if !next.isSaved { failed.append(next.id) }
+        }
+        limit.cancel()
+        // One that is still starting has recorded nothing.
+        let unfinished = recorders.first { $0.value.video != .starting }?.key
+        guard let first = failed.first ?? unsaved.first?.device ?? unfinished else { return true }
+        hasHeldQuit = true
         select(.device(first))
         return false
     }
@@ -500,32 +540,50 @@ public final class EmulatorStore {
         messages[id] = .text("Before Android 14, a recording ends after 3 minutes. The video is saved.")
     }
 
-    /// False when it is lost, or can't be moved. Then it stays where it is.
+    /// False when it isn't in the folder, or doesn't play there. Whatever there is of a video is kept.
     private func save(_ footage: Footage, of id: Device.ID) async -> Bool {
-        let folder = footage.file.deletingLastPathComponent()
+        let file = footage.file
         let ending = await attempt { () async throws(DeviceError) in try await footage.recording.stop() }
-        // The tool alone doesn't tell: after a restart of the device, it says an error, and there is a whole video of the time before.
-        guard await plays(footage.file) else {
-            try? FileManager.default.removeItem(at: folder)
-            let reason = if case .failure(let error) = ending { words(for: error, id.platform) } else { "It doesn’t play." }
-            messages[id] = .text(reason.map { "The video is lost: \($0)" } ?? "The video is lost.")
-            return false
+        let reason: String? = if case .failure(let error) = ending { words(for: error, id.platform) ?? "Cancelled" } else { nil }
+
+        if let reason, footage.recording.staysOnDevice {
+            // On this Mac is only a part of it, or nothing.
+            if state(of: id) == .off { return lose(footage, of: id, "The emulator went off before Tug could copy it.") }
+            return keep(footage, of: id, .videoOnEmulator(reason: reason))
         }
-        let name = footage.file.deletingPathExtension().lastPathComponent
+        let size = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.size] as? Int ?? 0
+        guard size > 0 else { return lose(footage, of: id, reason ?? "It’s empty.") }
+
+        let canPlay = await plays(file)
         let moving = await attempt { () async throws(FolderError) in
             // The person may have deleted the folder meanwhile.
             try await captureFolder.prepare()
-            _ = try await captureFolder.take(footage.file, named: name, madeAt: footage.startedAt)
+            _ = try await captureFolder.take(file, named: file.deletingPathExtension().lastPathComponent, madeAt: footage.startedAt)
         }
         switch moving {
-        case .success:
-            try? FileManager.default.removeItem(at: folder)
-            // It said "Recording" until now. When the device is off, everyone sees why.
-            if case .failure = ending, state(of: id) == .running { messages[id] = .text("The recording ended early. The video is saved up to that point.") }
-            return true
-        case .failure(.noAccess): messages[id] = .videoElsewhere(footage.file, reason: "macOS doesn’t let Tug save there.")
-        case .failure(.failed(let words)): messages[id] = .videoElsewhere(footage.file, reason: words)
+        case .success: try? FileManager.default.removeItem(at: footage.folder)
+        case .failure(.noAccess): return keep(footage, of: id, .videoElsewhere(file, reason: "macOS doesn’t let Tug save there."))
+        case .failure(.failed(let words)): return keep(footage, of: id, .videoElsewhere(file, reason: words))
         }
+        if !canPlay {
+            messages[id] = .text(["The video is in the folder, but macOS can’t play it.", reason].compactMap { $0 }.joined(separator: " "))
+        } else if reason != nil, state(of: id) == .running {
+            // It said "Recording" until now. When the device is off, everyone sees why.
+            messages[id] = .text("The recording ended early. The video is saved up to that point.")
+        }
+        return canPlay
+    }
+
+    /// For `saveAgain`. False, because it isn't saved.
+    private func keep(_ footage: Footage, of id: Device.ID, _ message: Message) -> Bool {
+        messages[id] = nil
+        unsaved.append(Unsaved(device: id, footage: footage, message: message))
+        return false
+    }
+
+    private func lose(_ footage: Footage, of id: Device.ID, _ reason: String) -> Bool {
+        try? FileManager.default.removeItem(at: footage.folder)
+        messages[id] = .text("The video is lost: \(reason)")
         return false
     }
 
@@ -542,6 +600,7 @@ public final class EmulatorStore {
 
     /// Tug keeps no other list, so what the person renames or deletes in Finder changes here too.
     private func readFolder() async {
+        if unsaved.contains(where: \.wasMoved) { unsaved.removeAll(where: \.wasMoved) }
         guard defaults.bool(forKey: Key.hasCaptureFolder) else { return }
         switch await attempt({ () async throws(FolderError) in try await captureFolder.captures() }) {
         case .success(let files):
@@ -616,7 +675,12 @@ public final class EmulatorStore {
         guard platforms[platform]?.round == round else { return }
 
         switch result {
-        case .success(let devices): platforms[platform] = PlatformState(isInstalled: true, devices: devices, readAt: readAt, round: round)
+        case .success(let devices):
+            // One that was deleted somewhere else stays while there is something to say about it, such as that its video is lost.
+            var gone = (platforms[platform]?.devices ?? []).filter { old in !devices.contains { $0.id == old.id } }
+            gone.removeAll { recorders[$0.id] == nil && message(of: $0.id) == nil }
+            for index in gone.indices { gone[index].power = .off }
+            platforms[platform] = PlatformState(isInstalled: true, devices: devices + gone, readAt: readAt, round: round)
         case .failure(.notInstalled): platforms[platform] = PlatformState(isInstalled: false, round: round)
         case .failure(let error):
             platforms[platform]?.isInstalled = true
@@ -625,6 +689,10 @@ public final class EmulatorStore {
         noteWhatRuns()
         // Closed or deleted somewhere else. What there is of its video can still be saved.
         for id in recorders.keys where id.platform == platform && state(of: id) != .running { Task { await endRecording(id) } }
+        // A last try, also because `adb` can lose an emulator for a moment.
+        for video in unsaved where video.isOnEmulator && video.device.platform == platform && state(of: video.device) == .off {
+            Task { await saveAgain(video.device) }
+        }
 
         guard opening == openings else { return }
         unansweredBeforeChoice?.remove(platform)

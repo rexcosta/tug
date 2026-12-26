@@ -63,6 +63,7 @@ import Testing
         let recording = try await tools.startRecording(of: Device.iPhoneDuo.id, .inner, to: file)
         try await recording.stop()
         #expect(fake.calls == ["record inner h264", "stop recording"] && FileManager.default.fileExists(atPath: file.path))
+        #expect(!recording.staysOnDevice)
     }
 
     /// `simctl` completes the movie when the simulator goes off, but calls it an error. The store looks whether it plays.
@@ -92,8 +93,8 @@ import Testing
     private var file: URL { get throws { try temporaryFolder().appending(path: "video.mp4") } }
 
     /// `patience` is short, because some tests wait for its end.
-    private func makeTools() -> AndroidTools {
-        AndroidTools(devices: fake, emulators: fake, screen: fake, isInstalled: { true }, patience: .milliseconds(1))
+    private func makeTools(pause: Duration = .milliseconds(1)) -> AndroidTools {
+        AndroidTools(devices: fake, emulators: fake, screen: fake, isInstalled: { true }, patience: .milliseconds(1), pause: pause)
     }
 
     private func avd(_ name: String, _ emulator: Android.Device? = nil, called displayName: String? = nil, api: Int? = 36) -> Android.VirtualDevice {
@@ -179,24 +180,21 @@ import Testing
 
     /// Until it is copied, the video is on the emulator.
     @Test func aVideoIsCopiedAtTheThirdTry() async throws {
-        let tools = makeTools()
+        let tools = makeTools(pause: .milliseconds(50))
         try await tools.start(id)
         let recording = try await tools.startRecording(of: id, .outer, to: file)
+        #expect(recording.staysOnDevice)
 
-        fake.failures = ["stop recording": .timedOut]
+        // Gone for a moment, as when the server of `adb` starts again. Three tries at once would be over before it is back.
+        fake.failures = ["stop recording": .notFound]
         fake.beforeAnswer = { [fake] _ in if fake.count("stop recording") == 3 { fake.failures = [:] } }
-        try await recording.stop()
-        #expect(fake.count("stop recording") == 3)
+        let time = try await ContinuousClock().measure { try await recording.stop() }
+        #expect(fake.count("stop recording") == 3 && time >= .milliseconds(100))
 
         fake.beforeAnswer = { _ in }
         fake.failures = ["stop recording": .timedOut]
         await #expect(throws: DeviceError.failed("The device took too long to answer")) { try await recording.stop() }
         #expect(fake.count("stop recording") == 6)
-
-        // The emulator is gone, and the video with it.
-        fake.failures = ["stop recording": .notFound]
-        await #expect(throws: DeviceError.failed("Not found")) { try await recording.stop() }
-        #expect(fake.count("stop recording") == 7)
     }
 
     @Test func withoutAnEmulatorTheToolsAreMissing() async {

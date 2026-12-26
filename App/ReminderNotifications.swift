@@ -88,10 +88,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     let windows = WindowOpener()
     let exporter = NoteExporter()
 
-    /// A video ends with Tug, so it is saved first. macOS waits, also at logout. When one can't be saved, Tug stays and says why, and the
-    /// next time it quits.
+    /// A video ends with Tug, so it is saved first. macOS waits, also at logout. When one can't be saved in time, Tug stays and says why,
+    /// and the next time it quits.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard emulators.isRecording else { return .terminateNow }
+        guard emulators.holdsQuit else { return .terminateNow }
         Task {
             let areSaved = await emulators.finishRecordings()
             sender.reply(toApplicationShouldTerminate: areSaved)

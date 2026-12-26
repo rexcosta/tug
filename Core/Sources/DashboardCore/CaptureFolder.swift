@@ -17,7 +17,7 @@ public struct Capture: Hashable, Identifiable, Sendable {
     /// "iPhone 18 Pro (iOS 27.2)", when Tug named the file. The person can have added words at the end.
     public var source: String? { name.wholeMatch(of: /(.+) \d{4}-\d\d-\d\d at \d\d\.\d\d\.\d\d(?: .*)?/).map { String($0.1) } }
 
-    /// Whether a video is whole. A tool that was killed leaves only the start of one.
+    /// Whether macOS can play a video. It can't when only a part of it is there.
     static func plays(_ video: URL) async -> Bool { (try? await AVURLAsset(url: video).load(.isPlayable)) == true }
 
     /// Two devices with the same name and the same system share their captures.

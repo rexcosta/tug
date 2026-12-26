@@ -10,10 +10,13 @@ public enum DeviceError: Error, Equatable, Sendable {
     case failed(String)
 }
 
-/// A recording that runs. Keep it until `stop()`: without one, there is no video.
+/// A recording that runs. Keep it until the video is saved: when nobody holds it any more, a video on an emulator is deleted.
 protocol DeviceRecording: Sendable {
-    /// Ends it, and returns when the video is at its place on this Mac. After an error, there can be a whole video too: of a simulator that
-    /// went off or started again, it has what came before.
+    /// Whether the video is on the device until `stop()` has copied it. After an error, it is still there, and `stop()` can try again.
+    /// Otherwise it is on this Mac from the start, and also after an error: of a simulator that went off or started again, it has what came
+    /// before.
+    var staysOnDevice: Bool { get }
+    /// Ends it, and returns when the video is at its place on this Mac.
     func stop() async throws(DeviceError)
 }
 
@@ -76,6 +79,7 @@ struct SimulatorTools: DeviceTools {
 
 private struct SimulatorRecording: DeviceRecording {
     let recording: any Simulator.Recording
+    var staysOnDevice: Bool { false }
 
     func stop() async throws(DeviceError) { try await run { () async throws(Simulator.Error) in try await recording.stop() } }
 }
@@ -143,18 +147,21 @@ actor AndroidTools: DeviceTools {
     private nonisolated let looksInstalled: @Sendable () -> Bool
     /// How long a reading waits for an answer from Android.
     private let patience: Duration
+    /// Between two tries to copy a video.
+    private let pause: Duration
     /// By the name of the AVD.
     private var runs: [String: Run] = [:]
 
     init(
         devices: any Android.DevicesClient, emulators: any Android.EmulatorsClient, screen: any Android.ScreenClient,
-        isInstalled: @escaping @Sendable () -> Bool, patience: Duration = .seconds(1)
+        isInstalled: @escaping @Sendable () -> Bool, patience: Duration = .seconds(1), pause: Duration = .seconds(2)
     ) {
         devicesClient = devices
         self.emulators = emulators
         self.screen = screen
         looksInstalled = isInstalled
         self.patience = patience
+        self.pause = pause
     }
 
     nonisolated var isInstalled: Bool { looksInstalled() }
@@ -219,9 +226,10 @@ actor AndroidTools: DeviceTools {
 
     func startRecording(of id: Device.ID, _: Device.Screen, to file: URL) async throws(DeviceError) -> any DeviceRecording {
         let emulator = try emulator(of: id)
-        return AndroidRecording(recording: try await run { [screen] () async throws(Android.Error) -> any Android.Recording in
+        let recording = try await run { [screen] () async throws(Android.Error) -> any Android.Recording in
             try await screen.startRecording(of: emulator, to: file)
-        })
+        }
+        return AndroidRecording(recording: recording, pause: pause)
     }
 
     private func emulator(of id: Device.ID) throws(DeviceError) -> Android.Device {
@@ -233,14 +241,17 @@ actor AndroidTools: DeviceTools {
 private struct AndroidRecording: DeviceRecording {
     private static let mostTries = 3
     let recording: any Android.Recording
+    let pause: Duration
+    var staysOnDevice: Bool { true }
 
     func stop() async throws(DeviceError) {
         for attempt in 1... {
             do throws(Android.Error) {
                 return try await recording.stop()
             } catch {
-                // After any other error, the video is still on the emulator.
-                if attempt == Self.mostTries || error == .notFound || error == .cancelled { throw DeviceError(error) }
+                if attempt == Self.mostTries || error == .cancelled { throw DeviceError(error) }
+                // `adb` can lose an emulator for a moment, such as when its server starts again.
+                try? await Task.sleep(for: pause)
             }
         }
     }
