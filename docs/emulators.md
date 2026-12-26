@@ -65,9 +65,11 @@ You can record several devices at the same time, and take screenshots meanwhile.
 A recording goes on when you close the window. Until it ends, **Emulators** in the toolbar of the main window is red. Tug also ends and saves a video when:
 
 - **you click Stop.** If Tug can't save the video, the device stays on, and Tug says why. Click **Stop** again to stop it anyway.
-- **you quit Tug.** This can take some seconds, at most 30.
+- **you quit Tug.** This can take some seconds, at most 30. If Tug can't save a video, it stays open and says why. Quit again to quit anyway.
 - **an emulator with a system before Android 14 has recorded for 3 minutes.** Android doesn't record longer there.
 - **a simulator goes off,** such as when you stop it in Xcode.
+
+If a simulator starts again while it records, the video ends there. Tug saves it up to that point, and tells you when you stop the recording.
 
 An Android emulator keeps its video until the recording ends. So if you close its window while it records, the video is lost. Use **Stop** in Tug instead.
 

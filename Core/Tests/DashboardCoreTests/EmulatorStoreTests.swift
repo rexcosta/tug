@@ -26,7 +26,7 @@ import Testing
         EmulatorStore(
             tools: [.android: android, .iOS: apple], folder: CaptureFolder(url: folder) { [trash] in try trash.take($0) }, defaults: defaults,
             timeZone: TimeZone(identifier: "Europe/Lisbon")!, showSimulator: { [weak self] in self?.shown.append($0) },
-            now: { [clock] in clock.now }, wait: { [pauses] in await pauses.wait($0) }
+            plays: { (try? Data(contentsOf: $0)) == FakeRecording.wholeVideo }, now: { [clock] in clock.now }, wait: { [pauses] in await pauses.wait($0) }
         )
     }
 
@@ -928,6 +928,7 @@ final class Trash: @unchecked Sendable {
         await store.startRecording(iPhone17)
         await store.startRecording(mediumPhone)
         // It is still there for a moment.
+        apple.videoEnd = .early(.failed("The simulator is not booted"))
         apple.set(.stopping, iPhone17)
         await store.read()
         await until { store.video(of: iPhone17) == nil }
@@ -940,6 +941,29 @@ final class Trash: @unchecked Sendable {
         await store.read()
         await until { !store.isRecording }
         #expect(!store.isRecording && store.message(of: mediumPhone) == .text("The video is lost: Not found") && store.captures?.count == 1)
+    }
+
+    /// Too fast for Tug to see it. `simctl` goes on until it is told to stop, and then says an error.
+    @Test func aRestartDuringAVideoKeepsWhatCameBefore() async {
+        let store = await setup.openStore(with: iPhone17)
+        apple.videoEnd = .early(.failed("Invalid connection"))
+        await store.startRecording(iPhone17)
+        await store.stopRecording(iPhone17)
+        #expect(store.message(of: iPhone17) == .text("The recording ended early. The video is saved up to that point."))
+        #expect(store.captures?.count == 1 && !store.isRecording && leftNothing(apple))
+        // Nothing is lost, so one press stops the device.
+        await store.startRecording(iPhone17)
+        await store.stop(iPhone17)
+        #expect(store.state(of: iPhone17) == .off && store.captures?.count == 2)
+    }
+
+    /// Whatever the tool says.
+    @Test func aVideoThatDoesntPlayIsLost() async {
+        let store = await setup.openStore(with: mediumPhone)
+        android.videoEnd = .broken
+        await store.startRecording(mediumPhone)
+        await store.stopRecording(mediumPhone)
+        #expect(store.message(of: mediumPhone) == .text("The video is lost: It doesn’t play.") && store.captures == [] && leftNothing(android))
     }
 
     @Test func aFailedReadingEndsNoVideo() async {
@@ -1062,23 +1086,45 @@ final class Trash: @unchecked Sendable {
         await until { store.video(of: iPhone17) == nil }
         #expect(store.video(of: mediumPhone) == .starting)
         await gate.open()
-        await quitting.value
+        #expect(await quitting.value)
         await starting.value
         #expect(!store.isRecording && store.captures?.count == 2 && apple.count("stop") + android.count("stop") == 0)
         await until { pauses.lengths.isEmpty }
         #expect(pauses.lengths.isEmpty)
     }
 
+    /// After the quit, nobody could read why there is no video.
+    @Test func aQuitThatLosesAVideoSaysSoFirst() async {
+        android.set(.on, mediumPhone)
+        android.failures = ["end": .failed("No space left")]
+        let store = await setup.openStore(with: iPhone17)
+        store.selection = .device(iPhone17)
+        await store.startRecording(iPhone17)
+        await store.startRecording(mediumPhone)
+        #expect(await !store.finishRecordings())
+        #expect(store.selectedDevice?.id == mediumPhone && store.message(of: mediumPhone) == .text("The video is lost: No space left"))
+        #expect(!store.isRecording && store.captures?.count == 1)
+        // Its window opens, and stays on it although the emulator went off and another device runs.
+        android.set(.off, mediumPhone)
+        store.opened()
+        await until { store.running.count == 1 && pauses.lengths.contains(.seconds(5)) }
+        await store.read()
+        #expect(store.selectedDevice?.id == mediumPhone && store.message(of: mediumPhone) != nil)
+        // The next one quits.
+        #expect(await store.finishRecordings())
+        store.closed()
+    }
+
     @Test func quittingWaits30SecondsAtMost() async {
         let store = await setup.openStore(with: iPhone17)
-        await store.finishRecordings()
+        #expect(await store.finishRecordings())
         #expect(pauses.lengths.isEmpty)
         await store.startRecording(iPhone17)
         let gate = setup.hold("end", of: apple)
         let quitting = Task { await store.finishRecordings() }
         await until { pauses.lengths.contains(.seconds(30)) && apple.count("end") == 1 }
         pauses.end(.seconds(30))
-        await quitting.value
+        #expect(await quitting.value)
         #expect(store.video(of: iPhone17) == .saving)
         await gate.open()
         await until { !store.isRecording }
@@ -1096,7 +1142,7 @@ final class Trash: @unchecked Sendable {
         defer { try? FileManager.default.removeItem(at: folder) }
         let store = EmulatorStore(
             tools: .onThisMac, folder: CaptureFolder(url: folder), defaults: MemoryDefaults(), timeZone: .current, showSimulator: { _ in },
-            now: Date.init, wait: { try? await Task.sleep(for: $0) }
+            plays: Capture.plays, now: Date.init, wait: { try? await Task.sleep(for: $0) }
         )
         let time = await ContinuousClock().measure { await store.read() }
         let (canRead, devices) = (store.problem == nil, store.running + store.groups.flatMap(\.devices))

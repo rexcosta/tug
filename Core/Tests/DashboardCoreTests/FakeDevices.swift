@@ -72,7 +72,15 @@ class FakeTool<Failure: Error>: @unchecked Sendable {
 
 /// Answers in place of Android or Xcode. `start` and `stop` change its devices, as they do for real.
 final class FakeTools: FakeTool<DeviceError>, DeviceTools, @unchecked Sendable {
+    /// How a video comes out when its recording ends.
+    enum VideoEnd {
+        case whole, broken
+        /// The device went off or started again. The video is whole until then, and the tool says an error.
+        case early(DeviceError)
+    }
+
     let png: Data
+    var videoEnd = VideoEnd.whole
     /// Where the videos went first, also of those that didn't start.
     private(set) var videoFiles: [URL] = []
     private var devicesNow: [Device]
@@ -121,15 +129,19 @@ final class FakeTools: FakeTool<DeviceError>, DeviceTools, @unchecked Sendable {
     }
 }
 
-/// Its video is complete once `stop` has returned.
+/// Its video is whole once `stop` has returned.
 struct FakeRecording: DeviceRecording {
+    static let wholeVideo = Data("start and end".utf8)
+
     let tools: FakeTools
     let device: Device.ID
     let file: URL
 
     func stop() async throws(DeviceError) {
         try await tools.answer("end", of: device.name) {}
-        try! Data("start and end".utf8).write(to: file)
+        if case .broken = tools.videoEnd { return }
+        try! Self.wholeVideo.write(to: file)
+        if case .early(let error) = tools.videoEnd { throw error }
     }
 }
 

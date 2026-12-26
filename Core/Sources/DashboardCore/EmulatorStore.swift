@@ -65,7 +65,7 @@ public final class EmulatorStore {
         var video = Video.starting
         /// Gives nothing when it didn't start. Then the device has a message.
         let start: Task<Footage?, Never>
-        /// Whatever ends the video first makes this, and everything else waits for it. False when the device has a message about the video.
+        /// Whatever ends the video first makes this, and everything else waits for it. False when the video couldn't be saved.
         var end: Task<Bool, Never>?
         var limit: Task<Void, Never>?
     }
@@ -128,6 +128,7 @@ public final class EmulatorStore {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let timeZone: TimeZone
     @ObservationIgnored private let showSimulator: @MainActor (String) -> Void
+    @ObservationIgnored private let plays: @Sendable (URL) async -> Bool
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let wait: @MainActor (Duration) async -> Void
 
@@ -135,19 +136,21 @@ public final class EmulatorStore {
     public convenience init(showSimulator: @escaping @MainActor (String) -> Void) {
         self.init(
             tools: .onThisMac, folder: CaptureFolder(url: CaptureFolder.usual), defaults: .standard, timeZone: .autoupdatingCurrent,
-            showSimulator: showSimulator, now: Date.init, wait: { try? await Task.sleep(for: $0) }
+            showSimulator: showSimulator, plays: Capture.plays, now: Date.init, wait: { try? await Task.sleep(for: $0) }
         )
     }
 
     init(
         tools: [Device.Platform: any DeviceTools], folder: CaptureFolder, defaults: UserDefaults, timeZone: TimeZone,
-        showSimulator: @escaping @MainActor (String) -> Void, now: @escaping () -> Date, wait: @escaping @MainActor (Duration) async -> Void
+        showSimulator: @escaping @MainActor (String) -> Void, plays: @escaping @Sendable (URL) async -> Bool, now: @escaping () -> Date,
+        wait: @escaping @MainActor (Duration) async -> Void
     ) {
         self.tools = tools
         captureFolder = folder
         self.defaults = defaults
         self.timeZone = timeZone
         self.showSimulator = showSimulator
+        self.plays = plays
         self.now = now
         self.wait = wait
         // Known at once, so the window can open on the right screen.
@@ -295,9 +298,10 @@ public final class EmulatorStore {
         if case .device(let id) = selection { defaults.set("\(id)", forKey: Key.lastDevice) }
     }
 
-    /// The device of the last time, or one that runs if that one is off.
+    /// The device of the last time, or one that runs if that one is off. One with a message stays: nobody has read it yet.
     private func choose() {
         guard chosen != .captures else { return }
+        if case .device(let id) = chosen, messages[id] != nil { return }
         let last = defaults.string(forKey: Key.lastDevice).flatMap(Device.ID.init).flatMap(device)
         if let last, order.isEmpty || order.contains(last.id) { select(.device(last.id)) } else if let first = order.first { select(.device(first)) }
     }
@@ -426,21 +430,26 @@ public final class EmulatorStore {
     /// Returns when the video is in the folder, or when the device has a message.
     public func stopRecording(_ id: Device.ID) async { _ = await endRecording(id) }
 
-    /// For when Tug quits. Returns when all videos are saved, or after 30 seconds.
-    public func finishRecordings() async {
-        let ends = recorders.keys.map { id in Task { await endRecording(id) } }
-        guard !ends.isEmpty else { return }
-        let (isOver, over) = AsyncStream.makeStream(of: Never.self)
+    /// For when Tug quits. Returns when all videos are saved, or after 30 seconds. False when one couldn't be saved: its device is selected
+    /// then, because after the quit nobody could read why.
+    public func finishRecordings() async -> Bool {
+        let ends = recorders.keys.map { id in (id, Task { await endRecording(id) }) }
+        guard !ends.isEmpty else { return true }
+        let (unsaved, over) = AsyncStream.makeStream(of: Device.ID.self)
         Task {
-            for end in ends { _ = await end.value }
+            for (id, end) in ends { if await !end.value { over.yield(id) } }
             over.finish()
         }
         let waiting = Task {
             await wait(Self.longestQuit)
             over.finish()
         }
-        for await _ in isOver {}
+        var first: Device.ID?
+        for await id in unsaved { first = first ?? id }
         waiting.cancel()
+        guard let first else { return true }
+        select(.device(first))
+        return false
     }
 
     private func record(_ device: Device, _ screen: Device.Screen, _ tools: any DeviceTools) async -> Footage? {
@@ -466,7 +475,7 @@ public final class EmulatorStore {
         }
     }
 
-    /// Everything that ends a video comes here. False when the device has a message about it now.
+    /// Everything that ends a video comes here. False when it couldn't be saved. The device has a message about that.
     private func endRecording(_ id: Device.ID) async -> Bool {
         guard let recorder = recorders[id] else { return true }
         if let end = recorder.end { return await end.value }
@@ -475,11 +484,10 @@ public final class EmulatorStore {
             guard let footage = await recorder.start.value else { return true }
             recorders[id]?.video = .saving
             recorders[id]?.limit?.cancel()
-            let problem = await save(footage, of: id.platform)
+            let isSaved = await save(footage, of: id)
             recorders[id] = nil
-            if let problem { messages[id] = problem }
             await folderPoll.now()
-            return problem == nil
+            return isSaved
         }
         recorders[id]?.end = end
         return await end.value
@@ -492,12 +500,16 @@ public final class EmulatorStore {
         messages[id] = .text("Before Android 14, a recording ends after 3 minutes. The video is saved.")
     }
 
-    /// Gives what was wrong. A video that can't be moved stays where it is.
-    private func save(_ footage: Footage, of platform: Device.Platform) async -> Message? {
+    /// False when it is lost, or can't be moved. Then it stays where it is.
+    private func save(_ footage: Footage, of id: Device.ID) async -> Bool {
         let folder = footage.file.deletingLastPathComponent()
-        if case .failure(let error) = await attempt({ () async throws(DeviceError) in try await footage.recording.stop() }) {
+        let ending = await attempt { () async throws(DeviceError) in try await footage.recording.stop() }
+        // The tool alone doesn't tell: after a restart of the device, it says an error, and there is a whole video of the time before.
+        guard await plays(footage.file) else {
             try? FileManager.default.removeItem(at: folder)
-            return .text(words(for: error, platform).map { "The video is lost: \($0)" } ?? "The video is lost.")
+            let reason = if case .failure(let error) = ending { words(for: error, id.platform) } else { "It doesn’t play." }
+            messages[id] = .text(reason.map { "The video is lost: \($0)" } ?? "The video is lost.")
+            return false
         }
         let name = footage.file.deletingPathExtension().lastPathComponent
         let moving = await attempt { () async throws(FolderError) in
@@ -508,10 +520,13 @@ public final class EmulatorStore {
         switch moving {
         case .success:
             try? FileManager.default.removeItem(at: folder)
-            return nil
-        case .failure(.noAccess): return .videoElsewhere(footage.file, reason: "macOS doesn’t let Tug save there.")
-        case .failure(.failed(let words)): return .videoElsewhere(footage.file, reason: words)
+            // It said "Recording" until now. When the device is off, everyone sees why.
+            if case .failure = ending, state(of: id) == .running { messages[id] = .text("The recording ended early. The video is saved up to that point.") }
+            return true
+        case .failure(.noAccess): messages[id] = .videoElsewhere(footage.file, reason: "macOS doesn’t let Tug save there.")
+        case .failure(.failed(let words)): messages[id] = .videoElsewhere(footage.file, reason: words)
         }
+        return false
     }
 
     // MARK: The folder

@@ -12,7 +12,8 @@ public enum DeviceError: Error, Equatable, Sendable {
 
 /// A recording that runs. Keep it until `stop()`: without one, there is no video.
 protocol DeviceRecording: Sendable {
-    /// Ends it, and returns when the video is complete at its place on this Mac.
+    /// Ends it, and returns when the video is at its place on this Mac. After an error, there can be a whole video too: of a simulator that
+    /// went off or started again, it has what came before.
     func stop() async throws(DeviceError)
 }
 
@@ -76,15 +77,7 @@ struct SimulatorTools: DeviceTools {
 private struct SimulatorRecording: DeviceRecording {
     let recording: any Simulator.Recording
 
-    func stop() async throws(DeviceError) {
-        do throws(Simulator.Error) {
-            try await recording.stop()
-        } catch {
-            // The simulator went off, and the movie has what it showed until then. A URL would remember the size of an earlier look.
-            let size = try? FileManager.default.attributesOfItem(atPath: recording.file.path)[.size] as? Int
-            guard error == .notBooted, let size, size > 0 else { throw DeviceError(error) }
-        }
-    }
+    func stop() async throws(DeviceError) { try await run { () async throws(Simulator.Error) in try await recording.stop() } }
 }
 
 private func run<Value>(_ call: () async throws(Simulator.Error) -> Value) async throws(DeviceError) -> Value {

@@ -65,22 +65,15 @@ import Testing
         #expect(fake.calls == ["record inner h264", "stop recording"] && FileManager.default.fileExists(atPath: file.path))
     }
 
-    /// `simctl` completes the movie when the simulator goes off, but calls it an error.
-    @Test func theVideoOfASimulatorThatWentOffCounts() async throws {
-        let file = try temporaryFolder().appending(path: "video.mov")
+    /// `simctl` completes the movie when the simulator goes off, but calls it an error. The store looks whether it plays.
+    @Test func theVideoOfASimulatorThatWentOffStays() async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appending(path: "video.mov")
         fake.failures = ["stop recording": .notBooted]
         let recording = try await tools.startRecording(of: Device.iPhone17.id, .outer, to: file)
-        try await recording.stop()
-
-        for movie in [Data(), nil] {
-            try FileManager.default.removeItem(at: file)
-            fake.movie = movie
-            await #expect(throws: DeviceError.failed("The simulator is not booted")) { try await recording.stop() }
-            try Data().write(to: file)
-        }
-        fake.movie = Data("a movie".utf8)
-        fake.failures = ["stop recording": .timedOut]
-        await #expect(throws: DeviceError.failed("simctl took too long")) { try await recording.stop() }
+        await #expect(throws: DeviceError.failed("The simulator is not booted")) { try await recording.stop() }
+        #expect(try Data(contentsOf: file) == fake.movie)
     }
 
     @Test func errorsKeepTheirWords() async {

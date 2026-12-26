@@ -1,6 +1,24 @@
-import Foundation
+import AVFoundation
 import Testing
 @testable import DashboardCore
+
+/// A real one of 2 seconds.
+func writeMovie(to file: URL) async throws {
+    let writer = try AVAssetWriter(outputURL: file, fileType: .mov)
+    let input = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 64, AVVideoHeightKey: 64])
+    let frames = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input)
+    writer.add(input)
+    writer.startWriting()
+    writer.startSession(atSourceTime: .zero)
+    for second in 0..<2 {
+        var frame: CVPixelBuffer?
+        CVPixelBufferCreate(nil, 64, 64, kCVPixelFormatType_32BGRA, nil, &frame)
+        while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(1)) }
+        try #require(frames.append(#require(frame), withPresentationTime: CMTime(value: CMTimeValue(second), timescale: 1)))
+    }
+    input.markAsFinished()
+    await writer.finishWriting()
+}
 
 @Suite final class CaptureFolderTests {
     private let documents: URL
@@ -32,6 +50,19 @@ import Testing
         let file = folder.url.appending(path: name)
         try write("content", to: file)
         try FileManager.default.setAttributes([.creationDate: date], ofItemAtPath: file.path)
+    }
+
+    /// A tool that was killed leaves the start of one.
+    @Test func onlyAWholeVideoPlays() async throws {
+        let movie = documents.appending(path: "movie.mov")
+        try await writeMovie(to: movie)
+        #expect(await Capture.plays(movie))
+        let bytes = try Data(contentsOf: movie)
+        for part in [bytes.prefix(bytes.count / 2), Data()] {
+            try part.write(to: movie)
+            #expect(await !Capture.plays(movie))
+        }
+        #expect(await !Capture.plays(documents.appending(path: "none.mov")))
     }
 
     // MARK: The folder
