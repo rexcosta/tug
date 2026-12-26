@@ -69,7 +69,7 @@ A recording goes on when you close the window. Until it ends, **Emulators** in t
 - **you click Stop.** If Tug can't save the video, the device stays on, and Tug says why. Click **Stop** again to stop it anyway.
 - **you quit Tug.** This can take some seconds. If a video isn't saved after 30 seconds, or can't be saved, Tug stays open and says so. Quit again to quit anyway.
 - **an emulator with a system before Android 14 has recorded for 3 minutes.** Android doesn't record longer there.
-- **a simulator goes off or starts again,** such as when you stop it in Xcode. The video ends there, and Tug saves it up to that point.
+- **a simulator goes off or starts again,** such as when you stop it in Xcode. The video ends there, and Tug saves it up to that point. After a restart, Tug says so.
 
 An Android emulator keeps its video until Tug has copied it. So if you close its window while it records, the video is lost. Use **Stop** in Tug instead.
 
@@ -104,6 +104,7 @@ To read Android emulators, Tug starts the server of `adb` when it isn't running.
 ## When something goes wrong
 
 - **There is no picture of a simulator:** on a busy Mac, Xcode's tool can take half a minute for one, or not answer at all. Click **Try Again**.
+- **An Android emulator doesn't answer:** on a busy Mac, it can be silent for a while, above all when it starts. Tug waits for about half a minute, and then says that it took too long or is offline. Try again a little later.
 - **Tug couldn't move a video to Documents/Tug:** the video is complete, but still in a temporary folder. If you can, do something about the reason, and click **Try Again**. Or click **Show in Finder**, and move the video to a place of your own.
 - **Tug couldn't copy a video from an emulator:** the video is complete, but still on the emulator. Do something about the reason, such as a full disk, and click **Try Again**. When the emulator stops, or when you quit Tug, the video is lost.
 - **macOS can't play a video:** a part of it can be missing. Tug keeps the file in the folder, because another app may be able to play it.
