@@ -6,17 +6,17 @@ import Observation
 /// it, and keeps what it finds in memory only.
 @MainActor @Observable
 public final class CleanupStore {
-    public let access: CleanupAccess
+    let access: CleanupAccess
     /// The start of the last scan that got to its end.
-    public private(set) var scannedAt: Date?
+    private(set) var scannedAt: Date?
     /// Why the last scan stopped before its end.
-    public private(set) var scanProblem: String?
+    private(set) var scanProblem: String?
     /// What the sheet asks about. Nil while it is closed.
-    public var question: CleanupPlan?
+    var question: CleanupPlan?
     /// Nil while Tug doesn't delete. While it does, nothing else starts.
-    public private(set) var progress: CleanupProgress?
+    private(set) var progress: CleanupProgress?
     /// How the last deletion ended, until the person hides it.
-    public private(set) var result: CleanupResult?
+    private(set) var result: CleanupResult?
 
     private var found: [CleanupRow.ID: [CleanupThing]] = [:]
     /// Without the folders of the person: those keep their problem in `access`.
@@ -53,7 +53,7 @@ public final class CleanupStore {
     // MARK: What shows
 
     /// Without empty ones. What is no longer allowed leaves at once, before a new scan.
-    public var groups: [CleanupGroup] {
+    var groups: [CleanupGroup] {
         let rows = found.values.compactMap { CleanupRow($0.filter { access.allows($0.finding) }) }
         return CleanupGroup.Kind.allCases.compactMap { kind in
             let rows = rows.filter { $0.kind == kind }
@@ -62,16 +62,16 @@ public final class CleanupStore {
     }
 
     /// The folders of the person first, then those that a scan came across.
-    public var unreadFolders: [CleanupFolder] { access.folders.filter { $0.problem != nil } + otherUnreadFolders }
+    var unreadFolders: [CleanupFolder] { access.folders.filter { $0.problem != nil } + otherUnreadFolders }
 
-    public var silentTools: [CleanupSilence] { silences.filter { access.isOn($0.id) } }
+    var silentTools: [CleanupSilence] { silences.filter { access.isOn($0.id) } }
 
     // MARK: Scanning
 
-    public var isScanning: Bool { scanTask != nil }
+    var isScanning: Bool { scanTask != nil }
 
     /// The window scans when it opens, and again whenever this changes.
-    public var scanTrigger: Int { access.changes + requests }
+    var scanTrigger: Int { access.changes + requests }
 
     public func scanAgain() {
         if progress == nil { requests += 1 }
@@ -79,7 +79,7 @@ public final class CleanupStore {
 
     /// Looks in the places that are allowed now. A new scan ends the one before, which may still be busy: when `scanTrigger`
     /// changes, the window starts the new one first. So each scan runs in a task of its own.
-    public func scan() async {
+    func scan() async {
         guard progress == nil else { return }
         endScan()
         guard let options = access.options else { return forgetEverything() }
@@ -145,21 +145,21 @@ public final class CleanupStore {
     // MARK: Ticks
 
     /// Not for what is only shown, and not for the folder that Tug runs from.
-    public func canTick(_ thing: CleanupThing) -> Bool { !thing.finding.rule.isOnlyShown && !thing.holdsTug }
+    func canTick(_ thing: CleanupThing) -> Bool { !thing.finding.rule.isOnlyShown && !thing.holdsTug }
 
     /// Before the person chooses, the safe things are ticked.
-    public func isTicked(_ thing: CleanupThing) -> Bool {
+    func isTicked(_ thing: CleanupThing) -> Bool {
         guard canTick(thing) else { return false }
         let rule = thing.finding.rule
         let choice = choices[rule.id]
         return choice?.things[thing.id] ?? choice?.row ?? (rule.safety == .safe)
     }
 
-    public func tick(_ isOn: Bool, _ thing: CleanupThing) {
+    func tick(_ isOn: Bool, _ thing: CleanupThing) {
         choices[thing.finding.rule.id, default: Choice()].things[thing.id] = isOn
     }
 
-    public func tick(_ isOn: Bool, _ row: CleanupRow) {
+    func tick(_ isOn: Bool, _ row: CleanupRow) {
         let listed = Set(row.things.map(\.id))
         var choice = choices[row.id] ?? Choice()
         choice.row = isOn
@@ -169,23 +169,23 @@ public final class CleanupStore {
     }
 
     /// The rows with only their ticked things.
-    public var ticked: [CleanupRow] {
+    var ticked: [CleanupRow] {
         groups.flatMap(\.rows).compactMap { CleanupRow($0.things.filter(isTicked)) }
     }
 
-    public var tickedBytes: Int64 { ticked.reduce(0) { $0 + $1.bytes } }
+    var tickedBytes: Int64 { ticked.reduce(0) { $0 + $1.bytes } }
 
     // MARK: Deleting
 
     /// Opens the sheet with what is ticked now.
-    public func ask() {
+    func ask() {
         let rows = ticked
         guard !isScanning, progress == nil, !rows.isEmpty else { return }
         question = CleanupPlan(rows: rows)
     }
 
     /// Deletes for good what the sheet listed, one thing after the other. It goes on when the window closes.
-    public func delete(_ plan: CleanupPlan) async {
+    func delete(_ plan: CleanupPlan) async {
         // Only the open question counts. The second click of a double-click can still come while the sheet closes.
         guard progress == nil, question?.id == plan.id else { return }
         // Its late answers would bring back what is gone.
@@ -232,7 +232,7 @@ public final class CleanupStore {
     }
 
     /// Ends the deletion after the thing that Tug is deleting now.
-    public func stop() { progress?.isStopping = true }
+    func stop() { progress?.isStopping = true }
 
-    public func hideResult() { result = nil }
+    func hideResult() { result = nil }
 }

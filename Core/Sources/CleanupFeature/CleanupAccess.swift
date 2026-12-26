@@ -5,24 +5,24 @@ import Observation
 /// Where Tug may look and delete: the project folders of the person, and the tools that they switched on. At first that is
 /// nowhere. One permission covers both, looking and deleting.
 @MainActor @Observable
-public final class CleanupAccess {
+final class CleanupAccess {
     private enum Key {
         static let folders = "cleanupFolders"
         static let tools = "cleanupTools"
     }
 
     /// In the order in which the person added them.
-    public private(set) var folders: [CleanupFolder]
+    private(set) var folders: [CleanupFolder]
     /// Grows with each change by the person, so that the Cleanup window scans again.
-    public private(set) var changes = 0
+    private(set) var changes = 0
     /// Those that are on. A newer Tug may have saved some that this one doesn't know. They stay saved.
     private var tools: Set<CleanupTool.ID>
 
-    @ObservationIgnored public let catalog: CleanupCatalog
+    @ObservationIgnored let catalog: CleanupCatalog
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let home: String
 
-    public init(
+    init(
         defaults: UserDefaults = .standard,
         home: URL = FileManager.default.homeDirectoryForCurrentUser,
         catalog: CleanupCatalog = .builtIn
@@ -35,13 +35,13 @@ public final class CleanupAccess {
     }
 
     /// Whether Tug may look nowhere.
-    public var isEmpty: Bool { options == nil }
+    var isEmpty: Bool { options == nil }
 
     // MARK: Tools
 
-    public func isOn(_ tool: CleanupTool.ID) -> Bool { tools.contains(tool) }
+    func isOn(_ tool: CleanupTool.ID) -> Bool { tools.contains(tool) }
 
-    public func set(_ isOn: Bool, _ tool: CleanupTool.ID) {
+    func set(_ isOn: Bool, _ tool: CleanupTool.ID) {
         if isOn { tools.insert(tool) } else { tools.remove(tool) }
         save()
     }
@@ -50,7 +50,7 @@ public final class CleanupAccess {
 
     /// False when one of them was refused, because it would allow almost everything. The others are added.
     @discardableResult
-    public func add(_ chosen: [URL]) -> Bool {
+    func add(_ chosen: [URL]) -> Bool {
         let paths = chosen.map(Self.realPath)
         for path in paths where !isRefused(path) && !folders.contains(where: { $0.path == path }) {
             folders.append(CleanupFolder(path: path))
@@ -62,7 +62,7 @@ public final class CleanupAccess {
     /// Puts another folder in the place of this one, or the same one again: once the person has chosen it, macOS may let Tug
     /// read it. False when the new one was refused, and then nothing changes.
     @discardableResult
-    public func replace(_ folder: CleanupFolder.ID, with chosen: URL) -> Bool {
+    func replace(_ folder: CleanupFolder.ID, with chosen: URL) -> Bool {
         let path = Self.realPath(chosen)
         guard !isRefused(path) else { return false }
         // It may already have a place of its own.
@@ -73,7 +73,7 @@ public final class CleanupAccess {
         return true
     }
 
-    public func remove(_ folder: CleanupFolder.ID) {
+    func remove(_ folder: CleanupFolder.ID) {
         folders.removeAll { $0.id == folder }
         save()
     }
