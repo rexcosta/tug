@@ -13,6 +13,8 @@ One of these is enough:
 
 Tug finds the Android tools in `~/Library/Android/sdk`, where Android Studio puts them. It finds Xcode where `xcode-select` points, or in your Applications folder.
 
+If your Android SDK is in another folder, set `ANDROID_HOME` to that folder. An app opened from the Finder doesn't get the variables of your shell. So quit Tug, and open it from Terminal, such as with `open -a Tug`.
+
 If neither is there, Tug shows where to get them. It looks again when you come back to it, or when you click **Check Again**. If only one is missing, a line at the end of the list says so.
 
 ## The Emulators window
@@ -89,7 +91,7 @@ Double-click a capture to open it. You can also drag it into another app, such a
 - **Show in Finder**
 - **Move to Trash**, or press Delete after a click on the capture. Tug doesn't ask first, because you can take it back out of the Trash.
 
-You can also change the files in Finder, and the window follows. When you rename a capture, it shows only under **All Captures**. If you only add words at the end of its name, it stays with its device. Other pictures and videos that you put in the folder show under **All Captures** too.
+You can also change the files in Finder, and the window follows. When you rename a capture, it shows only under **All Captures**. If you only add a space and some words at the end of its name, it stays with its device. Other pictures and videos that you put in the folder show under **All Captures** too.
 
 ## Refresh
 
