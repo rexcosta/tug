@@ -24,6 +24,8 @@ private struct SelectedDeviceItems: View {
         let device = emulators?.selectedDevice
         let state = device.flatMap { emulators?.state(of: $0.id) }
         let isOn = state == .running || state == .stopping
+        let video = device.flatMap { emulators?.video(of: $0.id) }
+        let isRecording = if case .running = video { true } else { false }
 
         Button("Take Screenshot") {
             guard let emulators, let device else { return }
@@ -31,11 +33,20 @@ private struct SelectedDeviceItems: View {
         }
         .keyboardShortcut("s")
         .disabled(state != .running || device.map { emulators?.isTakingScreenshot($0.id) == true } ?? true)
+        Button(isRecording ? "Stop Recording" : "Start Recording") {
+            guard let emulators, let device else { return }
+            Task { if isRecording { await emulators.stopRecording(device.id) } else { await emulators.startRecording(device.id) } }
+        }
+        .keyboardShortcut("s", modifiers: [.command, .shift])
+        .disabled(state != .running || !(video == nil || isRecording))
         Divider()
         Button("\(isOn ? "Stop" : "Start") \(device?.name ?? "Device")") {
             guard let emulators, let device else { return }
             Task { if isOn { await emulators.stop(device.id) } else { await emulators.start(device.id) } }
         }
-        .disabled(state != .off && state != .running)
+        .disabled(state != .off && state != .running || video == .saving)
+        Divider()
+        Button("Show Captures in Finder") { if let emulators { NSWorkspace.shared.open(emulators.folder) } }
+            .disabled(emulators?.captures == nil)
     }
 }

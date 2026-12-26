@@ -17,6 +17,7 @@ struct TugApp: App {
                 .environment(delegate.notes)
                 .environment(delegate.news)
                 .environment(delegate.jira)
+                .environment(delegate.emulators)
                 .environment(delegate.windows)
                 .frame(minWidth: 940, minHeight: 480)
         }

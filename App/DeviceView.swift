@@ -19,7 +19,7 @@ struct DeviceView: View {
                             .accessibilityAddTraits(.isHeader)
                         HStack(spacing: 8) {
                             DeviceStateLabel(device: device)
-                            if state == .starting || state == .stopping { ProgressView().controlSize(.small) }
+                            if isBusy { ProgressView().controlSize(.small) }
                         }
                     }
                     ViewThatFits(in: .horizontal) {
@@ -43,7 +43,12 @@ struct DeviceView: View {
         .task(id: emulators.pictureTrigger) { await emulators.takePicture() }
     }
 
-    private var state: EmulatorStore.State { emulators.state(of: device.id) }
+    private var isBusy: Bool {
+        switch emulators.state(of: device.id) {
+        case .starting, .stopping: true
+        case .off, .running: emulators.video(of: device.id) == .saving
+        }
+    }
 }
 
 /// What the device showed when Tug took the picture. Under it is the time, because it isn't live.
@@ -139,24 +144,55 @@ struct DeviceButtons: View {
                 .buttonStyle(.borderedProminent)
         case .running:
             let isTaking = emulators.isTakingScreenshot(device.id)
-            Button { Task { await emulators.takeScreenshot(device.id) } } label: {
-                Label { Text("Screenshot") } icon: {
-                    // It can take some seconds, and the button keeps its width.
-                    Image(systemName: "camera.fill")
-                        .opacity(isTaking ? 0 : 1)
-                        .overlay { if isTaking { ProgressView().controlSize(.mini) } }
-                }
+            Button { Task { await emulators.takeScreenshot(device.id) } } label: { BusyLabel("Screenshot", systemImage: "camera.fill", isBusy: isTaking) }
+                .buttonStyle(.borderedProminent)
+                .disabled(isTaking)
+            switch emulators.video(of: device.id) {
+            case nil, .starting:
+                let isStarting = emulators.video(of: device.id) == .starting
+                Button { Task { await emulators.startRecording(device.id) } } label: { BusyLabel("Record", systemImage: "record.circle", isBusy: isStarting) }
+                    .disabled(isStarting)
+                stop
+            case .running:
+                Button { Task { await emulators.stopRecording(device.id) } } label: { Label("Stop Recording", systemImage: "stop.circle.fill") }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.red)
+                stop
+            case .saving:
+                EmptyView()
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(isTaking)
-            Button { Task { await emulators.stop(device.id) } } label: { Label("Stop", systemImage: "power") }
         case .starting, .stopping:
             EmptyView()
         }
     }
+
+    private var stop: some View {
+        Button { Task { await emulators.stop(device.id) } } label: { Label("Stop", systemImage: "power") }
+    }
 }
 
-/// "Running · iOS 27.2", with a dot in the color of the state.
+/// Of a button whose work can take some seconds. It keeps its width.
+private struct BusyLabel: View {
+    let title: String
+    let systemImage: String
+    let isBusy: Bool
+
+    init(_ title: String, systemImage: String, isBusy: Bool) {
+        self.title = title
+        self.systemImage = systemImage
+        self.isBusy = isBusy
+    }
+
+    var body: some View {
+        Label { Text(title) } icon: {
+            Image(systemName: systemImage)
+                .opacity(isBusy ? 0 : 1)
+                .overlay { if isBusy { ProgressView().controlSize(.mini) } }
+        }
+    }
+}
+
+/// "Running · iOS 27.2" or "Recording 0:42 · iOS 27.2", with a dot in the color of the state.
 struct DeviceStateLabel: View {
     @Environment(EmulatorStore.self) private var emulators
     let device: Device
@@ -165,12 +201,27 @@ struct DeviceStateLabel: View {
         let state = emulators.state(of: device.id)
 
         HStack(spacing: 5) {
-            Circle()
-                .frame(width: 8, height: 8)
-                .rowColor(state.color)
-                .accessibilityHidden(true)
-            Text("\(state.title) · \(device.system)").foregroundStyle(.secondary)
+            switch emulators.video(of: device.id) {
+            case nil, .starting:
+                dot(state.color)
+                Text("\(state.title) · \(device.system)")
+            case .running(let start):
+                dot(.red)
+                // It counts by itself.
+                Text("Recording \(timerInterval: start...Date.distantFuture, countsDown: false) · \(device.system)").monospacedDigit()
+            case .saving:
+                dot(.orange)
+                Text("Saving… · \(device.system)")
+            }
         }
+        .foregroundStyle(.secondary)
+    }
+
+    private func dot(_ color: Color) -> some View {
+        Circle()
+            .frame(width: 8, height: 8)
+            .rowColor(color)
+            .accessibilityHidden(true)
     }
 }
 

@@ -88,6 +88,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     let windows = WindowOpener()
     let exporter = NoteExporter()
 
+    /// A video ends with Tug, so it is saved first. macOS waits, also at logout.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard emulators.isRecording else { return .terminateNow }
+        Task {
+            await emulators.finishRecordings()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+
     /// What was typed in the last second of a note.
     func applicationWillTerminate(_ notification: Notification) {
         notes.flush()

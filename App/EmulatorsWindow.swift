@@ -237,14 +237,19 @@ private struct EmulatorDetail: View {
 
 // MARK: - The main window
 
-/// Emulators in the toolbar of the main window.
+/// Emulators in the toolbar of the main window. It is red while a device records: that goes on when the Emulators window is closed.
 struct EmulatorsButton: View {
+    @Environment(EmulatorStore.self) private var emulators
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
+        let isRecording = emulators.isRecording
+
         Button { openWindow(id: "emulators") } label: {
-            Label("Emulators", systemImage: "smartphone")
+            let label = Label("Emulators", systemImage: "smartphone")
+            if isRecording { label.foregroundStyle(.red) } else { label }
         }
-        .help("Emulators (⇧⌘E)")
+        .help(isRecording ? "Emulators (⇧⌘E). A device is being recorded." : "Emulators (⇧⌘E)")
+        .accessibilityLabel(isRecording ? "Emulators, recording" : "Emulators")
     }
 }
