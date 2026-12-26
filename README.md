@@ -55,7 +55,7 @@ Don't run Tug from a temporary folder such as `/tmp`. macOS refuses its notifica
 - [dev-sweep](https://github.com/rexcosta/dev-sweep): the Swift package that finds and cleans what dev tools leave behind. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
 - [firebase-wrapper](https://github.com/rexcosta/firebase-wrapper): the Swift package that runs `firebase`. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
 - [jira-wrapper](https://github.com/rexcosta/jira-wrapper): the Swift package that runs `acli`. `Core` gets it from GitHub, version 1.1.0 or a later 1.x.
-- [mobile-emulators](https://github.com/rexcosta/mobile-emulators): the Swift package that runs the Android emulators and the iOS simulators. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
+- [mobile-emulators](https://github.com/rexcosta/mobile-emulators): the Swift package that runs the Android emulators and the iOS simulators. `Core` gets it from GitHub, version 1.0.1 or a later 1.x.
 - `docs`: the description of each feature
 
 ```sh

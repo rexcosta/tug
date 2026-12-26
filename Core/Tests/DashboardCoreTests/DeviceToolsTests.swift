@@ -8,11 +8,14 @@ import Testing
     private let fake = FakeSimulator()
     private var tools: SimulatorTools { SimulatorTools(fake) }
 
-    private func simulator(_ state: Simulator.Device.State = .booted, type: String? = "iPhone-17", isAvailable: Bool = true) -> Simulator.Device {
+    private func simulator(
+        _ state: Simulator.Device.State = .booted, type: String? = "iPhone-17", isAvailable: Bool = true, lastStarted: Date? = nil
+    ) -> Simulator.Device {
         Simulator.Device(
             id: UUID(uuidString: Device.iPhone17.id.name)!, name: "iPhone 17", state: state,
             runtime: .init(identifier: "com.apple.CoreSimulator.SimRuntime.iOS-27-2", name: "iOS 27.2"),
-            deviceType: type.map { "com.apple.CoreSimulator.SimDeviceType.\($0)" }, isAvailable: isAvailable, dataFolder: URL(filePath: "/data")
+            deviceType: type.map { "com.apple.CoreSimulator.SimDeviceType.\($0)" }, isAvailable: isAvailable, dataFolder: URL(filePath: "/data"),
+            lastStarted: lastStarted
         )
     }
 
@@ -24,6 +27,12 @@ import Testing
     @Test func aSimulatorHasTheStateOfSimctl() async throws {
         fake.simulators = [.shutdown, .booting, .booted, .shuttingDown, .other("Creating")].map { simulator($0) }
         #expect(try await tools.devices().map(\.power) == [.off, .starting, .on, .stopping, .off])
+    }
+
+    @Test func aSimulatorHasTheTimeOfItsLastStart() async throws {
+        let time = at("2026-12-26T10:36:11Z")
+        fake.simulators = [simulator(lastStarted: time), simulator(.shutdown)]
+        #expect(try await tools.devices().map(\.startedAt) == [time, nil])
     }
 
     /// Its system was removed from Xcode, so it can't start.

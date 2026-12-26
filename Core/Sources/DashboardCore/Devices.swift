@@ -44,6 +44,8 @@ public struct Device: Hashable, Identifiable, Sendable {
     /// After this time, a recording ends by itself. Nil: it doesn't.
     public let longestVideo: Duration?
     public internal(set) var power: Power
+    /// When it last started, to the second. Nil: never, or the tools don't say, as those of Android.
+    var startedAt: Date?
 
     /// The level of an emulator is in its row, so that all of them are together.
     fileprivate var group: String { id.platform == .android ? "Android" : system }

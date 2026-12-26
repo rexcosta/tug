@@ -51,8 +51,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/rexcosta/mobile-emulators.git",
       "state" : {
-        "revision" : "f11031b9376e42f160b861b084f33eb465ef8271",
-        "version" : "1.0.0"
+        "revision" : "e5ede3ce7a2091344a903460d225c15a9e82acc2",
+        "version" : "1.0.1"
       }
     },
     {
