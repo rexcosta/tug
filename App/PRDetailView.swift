@@ -58,7 +58,7 @@ struct PRDetailView: View {
                 PingButton(pr: pr, viewer: viewer, now: now)
             }
             .controlSize(.large)
-            ReminderStatusLine(id: pr.id)
+            ReminderStatusLine(reminders: reminders, id: pr.id)
             PingError(pr: pr)
         }
     }

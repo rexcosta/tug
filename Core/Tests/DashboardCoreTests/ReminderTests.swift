@@ -399,6 +399,56 @@ private let firstSoon = "your-org/app-ios#1@1792760400", firstLater = "your-org/
     }
 }
 
+/// The sheet and the messages of a reminder show only in the window of its subject, which may be closed.
+@MainActor @Suite struct ReminderWindowTests {
+    private final class Windows { var opened: [ReminderSubject] = [] }
+
+    private let scheduler = FakeScheduler()
+    private let windows = Windows()
+    private let store: ReminderStore
+
+    init() {
+        let clock = Clock()
+        store = ReminderStore(scheduler: scheduler, defaults: MemoryDefaults(), now: { clock.now }, showWindow: { [windows] in windows.opened.append($0) })
+    }
+
+    @Test func aReminderThatCannotBeSetOpensTheWindow() async {
+        await store.set(first, .in1Hour)
+        #expect(windows.opened.isEmpty)
+        scheduler.isAllowed = false
+        await store.set(second, .in1Hour)
+        #expect(store.problem == .notAllowed && windows.opened == [second])
+    }
+
+    @Test func aSnoozeThatFailsOpensTheWindow() async {
+        await store.set(first, at: soon)
+        scheduler.isAllowed = false
+        await store.snooze(firstSoon)
+        #expect(windows.opened == [first])
+    }
+
+    @Test func snoozingAReminderThatIsGoneOpensNoWindow() async {
+        store.problem = .notAllowed
+        await store.snooze(firstSoon)
+        #expect(windows.opened.isEmpty)
+    }
+
+    @Test func aTimeOfTheirOwnIsAskedInTheWindow() {
+        store.customize(first, replacing: secondLater)
+        #expect(store.customizing?.subject == first && store.customizing?.replacing == secondLater)
+        #expect(windows.opened == [first])
+    }
+
+    /// It runs by itself every 5 minutes, and nobody asked for it.
+    @Test func aSyncOpensNoWindow() async {
+        await store.set(first, at: soon)
+        scheduler.ids = []
+        scheduler.refuses = { _ in true }
+        await store.sync()
+        #expect(store.problem == nil && windows.opened.isEmpty)
+    }
+}
+
 @MainActor @Suite struct NewsReminderTests {
     private let item = NewsItem(id: .init(feed: feedURL, item: "7"), source: "Example", title: "Item 7", page: URL(string: "https://example.com/7")!, date: nil, text: "")
 

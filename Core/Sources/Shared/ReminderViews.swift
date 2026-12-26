@@ -1,0 +1,138 @@
+import SwiftUI
+
+/// The times a reminder can have.
+public struct ReminderTimes: View {
+    let reminders: any Reminding
+    let subject: ReminderSubject
+    /// The entry of the history that the new reminder takes the place of.
+    let replacing: Reminder.ID?
+    /// Runs before the sheet for a custom time opens.
+    let willCustomize: () -> Void
+
+    public init(
+        reminders: any Reminding, subject: ReminderSubject, replacing: Reminder.ID? = nil, willCustomize: @escaping () -> Void = {}
+    ) {
+        self.reminders = reminders
+        self.subject = subject
+        self.replacing = replacing
+        self.willCustomize = willCustomize
+    }
+
+    public var body: some View {
+        ForEach(ReminderPreset.allCases, id: \.self) { preset in
+            Button(preset.title) { Task { await reminders.set(subject, preset, replacing: replacing) } }
+        }
+        Divider()
+        Button("Custom…") {
+            willCustomize()
+            reminders.customize(subject, replacing: replacing)
+        }
+    }
+}
+
+public struct ReminderMenuItems: View {
+    let reminders: any Reminding
+    let subject: ReminderSubject
+
+    public init(reminders: any Reminding, subject: ReminderSubject) {
+        self.reminders = reminders
+        self.subject = subject
+    }
+
+    public var body: some View {
+        ReminderTimes(reminders: reminders, subject: subject)
+        if let reminder = reminders.upcoming(for: subject.id) {
+            Divider()
+            Button("Delete Reminder for \(reminderTime(reminder.dueAt))") { Task { await reminders.remove(reminder.id) } }
+        }
+    }
+}
+
+public struct RemindMenu: View {
+    let reminders: any Reminding
+    let subject: ReminderSubject
+
+    public init(reminders: any Reminding, subject: ReminderSubject) {
+        self.reminders = reminders
+        self.subject = subject
+    }
+
+    public var body: some View {
+        Menu {
+            ReminderMenuItems(reminders: reminders, subject: subject)
+        } label: {
+            Label("Remind Me", systemImage: "alarm")
+        }
+    }
+}
+
+/// Marks what has a reminder that is to come, or that went off and is unread.
+public struct ReminderMark: View {
+    let reminders: any Reminding
+    let id: ReminderSubject.ID
+
+    public init(reminders: any Reminding, id: ReminderSubject.ID) {
+        self.reminders = reminders
+        self.id = id
+    }
+
+    public var body: some View {
+        if let text = reminderStatus(of: id, in: reminders) {
+            let isUnread = reminders.unread(for: id) != nil
+            Image(systemName: isUnread ? "alarm.fill" : "alarm")
+                .imageScale(.small)
+                .rowColor(isUnread ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                .help(text)
+                .accessibilityLabel(text)
+        }
+    }
+}
+
+/// The same in words, for the page of what has the reminder.
+public struct ReminderStatusLine: View {
+    let reminders: any Reminding
+    let id: ReminderSubject.ID
+
+    public init(reminders: any Reminding, id: ReminderSubject.ID) {
+        self.reminders = reminders
+        self.id = id
+    }
+
+    public var body: some View {
+        if let status = reminderStatus(of: id, in: reminders) {
+            HStack(spacing: 6) {
+                ReminderMark(reminders: reminders, id: id)
+                Text(status).foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(status)
+        }
+    }
+}
+
+extension ReminderPreset {
+    var title: String {
+        switch self {
+        case .in30Minutes: "In 30 Minutes"
+        case .in1Hour: "In 1 Hour"
+        case .in3Hours: "In 3 Hours"
+        case .tomorrowMorning: "Tomorrow at \(clockTime(date(from: .now)))"
+        case .in3Days: "In 3 Days"
+        }
+    }
+}
+
+/// Nil without a reminder that is to come or unread.
+@MainActor public func reminderStatus(of id: ReminderSubject.ID, in reminders: any Reminding) -> String? {
+    if let unread = reminders.unread(for: id) { return "Reminder went off: \(reminderTime(unread.dueAt))" }
+    return reminders.upcoming(for: id).map { "Reminder: \(reminderTime($0.dueAt))" }
+}
+
+/// "Today at 15:30", "Tomorrow at 9:00", "12 Dec 2026 at 9:00".
+public func reminderTime(_ date: Date) -> String {
+    let formatter = DateFormatter()
+    formatter.dateStyle = .medium
+    formatter.timeStyle = .short
+    formatter.doesRelativeDateFormatting = true
+    return formatter.string(from: date)
+}

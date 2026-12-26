@@ -184,7 +184,7 @@ private struct NewsRow: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .help(item.page.absoluteString)
-                ReminderMark(id: ReminderSubject.id(ofNews: item.id))
+                ReminderMark(reminders: reminders, id: ReminderSubject.id(ofNews: item.id))
             }
             .padding(.vertical, 2)
             .contentShape(.rect)

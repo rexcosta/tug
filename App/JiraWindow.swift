@@ -188,7 +188,7 @@ private struct MentionRow: View {
                     Text(mention.newest.authorName).fontWeight(.semibold)
                     Text(ago(mention.newest.createdAt, now: now)).foregroundStyle(.secondary).layoutPriority(1)
                     Spacer(minLength: 0)
-                    ReminderMark(id: ReminderSubject.id(ofJira: mention.item))
+                    ReminderMark(reminders: reminders, id: ReminderSubject.id(ofJira: mention.item))
                 }
                 .lineLimit(1)
                 Text(oneLine(mention.newest.body, max: 300)).lineLimit(2)
@@ -263,7 +263,7 @@ private struct WorkRow: View {
                     Text(item.key.description)
                     JiraFacts(item: item)
                     Spacer(minLength: 0)
-                    ReminderMark(id: ReminderSubject.id(ofJira: item))
+                    ReminderMark(reminders: reminders, id: ReminderSubject.id(ofJira: item))
                 }
                 .font(.callout)
                 .foregroundStyle(.secondary)

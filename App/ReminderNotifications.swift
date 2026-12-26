@@ -70,7 +70,9 @@ struct NotificationScheduler: ReminderScheduler {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     let dashboard = DashboardStore(client: .live)
-    let reminders = ReminderStore(scheduler: NotificationScheduler())
+    lazy var reminders = ReminderStore(scheduler: NotificationScheduler(), showWindow: { [windows] subject in
+        if subject.window != .dashboard { windows.open(subject.window.rawValue) }
+    })
     let actions = ActionStore()
     let claude = ClaudeStatus(locator: .live)
     let folders = FolderLinks()
@@ -138,8 +140,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         switch action {
         case NotificationScheduler.snooze:
             await reminders.snooze(id)
-            // The message shows in the window of the subject.
-            if reminders.problem != nil, let window = subject?.window, window != .dashboard { windows.open(window.rawValue) }
         case NotificationScheduler.openInBrowser:
             if let url = subject?.url { NSWorkspace.shared.open(url) }
             if let item = subject?.jira { jira.markAsOpened(item) }

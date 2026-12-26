@@ -60,7 +60,7 @@ private struct NoteList: View {
 
         List(selection: Binding(get: { notes.selection }, set: { notes.select($0) })) {
             ForEach(notes.shown) { note in
-                NoteRow(note: note)
+                NoteRow(note: note, reminders: reminders)
             }
         }
         .searchable(text: $notes.search, placement: .sidebar)
@@ -126,6 +126,7 @@ private struct NoteList: View {
 
 private struct NoteRow: View {
     let note: Note
+    let reminders: any Reminding
 
     var body: some View {
         HStack(spacing: 6) {
@@ -142,7 +143,7 @@ private struct NoteRow: View {
                     .help(count == 1 ? "1 attachment" : "\(count) attachments")
                     .accessibilityLabel(count == 1 ? "1 attachment" : "\(count) attachments")
             }
-            ReminderMark(id: ReminderSubject.id(ofNote: note.id))
+            ReminderMark(reminders: reminders, id: ReminderSubject.id(ofNote: note.id))
         }
     }
 }

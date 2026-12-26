@@ -90,7 +90,7 @@ struct JiraItemView: View {
                 }
             }
             .controlSize(.large)
-            if let item = page.item { ReminderStatusLine(id: ReminderSubject.id(ofJira: item)) }
+            if let item = page.item { ReminderStatusLine(reminders: reminders, id: ReminderSubject.id(ofJira: item)) }
         }
     }
 
