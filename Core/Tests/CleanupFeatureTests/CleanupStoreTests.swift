@@ -1,7 +1,8 @@
 import DevSweepKit
 import Foundation
 import Testing
-@testable import DashboardCore
+import TestSupport
+@testable import CleanupFeature
 
 @MainActor @Suite struct CleanupStoreTests {
     private let sweeper = FakeSweeper()

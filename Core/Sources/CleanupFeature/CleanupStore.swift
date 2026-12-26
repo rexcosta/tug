@@ -39,8 +39,9 @@ public final class CleanupStore {
         var things: [CleanupThing.ID: Bool] = [:]
     }
 
-    public convenience init(access: CleanupAccess) {
-        self.init(access: access, sweeper: SweepEngine(), app: Bundle.main.bundleURL)
+    /// With dev-sweep itself, and what the person allowed.
+    public convenience init() {
+        self.init(access: CleanupAccess(), sweeper: SweepEngine(), app: Bundle.main.bundleURL)
     }
 
     init(access: CleanupAccess, sweeper: any Sweeper, app: URL) {

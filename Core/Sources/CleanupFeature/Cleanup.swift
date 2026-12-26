@@ -1,7 +1,7 @@
 import DevSweepKit
 import Foundation
 
-// Tug's own types for what dev-sweep knows and finds. The app uses only these, so it doesn't import DevSweepKit.
+// Tug's own types for what dev-sweep knows and finds. The views use only these, so they don't import DevSweepKit.
 
 // MARK: - What can be allowed
 

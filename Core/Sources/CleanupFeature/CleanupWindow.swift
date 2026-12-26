@@ -1,13 +1,17 @@
 import AppKit
-import DashboardCore
+import Shared
 import SwiftUI
 
 /// What Tug found in the allowed places, and what of it to delete. It needs no GitHub, so it works while the dashboard shows the
 /// setup steps.
-struct CleanupWindow: View {
-    @Environment(CleanupStore.self) private var cleanup
+public struct CleanupWindow: View {
+    public static let id = "cleanup"
 
-    var body: some View {
+    let cleanup: CleanupStore
+
+    public init(cleanup: CleanupStore) { self.cleanup = cleanup }
+
+    public var body: some View {
         @Bindable var cleanup = cleanup
         let groups = cleanup.groups
 
@@ -28,9 +32,8 @@ struct CleanupWindow: View {
                 CleanBar()
             }
         }
-        .sheet(item: $cleanup.question) { CleanSheet(plan: $0) }
+        .sheet(item: $cleanup.question) { CleanSheet(cleanup: cleanup, plan: $0) }
         .navigationSubtitle(cleanup.scannedAt.map { "Scanned \(clockTime($0))" } ?? "")
-        .attachesWindowOpener()
         // Tells ⌘R that this window is in front.
         .focusedSceneValue(cleanup)
         .task(id: cleanup.scanTrigger) { await cleanup.scan() }
@@ -51,6 +54,7 @@ struct CleanupWindow: View {
                 .help("Scan again (⌘R)")
             }
         }
+        .environment(cleanup)
     }
 }
 

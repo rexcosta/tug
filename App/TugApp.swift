@@ -1,3 +1,4 @@
+import CleanupFeature
 import DashboardCore
 import NotesFeature
 import SwiftUI
@@ -71,9 +72,9 @@ struct TugApp: App {
         }
         .defaultSize(width: 860, height: 560)
 
-        Window("Cleanup", id: "cleanup") {
-            CleanupWindow()
-                .environment(delegate.cleanup)
+        Window("Cleanup", id: CleanupWindow.id) {
+            CleanupWindow(cleanup: delegate.cleanup)
+                .attachesWindowOpener()
                 .environment(delegate.windows)
                 .frame(minWidth: 640, minHeight: 400)
         }
@@ -110,8 +111,12 @@ struct TugApp: App {
         .defaultSize(width: 1040, height: 720)
 
         Settings {
-            SettingsWindow()
-                .environment(delegate.cleanup)
+            // So far, only Cleanup has any.
+            TabView {
+                CleanupSettings(cleanup: delegate.cleanup)
+                    .tabItem { Label("Cleanup", systemImage: "internaldrive") }
+            }
+            .frame(width: 560, height: 600)
         }
     }
 }

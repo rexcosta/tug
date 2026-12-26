@@ -4,7 +4,7 @@ import PackageDescription
 let package = Package(
     name: "DashboardCore",
     platforms: [.macOS(.v14)],
-    products: [.library(name: "DashboardCore", targets: ["DashboardCore", "NotesFeature", "Shared"])],
+    products: [.library(name: "DashboardCore", targets: ["DashboardCore", "CleanupFeature", "NotesFeature", "Shared"])],
     dependencies: [
         .package(url: "https://github.com/rexcosta/gh-wrapper.git", from: "1.0.0"),
         .package(url: "https://github.com/rexcosta/feed-readers.git", from: "1.0.0"),
@@ -15,13 +15,13 @@ let package = Package(
     ],
     targets: [
         .target(name: "Shared"),
+        .target(name: "CleanupFeature", dependencies: ["Shared", .product(name: "DevSweepKit", package: "dev-sweep")]),
         .target(name: "NotesFeature", dependencies: ["Shared"]),
         .target(name: "DashboardCore", dependencies: [
             "Shared",
             .product(name: "GHWrapper", package: "gh-wrapper"),
             .product(name: "RSSFeed", package: "feed-readers"),
             .product(name: "AtomFeed", package: "feed-readers"),
-            .product(name: "DevSweepKit", package: "dev-sweep"),
             .product(name: "FirebaseWrapper", package: "firebase-wrapper"),
             .product(name: "JiraWrapper", package: "jira-wrapper"),
             .product(name: "AndroidWrapper", package: "mobile-emulators"),
@@ -29,6 +29,9 @@ let package = Package(
         ]),
         .target(name: "TestSupport", path: "Tests/TestSupport"),
         .testTarget(name: "SharedTests", dependencies: ["Shared", "TestSupport"]),
+        .testTarget(name: "CleanupFeatureTests", dependencies: [
+            "CleanupFeature", "Shared", "TestSupport", .product(name: "DevSweepKit", package: "dev-sweep"),
+        ]),
         .testTarget(name: "NotesFeatureTests", dependencies: ["NotesFeature", "Shared", "TestSupport"]),
         .testTarget(name: "DashboardCoreTests", dependencies: [
             "DashboardCore", "TestSupport",

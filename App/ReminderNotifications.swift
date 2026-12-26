@@ -1,4 +1,5 @@
 import AppKit
+import CleanupFeature
 import DashboardCore
 import NotesFeature
 import UserNotifications
@@ -84,7 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         Task { await reminders.removeAll(of: Set(ids.map(ReminderSubject.id(ofNote:)))) }
     })
     let news = NewsStore(client: .live)
-    let cleanup = CleanupStore(access: CleanupAccess())
+    let cleanup = CleanupStore()
     let firebase = FirebaseStore()
     let jira = JiraStore()
     let emulators = EmulatorStore(showSimulator: openSimulator)

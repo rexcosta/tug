@@ -1,10 +1,10 @@
-import DashboardCore
+import Shared
 import SwiftUI
 
 /// Asks before Tug deletes, and lists everything that goes.
 struct CleanSheet: View {
-    @Environment(CleanupStore.self) private var cleanup
     @Environment(\.dismiss) private var dismiss
+    let cleanup: CleanupStore
     let plan: CleanupPlan
 
     var body: some View {

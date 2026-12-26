@@ -1,7 +1,8 @@
 import DevSweepKit
 import Foundation
 import Testing
-@testable import DashboardCore
+import TestSupport
+@testable import CleanupFeature
 
 @MainActor @Suite struct CleanupAccessTests {
     private let defaults = MemoryDefaults()
@@ -118,5 +119,13 @@ import Testing
         access.set(false, "node")
         #expect(access.isEmpty)
         #expect(defaults.stringArray(forKey: "cleanupTools") == ["fax"])
+    }
+
+    /// What a Tug from before this module saved. If a key changes, people lose what they allowed.
+    @Test func whatWasAllowedBeforeStaysAllowed() {
+        defaults.set(["/Users/me/Projects"], forKey: "cleanupFolders")
+        defaults.set(["docker"], forKey: "cleanupTools")
+        let access = access()
+        #expect(access.folders.map(\.path) == ["/Users/me/Projects"] && access.isOn("docker"))
     }
 }

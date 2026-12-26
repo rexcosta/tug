@@ -1,25 +1,13 @@
 import AppKit
-import DashboardCore
 import SwiftUI
 
-/// Tug's settings (⌘,). So far, only Cleanup has any.
-struct SettingsWindow: View {
-    var body: some View {
-        TabView {
-            CleanupSettings()
-                .tabItem { Label("Cleanup", systemImage: "internaldrive") }
-        }
-        .frame(width: 560, height: 600)
-    }
-}
-
-// MARK: - Cleanup
-
 /// Where Tug may look and delete. The person sees what each switch covers before they turn it on.
-private struct CleanupSettings: View {
-    @Environment(CleanupStore.self) private var cleanup
+public struct CleanupSettings: View {
+    let cleanup: CleanupStore
 
-    var body: some View {
+    public init(cleanup: CleanupStore) { self.cleanup = cleanup }
+
+    public var body: some View {
         let access = cleanup.access
         let isDeleting = cleanup.progress != nil
 

@@ -1,4 +1,6 @@
+import CleanupFeature
 import DashboardCore
+import NotesFeature
 import SwiftUI
 
 struct ContentView: View {
@@ -74,13 +76,13 @@ private struct DashboardView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) { NewsButton() }
             ToolbarItem(placement: .primaryAction) {
-                Button { openWindow(id: "notes") } label: {
+                Button { openWindow(id: NotesWindow.id) } label: {
                     Label("Notes", systemImage: "note.text")
                 }
                 .help("Notes (⇧⌘N)")
             }
             ToolbarItem(placement: .primaryAction) {
-                Button { openWindow(id: "cleanup") } label: {
+                Button { openWindow(id: CleanupWindow.id) } label: {
                     Label("Cleanup", systemImage: "internaldrive")
                 }
                 .help("Cleanup (⇧⌘K)")
