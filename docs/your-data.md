@@ -14,17 +14,22 @@ Tug keeps these in its preferences, on your Mac only:
 - the project folders and tools that Tug may [clean](cleanup.md)
 - what you chose in the [Firebase](firebase.md) window, and the projects whose crashes Tug may read
 - for each login of [Jira](jira.md), with its site and email address: when Tug first read it, which comments you read or marked and which work items you opened in the last 30 days, and the last 10 people that you looked up
+- the device that you selected last in [Emulators](emulators.md), and that Tug made the folder for your captures
 - which sections of the sidebar are open
 
 Your [notes](notes.md) and their attachments are files in `~/Library/Application Support/Tug/Notes`, not in the preferences. Deleting a note deletes its files. An [export](notes.md#export-notes) writes a zip file where you choose, and that is the only way notes leave this folder.
 
-The data of PRs, comments and news stays in memory, and is gone when you quit Tug. So are the crashes from Firebase, the work items and comments from Jira, what a scan of [Cleanup](cleanup.md) finds, and what you tick there. `gh` keeps the login of GitHub, `firebase` the one of Google and `acli` the one of Jira: Tug never sees your passwords or tokens. While `firebase` runs, its log is in a temporary folder that only you can read. Tug deletes this folder right after. If you quit Tug in the middle, macOS does it later.
+The screenshots and videos that you take in [Emulators](emulators.md#captures) are files in the folder `Tug` in your Documents folder. They stay there until you delete them.
 
-Nothing goes to iCloud, and Tug has no analytics.
+The data of PRs, comments and news stays in memory, and is gone when you quit Tug. So are the crashes from Firebase, the work items and comments from Jira, what a scan of [Cleanup](cleanup.md) finds, what you tick there, and the picture of a device that [Emulators](emulators.md#a-device) shows. `gh` keeps the login of GitHub, `firebase` the one of Google and `acli` the one of Jira: Tug never sees your passwords or tokens. While `firebase` runs, its log is in a temporary folder that only you can read. Tug deletes this folder right after. If you quit Tug in the middle, macOS does it later. A video that Tug records, and each picture of a simulator, is in a temporary folder too, until it is complete.
+
+Tug sends nothing to iCloud, and has no analytics. But if iCloud Drive syncs your Documents folder, your screenshots and videos go there too.
 
 ## What Tug deletes
 
 Tug deletes files of other tools only in [Cleanup](cleanup.md#delete): what you ticked, after you click **Delete**, and only where you allowed it. They are gone for good, and don't go to the Trash.
+
+Your screenshots and videos go to the Trash when you choose **Move to Trash** in [Emulators](emulators.md#captures), and only then.
 
 ## What Tug sends
 
@@ -35,7 +40,7 @@ Tug deletes files of other tools only in [Cleanup](cleanup.md#delete): what you 
 - It reads your Firebase projects, their apps and the crashes of an app through `firebase`, with its login. It changes nothing in Firebase, except that `firebase` turns on Google's Crashlytics API in a project when it is off. Tug [asks you before](firebase.md#the-firebase-window).
 - It reads work items in Jira and their comments through `acli`, with its login. When you look up a person, it sends the name or the email address that you typed to Jira. It changes nothing there.
 - [Reminders](reminders.md) are notifications of your Mac. No server takes part.
-- [Cleanup](cleanup.md) sends nothing.
+- [Cleanup](cleanup.md) and [Emulators](emulators.md) send nothing.
 
 ## Actions
 

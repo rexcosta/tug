@@ -17,6 +17,7 @@ Tug reads GitHub through the [GitHub CLI](https://cli.github.com) (`gh`) and its
 - **[Cleanup](docs/cleanup.md):** find the disk space that your dev tools leave behind, and delete what you choose. Tug looks only where you allow it.
 - **[Firebase](docs/firebase.md):** see how often your apps crash, for how many people, and where in the code. The numbers come from Firebase Crashlytics.
 - **[Jira](docs/jira.md):** see the work that is assigned to you, and the comments that mention you. You can switch to someone else.
+- **[Emulators](docs/emulators.md):** see which of your Android emulators and iOS simulators run, start and stop them, take screenshots, and record videos.
 - **[Actions](docs/actions.md):** run Claude Code on a repository, the branch of a PR, a comment, a news item or a work item in Jira, with prompts you write once.
 - **[Refresh](docs/refresh.md):** every 5 minutes, or with ⌘R. If a refresh fails, the last data stays.
 
@@ -29,6 +30,7 @@ Also see [keyboard shortcuts and menus](docs/keyboard-shortcuts.md) and [your da
 - Claude Code, for actions only: see [Actions](docs/actions.md#what-you-need)
 - The Firebase CLI (`firebase`), for the Firebase window only: see [Firebase](docs/firebase.md#what-you-need)
 - The Atlassian CLI (`acli`), for the Jira window only: see [Jira](docs/jira.md#what-you-need)
+- Android Studio or Xcode, for the Emulators window only: see [Emulators](docs/emulators.md#what-you-need)
 - Xcode 27 or later, to build it
 
 ## Build and run
@@ -47,12 +49,13 @@ Don't run Tug from a temporary folder such as `/tmp`. macOS refuses its notifica
 ## Code
 
 - `App`: the SwiftUI views and the Mac notifications
-- `Core`: a Swift package with the rules, the queries to GitHub, the news, the reminders, the notes, the actions, the cleanup, the crashes, the work in Jira and the state of the window
+- `Core`: a Swift package with the rules, the queries to GitHub, the news, the reminders, the notes, the actions, the cleanup, the crashes, the work in Jira, the emulators and the state of the window
 - [gh-wrapper](https://github.com/rexcosta/gh-wrapper): the Swift package that runs `gh`. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
 - [feed-readers](https://github.com/rexcosta/feed-readers): the Swift package that reads the news feeds, RSS and Atom. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
 - [dev-sweep](https://github.com/rexcosta/dev-sweep): the Swift package that finds and cleans what dev tools leave behind. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
 - [firebase-wrapper](https://github.com/rexcosta/firebase-wrapper): the Swift package that runs `firebase`. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
 - [jira-wrapper](https://github.com/rexcosta/jira-wrapper): the Swift package that runs `acli`. `Core` gets it from GitHub, version 1.1.0 or a later 1.x.
+- [mobile-emulators](https://github.com/rexcosta/mobile-emulators): the Swift package that runs the Android emulators and the iOS simulators. `Core` gets it from GitHub.
 - `docs`: the description of each feature
 
 ```sh
@@ -61,11 +64,12 @@ swift test
 LIVE_OWNER=cli swift test --filter LiveTests   # reads a real account through your gh
 LIVE_FIREBASE_APP=1:1234567890:ios:321abc456def7890 swift test --filter LiveFirebaseTests   # reads the app with this ID through your firebase
 LIVE_JIRA=1 swift test --filter LiveJiraTests   # reads your work in Jira through your acli, and prints only numbers
+LIVE_EMULATORS=1 swift test --filter LiveEmulatorTests   # lists the emulators and simulators of your Mac, and prints only numbers
 ```
 
 ## Before you share a build
 
-Change the bundle identifier from `com.example.Tug`, and sign and notarize the app with your Apple Developer account. Tug cannot use the App Sandbox, because it runs `gh`, `firebase` and `acli`, so it cannot go on the Mac App Store.
+Change the bundle identifier from `com.example.Tug`, and sign and notarize the app with your Apple Developer account. Tug cannot use the App Sandbox, because it runs `gh`, `firebase`, `acli` and the tools of Android Studio and Xcode, so it cannot go on the Mac App Store.
 
 ## License
 

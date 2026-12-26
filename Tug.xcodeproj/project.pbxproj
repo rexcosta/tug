@@ -164,7 +164,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Tug;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_KEY_NSDesktopFolderUsageDescription = "Tug uses only the folders that you allow for Cleanup or choose for actions.";
-				INFOPLIST_KEY_NSDocumentsFolderUsageDescription = "Tug uses only the folders that you allow for Cleanup or choose for actions.";
+				INFOPLIST_KEY_NSDocumentsFolderUsageDescription = "Tug saves the screenshots and videos of your emulators in a folder named Tug. It also uses the folders that you allow for Cleanup or choose for actions.";
 				INFOPLIST_KEY_NSDownloadsFolderUsageDescription = "Tug uses only the folders that you allow for Cleanup or choose for actions.";
 				INFOPLIST_KEY_NSNetworkVolumesUsageDescription = "Tug uses only the folders that you allow for Cleanup or choose for actions.";
 				INFOPLIST_KEY_NSRemovableVolumesUsageDescription = "Tug uses only the folders that you allow for Cleanup or choose for actions.";
@@ -186,7 +186,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Tug;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_KEY_NSDesktopFolderUsageDescription = "Tug uses only the folders that you allow for Cleanup or choose for actions.";
-				INFOPLIST_KEY_NSDocumentsFolderUsageDescription = "Tug uses only the folders that you allow for Cleanup or choose for actions.";
+				INFOPLIST_KEY_NSDocumentsFolderUsageDescription = "Tug saves the screenshots and videos of your emulators in a folder named Tug. It also uses the folders that you allow for Cleanup or choose for actions.";
 				INFOPLIST_KEY_NSDownloadsFolderUsageDescription = "Tug uses only the folders that you allow for Cleanup or choose for actions.";
 				INFOPLIST_KEY_NSNetworkVolumesUsageDescription = "Tug uses only the folders that you allow for Cleanup or choose for actions.";
 				INFOPLIST_KEY_NSRemovableVolumesUsageDescription = "Tug uses only the folders that you allow for Cleanup or choose for actions.";

@@ -34,6 +34,7 @@ final class MemoryDefaults: UserDefaults {
     override func string(forKey key: String) -> String? { values[key] as? String }
     override func stringArray(forKey key: String) -> [String]? { values[key] as? [String] }
     override func dictionary(forKey key: String) -> [String: Any]? { values[key] as? [String: Any] }
+    override func bool(forKey key: String) -> Bool { values[key] as? Bool ?? false }
 }
 
 /// A Mac on which a test can install `gh`.
