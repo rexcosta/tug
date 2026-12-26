@@ -6,7 +6,7 @@ Tug has a few keyboard shortcuts, and adds commands to the menu bar and to right
 
 | Keys | What it does |
 | --- | --- |
-| ⌘R | [Refresh](refresh.md). When the News window is in front, read your [news](news.md#refresh) again. When the Cleanup window is in front, [scan](cleanup.md#scan) again. When the Firebase window is in front, read the [crashes](firebase.md#refresh) again. When the Jira window is in front, read [Jira](jira.md#refresh) again. |
+| ⌘R | [Refresh](refresh.md). When the News window is in front, read your [news](news.md#refresh) again. When the Cleanup window is in front, [scan](cleanup.md#scan) again. When the Firebase window is in front, read the [crashes](firebase.md#refresh) again. When the Jira window is in front, read [Jira](jira.md#refresh) again. When the Emulators window is in front, look at your [devices](emulators.md#refresh) again. |
 | ⌘O | Open the selected PR in the browser. When the Jira window is in front, open the selected [work item](jira.md#what-you-can-do-with-a-work-item). |
 | ⇧⌘A | Show the [Actions](actions.md) window |
 | ⇧⌘N | Show the [Notes](notes.md) window |
@@ -16,10 +16,13 @@ Tug has a few keyboard shortcuts, and adds commands to the menu bar and to right
 | ⌘, | [Choose what Tug may clean](cleanup.md#choose-what-tug-may-clean) |
 | ⇧⌘F | Show the [Firebase](firebase.md) window |
 | ⇧⌘J | Show the [Jira](jira.md) window |
+| ⇧⌘E | Show the [Emulators](emulators.md) window |
+| ⌘S | When the Emulators window is in front, take a [screenshot](emulators.md#screenshots-and-videos) of the selected device |
+| ⇧⌘S | When the Emulators window is in front, start or stop a [video](emulators.md#screenshots-and-videos) of the selected device |
 
 ## Menu bar
 
-Tug adds these commands to the menu bar. They act on the repository, the PR, the notes, the news source, the Firebase project or the work item you selected.
+Tug adds these commands to the menu bar. They act on the repository, the PR, the notes, the news source, the Firebase project, the work item or the device you selected.
 
 | Menu | Commands |
 | --- | --- |
@@ -31,8 +34,9 @@ Tug adds these commands to the menu bar. They act on the repository, the PR, the
 | Cleanup | **Show Cleanup**, **Choose What Tug May Clean…** |
 | Firebase | **Show Firebase**, **Open Project in Browser** |
 | Jira | **Show Jira**, **Mark All as Read**, **Choose Folder for Actions…** |
+| Emulators | **Show Emulators**, **Take Screenshot**, **Start Recording** or **Stop Recording**, **Start** or **Stop** with the name of the device, **Show Captures in Finder** |
 
-The **Window** menu brings back the Tug window, the Actions window, the Notes window, the News window, the Cleanup window, the Firebase window and the Jira window when you closed them.
+The **Window** menu brings back the Tug window, the Actions window, the Notes window, the News window, the Cleanup window, the Firebase window, the Jira window and the Emulators window when you closed them.
 
 ## Right-click menus
 
@@ -51,3 +55,5 @@ The **Window** menu brings back the Tug window, the Actions window, the Notes wi
 | A project in the Firebase window | **Open Project in Browser** |
 | An issue in the Firebase window | **Open in Browser**, **Copy Link** |
 | A mention or a work item in the Jira window | **Open in Browser**, **Copy Link**, **Remind Me**, **Make a Note**, **Run Action**. A mention of you also has **Mark as Read** or **Mark as Unread**. |
+| A device in the Emulators window | **Start** when it is off. When it runs, **Screenshot**, **Record** or **Stop Recording**, and **Stop**. |
+| A capture in the Emulators window | **Open**, **Copy**, **Make a Note**, **Show in Finder**, **Move to Trash** |
