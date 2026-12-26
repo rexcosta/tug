@@ -105,7 +105,7 @@ extension Device {
         self.init(
             id: ID(.iOS, simulator.id.uuidString), name: simulator.name, system: simulator.runtime.name,
             kind: type.hasPrefix("iPhone") ? .phone : type.hasPrefix("iPad") ? .tablet : .other, hasTwoScreens: type.hasPrefix("iPhone-Duo"),
-            longestVideo: nil, power: Power(simulator.state)
+            longestVideo: nil, power: Power(simulator.state), startedAt: simulator.lastStarted
         )
     }
 }

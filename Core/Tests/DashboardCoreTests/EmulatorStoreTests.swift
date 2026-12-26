@@ -812,6 +812,9 @@ final class Trash: @unchecked Sendable {
     private func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
     /// Whether the folder that a video had to itself is gone.
     private func leftNothing(_ tools: FakeTools) -> Bool { !tools.videoFiles.isEmpty && !tools.videoFiles.contains { exists($0.deletingLastPathComponent()) } }
+    private let startedAgain = EmulatorStore.Message.text(
+        "The simulator started again, so the recording ended. The video is saved up to that point."
+    )
 
     // MARK: From the start to the folder
 
@@ -1031,6 +1034,12 @@ final class Trash: @unchecked Sendable {
         await until { store.video(of: iPhone17) == nil }
         await store.read()
         #expect(store.captures?.count == 1 && store.message(of: iPhone17) == nil && store.video(of: mediumPhone) != nil)
+        // Who starts it in Tug has seen it off.
+        apple.set(.off, iPhone17)
+        await store.read()
+        await store.start(iPhone17)
+        await store.read()
+        #expect(store.state(of: iPhone17) == .running && store.message(of: iPhone17) == nil)
 
         // The one on an emulator is only there.
         android.failures = ["end": .failed("Not found")]
@@ -1041,7 +1050,100 @@ final class Trash: @unchecked Sendable {
         #expect(!store.isRecording && store.captures?.count == 1)
     }
 
-    /// Too fast for Tug to see it. `simctl` goes on until it is told to stop, and then says an error.
+    /// It can be too fast for Tug to see the device off. The video ended there, but `simctl` says so only when it is told to stop, if at all.
+    @Test(arguments: [FakeTools.VideoEnd.early(.failed("Invalid connection")), .whole]) func aRestartEndsTheVideo(end: FakeTools.VideoEnd) async {
+        let store = await setup.openStore(with: iPhone17)
+        apple.videoEnd = end
+        apple.setStart(of: iPhone17, setup.clock.now - 60)
+        await store.startRecording(iPhone17)
+        setup.clock.now += 10
+        await store.read()
+        #expect(store.video(of: iPhone17) != nil)
+
+        apple.setStart(of: iPhone17, setup.clock.now)
+        await store.read()
+        await until { store.message(of: iPhone17) == startedAgain }
+        #expect(store.message(of: iPhone17) == startedAgain && store.state(of: iPhone17) == .running)
+        #expect(store.captures?.count == 1 && leftNothing(apple))
+
+        // The next video begins after that start.
+        setup.clock.now += 1
+        await store.startRecording(iPhone17)
+        await store.read()
+        #expect(store.video(of: iPhone17) != nil && store.message(of: iPhone17) == nil && apple.count("end") == 1)
+        await store.stopRecording(iPhone17)
+    }
+
+    /// A restart takes some seconds, so Tug mostly sees the simulator off in between. Until it runs again, everyone else does too.
+    @Test func aRestartThatTugSeesIsSaidWhenTheSimulatorRunsAgain() async {
+        let store = await setup.openStore(with: iPhone17)
+        apple.videoEnd = .early(.failed("The simulator is not booted"))
+        await store.startRecording(iPhone17)
+        for power in [Device.Power.stopping, .off, .starting] {
+            apple.set(power, iPhone17)
+            await store.read()
+            await until { !store.isRecording && store.captures?.count == 1 }
+            #expect(store.captures?.count == 1 && store.message(of: iPhone17) == nil)
+        }
+        apple.set(.on, iPhone17)
+        await store.read()
+        await until { store.message(of: iPhone17) == startedAgain }
+        #expect(store.message(of: iPhone17) == startedAgain && store.captures?.count == 1 && leftNothing(apple))
+    }
+
+    /// There is no video then, so nothing says that one is saved.
+    @Test func aRestartBeforeTheVideoBeginsSaysWhyThereIsNone() async {
+        apple.failures = ["record": .failed("The simulator is not booted")]
+        let store = await setup.openStore(with: iPhone17)
+        let gate = setup.hold("record", of: apple)
+        let starting = Task { await store.startRecording(iPhone17) }
+        await until { apple.count("record") == 1 }
+        apple.set(.stopping, iPhone17)
+        await store.read()
+        await gate.open()
+        await starting.value
+        apple.set(.on, iPhone17)
+        await store.read()
+        #expect(store.message(of: iPhone17) == .text("The simulator is not booted") && !store.isRecording && store.captures?.isEmpty != false)
+    }
+
+    /// `adb` lost it, and found it again.
+    @Test func anEmulatorThatIsGoneForAMomentDidNotStartAgain() async {
+        let store = await setup.openStore(with: mediumPhone)
+        await store.startRecording(mediumPhone)
+        android.set(.off, mediumPhone)
+        await store.read()
+        await until { !store.isRecording }
+        android.set(.on, mediumPhone)
+        await store.read()
+        #expect(store.captures?.count == 1 && store.message(of: mediumPhone) == nil && store.state(of: mediumPhone) == .running)
+    }
+
+    /// Tug's last look can be from before the start: 5 seconds ago, or when Tug itself has just started the device.
+    @Test func aStartBeforeTheVideoIsNoRestart() async {
+        apple.setStart(of: iPhone17, setup.clock.now - 86_400)
+        let store = await setup.openStore(with: iPhone17)
+        apple.setStart(of: iPhone17, setup.clock.now - 1)
+        await store.startRecording(iPhone17)
+        await store.read()
+        #expect(store.video(of: iPhone17) != nil && apple.count("end") == 0)
+        await store.stopRecording(iPhone17)
+        #expect(store.message(of: iPhone17) == nil && store.captures?.count == 1)
+    }
+
+    @Test func aRestartHidesNoReasonWhyAVideoIsMissing() async {
+        let store = await setup.openStore(with: iPhone17)
+        apple.videoEnd = .init(content: Data(), error: .failed("Invalid connection"))
+        await store.startRecording(iPhone17)
+        setup.clock.now += 10
+        apple.setStart(of: iPhone17, setup.clock.now)
+        await store.read()
+        await until { !store.isRecording }
+        await store.read()
+        #expect(store.message(of: iPhone17) == .text("The video is lost: Invalid connection"))
+    }
+
+    /// For who stops it before Tug has seen the restart.
     @Test func aRestartDuringAVideoKeepsWhatCameBefore() async {
         let store = await setup.openStore(with: iPhone17)
         apple.videoEnd = .early(.failed("Invalid connection"))

@@ -89,6 +89,8 @@ public final class EmulatorStore {
     private static let selectionPause: Duration = .milliseconds(300)
     /// macOS, or the person, wants Tug to quit.
     private static let longestQuit: Duration = .seconds(30)
+    /// Shows only when the simulator runs. While it is off, everyone sees why the recording ended.
+    private static let startedAgain = Message.text("The simulator started again, so the recording ended. The video is saved up to that point.")
 
     public var search = ""
     /// Whether someone can see the window. The window says so.
@@ -234,7 +236,8 @@ public final class EmulatorStore {
     /// Until the person tries again, or has seen it and selects something else. One about a video that isn't saved stays until it is.
     public func message(of id: Device.ID) -> Message? {
         if hasHeldQuit, video(of: id) == .saving { return .text("The video isn’t saved yet, so Tug didn’t quit. If you quit now, it’s lost.") }
-        return messages[id] ?? unsaved.first { $0.device == id }?.message
+        if let message = messages[id], message != Self.startedAgain || state(of: id) == .running { return message }
+        return unsaved.first { $0.device == id }?.message
     }
 
     private func device(_ id: Device.ID) -> Device? { platforms[id.platform]?.devices?.first { $0.id == id } }
@@ -540,6 +543,19 @@ public final class EmulatorStore {
         messages[id] = .text("Before Android 14, a recording ends after 3 minutes. The video is saved.")
     }
 
+    /// Whether a simulator started again while it records, too fast for Tug to see it off. `simctl` goes on then, and doesn't say so.
+    private func hasRestarted(_ id: Device.ID) -> Bool {
+        guard case .running(let since) = video(of: id), let startedAt = device(id)?.startedAt else { return false }
+        return startedAt > since
+    }
+
+    /// The device went off, or started again, somewhere else. What there is of its video can still be saved.
+    private func endRecordingEarly(_ id: Device.ID) async {
+        let hadBegun = if case .running = video(of: id) { true } else { false }
+        // An emulator didn't start again: `adb` lost it for a moment.
+        if await endRecording(id), hadBegun, id.platform == .iOS { messages[id] = Self.startedAgain }
+    }
+
     /// False when it isn't in the folder, or doesn't play there. Whatever there is of a video is kept.
     private func save(_ footage: Footage, of id: Device.ID) async -> Bool {
         let file = footage.file
@@ -687,8 +703,9 @@ public final class EmulatorStore {
             platforms[platform]?.problem = words(for: error, platform)
         }
         noteWhatRuns()
-        // Closed or deleted somewhere else. What there is of its video can still be saved.
-        for id in recorders.keys where id.platform == platform && state(of: id) != .running { Task { await endRecording(id) } }
+        for id in recorders.keys where id.platform == platform && (state(of: id) != .running || hasRestarted(id)) {
+            Task { await endRecordingEarly(id) }
+        }
         // A last try, also because `adb` can lose an emulator for a moment.
         for video in unsaved where video.isOnEmulator && video.device.platform == platform && state(of: video.device) == .off {
             Task { await saveAgain(video.device) }

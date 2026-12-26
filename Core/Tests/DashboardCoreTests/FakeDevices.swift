@@ -112,6 +112,10 @@ final class FakeTools: FakeTool<DeviceError>, DeviceTools, @unchecked Sendable {
     func set(_ power: Device.Power, _ id: Device.ID) {
         locked { for index in devicesNow.indices where devicesNow[index].id == id { devicesNow[index].power = power } }
     }
+    /// When it last started. A quick restart changes nothing else.
+    func setStart(of id: Device.ID, _ time: Date) {
+        locked { for index in devicesNow.indices where devicesNow[index].id == id { devicesNow[index].startedAt = time } }
+    }
 
     func devices() async throws(DeviceError) -> [Device] {
         guard isInstalled else { throw .notInstalled }
