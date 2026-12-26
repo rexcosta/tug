@@ -19,3 +19,7 @@ public func ago(_ then: Date, now: Date) -> String {
 public func clockTime(_ date: Date) -> String {
     date.formatted(date: .omitted, time: .shortened)
 }
+
+public func fileSize(_ bytes: Int64) -> String {
+    ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+}

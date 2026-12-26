@@ -377,10 +377,6 @@ private extension CleanupGroup.Kind {
 
 // MARK: - Texts
 
-func fileSize(_ bytes: Int64) -> String {
-    ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
-}
-
 extension Text {
     /// The notes of dev-sweep have commands in backticks.
     init(markdown: String) {
