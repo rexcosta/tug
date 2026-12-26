@@ -1,8 +1,8 @@
 import Foundation
 import Observation
 
-/// The Android emulators and iOS simulators of this Mac. It reads them while someone can see the window, and what the person starts or
-/// stops goes on when the window closes.
+/// The Android emulators and iOS simulators of this Mac, and what was captured of them. It reads them while someone can see the window, and
+/// what the person starts goes on when the window closes.
 @MainActor @Observable
 public final class EmulatorStore {
     /// What the right side shows.
@@ -10,11 +10,33 @@ public final class EmulatorStore {
     public enum State: Hashable, Sendable { case off, starting, running, stopping }
     /// Why a platform has no devices.
     public enum Gap: Hashable, Sendable { case notInstalled(Device.Platform), empty(Device.Platform) }
-    /// What the person has to know about a device.
-    public enum Message: Hashable, Sendable { case text(String) }
+    /// What the person has to know about a device, or about the captures.
+    public enum Message: Hashable, Sendable {
+        case text(String)
+        /// macOS keeps Tug out of Documents.
+        case noAccess
+    }
+    /// What a device showed at a moment. It isn't live, and it isn't a capture.
+    public struct Picture: Equatable, Sendable {
+        public let png: Data
+        public let takenAt: Date
+    }
+    /// What decides when a picture is taken.
+    public struct PictureTrigger: Hashable, Sendable {
+        fileprivate let display: Display?
+        fileprivate let isRunning: Bool
+        /// Goes up when the person wants a new one.
+        fileprivate let round: Int
+    }
 
     private enum Key {
         static let lastDevice = "lastDevice"
+        static let hasCaptureFolder = "hasCaptureFolder"
+    }
+
+    fileprivate struct Display: Hashable {
+        let device: Device.ID
+        let screen: Device.Screen
     }
 
     private struct PlatformState {
@@ -28,12 +50,20 @@ public final class EmulatorStore {
     }
 
     private static let pause: Duration = .seconds(5)
+    /// Rows that the person only passes take no picture.
+    private static let selectionPause: Duration = .milliseconds(300)
 
     public var search = ""
     /// Whether someone can see the window. The window says so.
     public var isVisible = false {
-        didSet { for poll in polls.values { poll.isOn = isVisible } }
+        didSet { for poll in polls.values + [folderPoll] { poll.isOn = isVisible } }
     }
+    /// Nil while there is no folder, or while Tug hasn't looked: it doesn't before the first capture.
+    public private(set) var captures: [Capture]?
+    /// Why the folder can't be read. It must not look empty then.
+    public private(set) var capturesProblem: Message?
+    /// Until the person has seen it.
+    public var trashProblem: String?
 
     private var platforms: [Device.Platform: PlatformState]
     /// Those that Tug starts or stops now. This wins over what the tools say.
@@ -44,6 +74,15 @@ public final class EmulatorStore {
     private var chosen: Selection?
     /// How many wait for a reading.
     private var askers = 0
+    /// Until the person chooses, it is the outer one.
+    private var screens: [Device.ID: Device.Screen] = [:]
+    private var pictures: [Display: Picture] = [:]
+    private var pictureProblems: [Display: String] = [:]
+    /// The picture that is on its way.
+    private var taking: (number: Int, trigger: PictureTrigger)?
+    private var pictureRound = 0
+    /// Those of which a screenshot is being taken.
+    private var screenshots: Set<Device.ID> = []
 
     /// When the window opens, Tug chooses what it shows, once each of these has answered. The person can be faster.
     @ObservationIgnored private var unansweredBeforeChoice: Set<Device.Platform>?
@@ -51,25 +90,39 @@ public final class EmulatorStore {
     @ObservationIgnored private var openings = 0
     /// One for each platform: `adb` can be stuck for half a minute, and Xcode doesn't have to wait for that.
     @ObservationIgnored private var polls: [Device.Platform: Poll] = [:]
+    /// Nor for macOS, which holds a look into Documents until the person has answered its question.
+    @ObservationIgnored private lazy var folderPoll = Poll { [wait] in await wait(Self.pause) } read: { [weak self] in await self?.readFolder() }
+    /// Tug started them, and they may still show the Apple logo.
+    @ObservationIgnored private var justStarted: Set<Device.ID> = []
+    @ObservationIgnored private var pictureCount = 0
 
     @ObservationIgnored private let tools: [Device.Platform: any DeviceTools]
+    @ObservationIgnored private let captureFolder: CaptureFolder
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let timeZone: TimeZone
     @ObservationIgnored private let showSimulator: @MainActor (String) -> Void
     @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private let wait: @MainActor (Duration) async -> Void
 
     /// With the tools on this Mac. `showSimulator` gets the UDID of a simulator, and opens its window.
     public convenience init(showSimulator: @escaping @MainActor (String) -> Void) {
-        self.init(tools: .onThisMac, defaults: .standard, showSimulator: showSimulator, now: Date.init, wait: { try? await Task.sleep(for: $0) })
+        self.init(
+            tools: .onThisMac, folder: CaptureFolder(url: CaptureFolder.usual), defaults: .standard, timeZone: .autoupdatingCurrent,
+            showSimulator: showSimulator, now: Date.init, wait: { try? await Task.sleep(for: $0) }
+        )
     }
 
     init(
-        tools: [Device.Platform: any DeviceTools], defaults: UserDefaults, showSimulator: @escaping @MainActor (String) -> Void,
-        now: @escaping () -> Date, wait: @escaping @MainActor (Duration) async -> Void
+        tools: [Device.Platform: any DeviceTools], folder: CaptureFolder, defaults: UserDefaults, timeZone: TimeZone,
+        showSimulator: @escaping @MainActor (String) -> Void, now: @escaping () -> Date, wait: @escaping @MainActor (Duration) async -> Void
     ) {
         self.tools = tools
+        captureFolder = folder
         self.defaults = defaults
+        self.timeZone = timeZone
         self.showSimulator = showSimulator
         self.now = now
+        self.wait = wait
         // Known at once, so the window can open on the right screen.
         platforms = tools.mapValues { PlatformState(isInstalled: $0.isInstalled) }
         unansweredBeforeChoice = Set(tools.keys)
@@ -159,6 +212,7 @@ public final class EmulatorStore {
             switch result {
             case .success:
                 if let index = platforms[id.platform]?.devices?.firstIndex(where: { $0.id == id }) { platforms[id.platform]?.devices?[index].power = power }
+                if power == .on { justStarted.insert(id) }
                 // An Android emulator opens its own window.
                 if power == .on, id.platform == .iOS { showSimulator(id.name) }
             case .failure(let error):
@@ -172,6 +226,12 @@ public final class EmulatorStore {
     private func noteWhatRuns() {
         let on = devices.map(\.id).filter { state(of: $0) != .off }
         order = order.filter(on.contains) + on.filter { !order.contains($0) }
+        justStarted.formIntersection(on)
+        // What a device showed before it went off says nothing about its next start.
+        for display in Set(pictures.keys).union(pictureProblems.keys) where !on.contains(display.device) {
+            pictures[display] = nil
+            pictureProblems[display] = nil
+        }
     }
 
     /// Nil for a call that was cancelled.
@@ -214,6 +274,122 @@ public final class EmulatorStore {
         if let last, order.isEmpty || order.contains(last.id) { select(.device(last.id)) } else if let first = order.first { select(.device(first)) }
     }
 
+    // MARK: The picture
+
+    public func screen(of id: Device.ID) -> Device.Screen { screens[id] ?? .outer }
+    public func show(_ screen: Device.Screen, of id: Device.ID) { screens[id] = screen }
+
+    private var display: Display? { selectedDevice.map { Display(device: $0.id, screen: screen(of: $0.id)) } }
+
+    /// Of the selected device. The one from before stays until the new one is there.
+    public var picture: Picture? { display.flatMap { pictures[$0] } }
+    public var pictureProblem: String? { display.flatMap { pictureProblems[$0] } }
+    public var isTakingPicture: Bool { taking?.trigger == pictureTrigger }
+
+    /// The window calls `takePicture` when this changes, and cancels the one before.
+    public var pictureTrigger: PictureTrigger {
+        PictureTrigger(display: display, isRunning: display.map { state(of: $0.device) == .running } ?? false, round: pictureRound)
+    }
+
+    public func takePicture() async {
+        let trigger = pictureTrigger
+        guard trigger.isRunning, let display = trigger.display, let tools = tools[display.device.platform] else { return }
+        pictureCount += 1
+        let number = pictureCount
+        taking = (number, trigger)
+        defer { if taking?.number == number { taking = nil } }
+        pictureProblems[display] = nil
+        await wait(Self.selectionPause)
+        guard isWanted(trigger) else { return }
+
+        if justStarted.contains(display.device) {
+            // One that doesn't come is no reason to show nothing.
+            _ = await attempt { () async throws(DeviceError) in try await tools.waitForHomeScreen(display.device) }
+            guard isWanted(trigger) else { return }
+            justStarted.remove(display.device)
+        }
+        let result = await attempt { () async throws(DeviceError) in try await tools.screenshot(of: display.device, display.screen) }
+        guard isWanted(trigger) else { return }
+        switch result {
+        case .success(let png): pictures[display] = Picture(png: png, takenAt: now())
+        case .failure(let error): pictureProblems[display] = words(for: error, display.device.platform)
+        }
+    }
+
+    /// Not after the person has selected something else, or the device went off.
+    private func isWanted(_ trigger: PictureTrigger) -> Bool { !Task.isCancelled && trigger == pictureTrigger }
+
+    public func takePictureAgain() { pictureRound += 1 }
+
+    // MARK: Captures
+
+    /// Where the captures are, or will be.
+    public var folder: URL { captureFolder.url }
+    public func isTakingScreenshot(_ id: Device.ID) -> Bool { screenshots.contains(id) }
+
+    /// Returns when it is saved, or when the device has a message.
+    public func takeScreenshot(_ id: Device.ID) async {
+        guard let device = device(id), state(of: id) == .running, let tools = tools[id.platform], !screenshots.contains(id) else { return }
+        screenshots.insert(id)
+        messages[id] = nil
+        let (pressedAt, display) = (now(), Display(device: id, screen: screen(of: id)))
+        // In a task of its own, so it doesn't end with the window.
+        await Task {
+            defer { screenshots.remove(id) }
+            // First, so nothing is lost when the person refuses.
+            if let problem = await prepareFolder() { return messages[id] = problem }
+            switch await attempt({ () async throws(DeviceError) in try await tools.screenshot(of: id, display.screen) }) {
+            case .success(let png):
+                if state(of: id) != .off { pictures[display] = Picture(png: png, takenAt: now()) }
+                let name = Capture.name(of: device, at: pressedAt, in: timeZone)
+                let saving = await attempt { () async throws(FolderError) in try await captureFolder.save(png, named: name, madeAt: pressedAt) }
+                if case .failure(let error) = saving { messages[id] = message(for: error) }
+            case .failure(let error):
+                messages[id] = words(for: error, id.platform).map(Message.text)
+            }
+            await folderPoll.now()
+        }.value
+    }
+
+    /// Makes the folder if it isn't there. macOS may ask the person now. Gives what was wrong.
+    private func prepareFolder() async -> Message? {
+        switch await attempt({ () async throws(FolderError) in try await captureFolder.prepare() }) {
+        case .success:
+            defaults.set(true, forKey: Key.hasCaptureFolder)
+            return nil
+        case .failure(let error):
+            return message(for: error)
+        }
+    }
+
+    private func message(for error: FolderError) -> Message {
+        switch error {
+        case .noAccess: .noAccess
+        case .failed(let words): .text(words)
+        }
+    }
+
+    public func moveToTrash(_ capture: Capture) async {
+        switch await attempt({ () async throws(FolderError) in try await captureFolder.moveToTrash(capture.url) }) {
+        case .success: break
+        case .failure(.noAccess): trashProblem = "macOS doesn’t let Tug move “\(capture.url.lastPathComponent)” to the Trash."
+        case .failure(.failed(let words)): trashProblem = words
+        }
+        await folderPoll.now()
+    }
+
+    /// Tug keeps no other list, so what the person renames or deletes in Finder changes here too.
+    private func readFolder() async {
+        guard defaults.bool(forKey: Key.hasCaptureFolder) else { return }
+        switch await attempt({ () async throws(FolderError) in try await captureFolder.captures() }) {
+        case .success(let files):
+            if captures != files { captures = files }
+            capturesProblem = nil
+        case .failure(let error):
+            capturesProblem = message(for: error)
+        }
+    }
+
     // MARK: Reading
 
     /// Whether the person waits for an answer. The readings every 5 seconds don't count.
@@ -226,15 +402,24 @@ public final class EmulatorStore {
         isVisible = true
     }
 
-    public func closed() { isVisible = false }
+    public func closed() {
+        isVisible = false
+        // They would be old when it opens again.
+        pictures = [:]
+        pictureProblems = [:]
+    }
 
     /// The window comes to the front. The person may have installed something, or started a device somewhere else.
     public func cameToFront() {
         for platform in tools.keys { ask(platform) }
+        Task { await folderPoll.now() }
+        // One that is on its way isn't started over: on a busy Mac, one of a simulator can take 30 seconds.
+        if !isTakingPicture { pictureRound += 1 }
     }
 
     /// For the person, who wants to see now what is there.
     public func refresh() {
+        pictureRound += 1
         askers += 1
         Task {
             await readEverything()
@@ -251,6 +436,7 @@ public final class EmulatorStore {
 
     private func readEverything() async {
         for reading in tools.keys.map(ask) { await reading.value }
+        await folderPoll.now()
     }
 
     @discardableResult private func ask(_ platform: Device.Platform) -> Task<Void, Never> {
