@@ -1,6 +1,7 @@
 import AppKit
 import DashboardCore
 import NotesFeature
+import RemindersFeature
 import SwiftUI
 
 /// The open work of a person in Jira, and the comments that mention them. It needs no GitHub, so it works while the dashboard shows

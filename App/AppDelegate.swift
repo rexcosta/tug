@@ -4,79 +4,16 @@ import DashboardCore
 import EmulatorsFeature
 import FirebaseFeature
 import NotesFeature
+import RemindersFeature
 import UserNotifications
-
-/// Shows reminders as macOS notifications, which also come while the app is closed.
-struct NotificationScheduler: ReminderScheduler {
-    static let category = "reminder"
-    /// Without "Open in Browser": a note has nothing to open there, and for a news item a click does it. The
-    /// value is older than news, and notifications that wait in macOS have it.
-    static let snoozeCategory = "note-reminder"
-    static let openInBrowser = "open-in-browser"
-    static let snooze = "snooze"
-    private static let subjectKey = "subject"
-
-    private var center: UNUserNotificationCenter { .current() }
-
-    func requestPermission() async -> Bool {
-        (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
-    }
-
-    func schedule(_ reminder: Reminder) async throws {
-        let subject = reminder.subject
-        let content = UNMutableNotificationContent()
-        content.title = "Look at \(subject.name)"
-        switch subject.kind {
-        case .repository, .pullRequest:
-            content.body = subject.title.map { oneLine($0) } ?? "\(subject.owner)/\(subject.repo)"
-            content.categoryIdentifier = Self.category
-        case .jira:
-            content.body = oneLine(subject.title ?? "")
-            content.categoryIdentifier = Self.category
-        case .note:
-            content.body = "A note in Tug"
-            content.categoryIdentifier = Self.snoozeCategory
-        case .news(let item):
-            content.body = item.source
-            content.categoryIdentifier = Self.snoozeCategory
-        }
-        content.sound = .default
-        content.userInfo = [Self.subjectKey: try JSONEncoder().encode(subject)]
-
-        try await center.add(UNNotificationRequest(identifier: reminder.id, content: content, trigger: Self.trigger(at: reminder.dueAt)))
-    }
-
-    func cancel(_ ids: Set<Reminder.ID>) async {
-        center.removePendingNotificationRequests(withIdentifiers: Array(ids))
-        center.removeDeliveredNotifications(withIdentifiers: Array(ids))
-    }
-
-    func pending() async -> Set<Reminder.ID> {
-        Set(await center.pendingNotificationRequests().map(\.identifier))
-    }
-
-    /// The moment in UTC, so that a reminder in 3 hours stays that when the Mac changes its time zone.
-    static func trigger(at date: Date) -> UNCalendarNotificationTrigger {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .gmt
-        var moment = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
-        moment.calendar = calendar
-        moment.timeZone = .gmt
-        return UNCalendarNotificationTrigger(dateMatching: moment, repeats: false)
-    }
-
-    static func subject(of request: UNNotificationRequest) -> ReminderSubject? {
-        (request.content.userInfo[subjectKey] as? Data).flatMap { try? JSONDecoder().decode(ReminderSubject.self, from: $0) }
-    }
-}
 
 /// Owns the state of the app, because a click on a notification can arrive before there is a window.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     let dashboard = DashboardStore(client: .live)
-    lazy var reminders = ReminderStore(scheduler: NotificationScheduler(), showWindow: { [windows] subject in
+    lazy var reminders = ReminderStore { [windows] subject in
         if subject.window != .dashboard { windows.open(subject.window.rawValue) }
-    })
+    }
     let actions = ActionStore()
     let claude = ClaudeStatus(locator: .live)
     let folders = FolderLinks()
@@ -118,21 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         TerminalScript.removeOld(in: TerminalScript.parent, before: .now.addingTimeInterval(-3600))
         let center = UNUserNotificationCenter.current()
         center.delegate = self
-        center.setNotificationCategories([
-            UNNotificationCategory(
-                identifier: NotificationScheduler.category,
-                actions: [
-                    UNNotificationAction(identifier: NotificationScheduler.openInBrowser, title: "Open in Browser"),
-                    UNNotificationAction(identifier: NotificationScheduler.snooze, title: "Remind Me in 1 Hour"),
-                ],
-                intentIdentifiers: []
-            ),
-            UNNotificationCategory(
-                identifier: NotificationScheduler.snoozeCategory,
-                actions: [UNNotificationAction(identifier: NotificationScheduler.snooze, title: "Remind Me in 1 Hour")],
-                intentIdentifiers: []
-            ),
-        ])
+        center.setNotificationCategories(NotificationScheduler.categories)
     }
 
     /// Here and not in a window, because Tug reads the news also while no window is open.

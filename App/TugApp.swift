@@ -3,6 +3,7 @@ import DashboardCore
 import EmulatorsFeature
 import FirebaseFeature
 import NotesFeature
+import RemindersFeature
 import SwiftUI
 
 @main

@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import Shared
 
 /// Shows reminders when they are due, also while the app is closed: macOS notifications in
 /// the app, a stub in tests.
@@ -56,7 +57,11 @@ public final class ReminderStore: Reminding {
     @ObservationIgnored private var lastArrangement: Task<[Reminder.ID: String], Never>?
     @ObservationIgnored private var nextCheck: Task<Void, Never>?
 
-    /// `showWindow` opens the window of a subject. The sheet and the messages of its reminders show only there.
+    /// With the notifications of macOS. `showWindow` opens the window of a subject. The sheet and the messages of its reminders show only there.
+    public convenience init(showWindow: @escaping (ReminderSubject) -> Void) {
+        self.init(scheduler: NotificationScheduler(), showWindow: showWindow)
+    }
+
     public init(
         scheduler: any ReminderScheduler, defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init,
         showWindow: @escaping (ReminderSubject) -> Void = { _ in }

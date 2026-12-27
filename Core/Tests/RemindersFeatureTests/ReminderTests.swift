@@ -1,9 +1,11 @@
 import Foundation
+import Shared
 import Testing
-@testable import DashboardCore
+import TestSupport
+@testable import RemindersFeature
 
 /// Keeps reminders like macOS does: those that wait, and those that show in Notification Center.
-private final class FakeScheduler: ReminderScheduler, @unchecked Sendable {
+final class FakeScheduler: ReminderScheduler, @unchecked Sendable {
     struct Refused: LocalizedError { var errorDescription: String? { "no room" } }
 
     private let lock = NSLock()
@@ -48,9 +50,9 @@ private final class FakeScheduler: ReminderScheduler, @unchecked Sendable {
     func pending() async -> Set<Reminder.ID> { ids }
 }
 
-private final class Clock { var now = at("2026-10-23T12:00:00Z") }
+final class Clock { var now = at("2026-10-23T12:00:00Z") }
 
-private let first = ReminderSubject(pr(1)), second = ReminderSubject(pr(2))
+private let first = ReminderSubject.pr(1), second = ReminderSubject.pr(2)
 private let soon = at("2026-10-23T13:00:00Z"), later = at("2026-10-24T09:00:00Z")
 private let firstSoon = "your-org/app-ios#1@1792760400", firstLater = "your-org/app-ios#1@1792832400", secondLater = "your-org/app-ios#2@1792832400"
 
@@ -67,7 +69,7 @@ private let firstSoon = "your-org/app-ios#1@1792760400", firstLater = "your-org/
     @Test func aPRAndItsRepositoryHaveTheirOwnReminders() async {
         let store = makeStore()
         await store.set(first, at: later)
-        await store.set(ReminderSubject(repo("app-ios"), owner: "your-org"), at: soon)
+        await store.set(.repository, at: soon)
         #expect(store.upcoming.map(\.subject.name) == ["app-ios", "app-ios #1"])
         #expect(scheduler.ids == ["your-org/app-ios@1792760400", firstLater])
         #expect(store.history.isEmpty)
@@ -183,7 +185,7 @@ private let firstSoon = "your-org/app-ios#1@1792760400", firstLater = "your-org/
         func ids(_ numbers: ClosedRange<Int>) -> Set<Reminder.ID> { Set(numbers.map { "your-org/app-ios#\($0)@\(1_792_760_400 + $0 * 60)" }) }
         let store = makeStore()
         for number in (1...70).reversed() {
-            await store.set(ReminderSubject(pr(number)), at: soon.addingTimeInterval(Double(number) * 60))
+            await store.set(.pr(number), at: soon.addingTimeInterval(Double(number) * 60))
         }
         #expect(store.upcoming.count == 70)
         #expect(scheduler.ids == ids(1...64))
@@ -450,26 +452,8 @@ private let firstSoon = "your-org/app-ios#1@1792760400", firstLater = "your-org/
 }
 
 @MainActor @Suite struct NewsReminderTests {
-    private let item = NewsItem(id: .init(feed: feedURL, item: "7"), source: "Example", title: "Item 7", page: URL(string: "https://example.com/7")!, date: nil, text: "")
-
-    @Test func aNewsItemHasAnIDThatNothingElseCanHave() {
-        let subject = ReminderSubject(item)
-        #expect(subject.id == "news:https://example.com/feed 7" && subject.id == ReminderSubject.id(ofNews: item.id))
-        #expect(subject.name == "Item 7" && subject.url == item.page && subject.news?.id == item.id && subject.news?.source == "Example")
-    }
-
-    @Test func eachSubjectKnowsItsKind() {
-        let note = UUID(), news = ReminderSubject(item)
-        #expect(ReminderSubject(note: note, title: "a").kind == .note(note) && news.kind == .news(news.news!))
-        #expect(first.kind == .pullRequest && ReminderSubject(repo("app-ios"), owner: "your-org").kind == .repository)
-    }
-
-    @Test func aNoteHasTheTitleAndTheLink() {
-        #expect(item.noteText == "Item 7\nhttps://example.com/7")
-    }
-
     @Test func aNewsReminderComesBackAtTheNextStart() async {
-        let defaults = MemoryDefaults(), clock = Clock(), news = ReminderSubject(item)
+        let defaults = MemoryDefaults(), clock = Clock(), news = ReminderSubject.newsItem
         func makeStore() -> ReminderStore { ReminderStore(scheduler: FakeScheduler(), defaults: defaults, now: { clock.now }) }
         await makeStore().set(news, at: soon)
         #expect(makeStore().upcoming.map(\.subject) == [news])
@@ -477,7 +461,6 @@ private let firstSoon = "your-org/app-ios#1@1792760400", firstLater = "your-org/
 }
 
 @MainActor @Suite struct JiraReminderTests {
-    private let item = workItem()
     private let defaults = MemoryDefaults()
     private let clock = Clock()
 
@@ -485,17 +468,9 @@ private let firstSoon = "your-org/app-ios#1@1792760400", firstLater = "your-org/
         ReminderStore(scheduler: FakeScheduler(), defaults: defaults, now: { [clock] in clock.now })
     }
 
-    @Test func aWorkItemHasAnIDThatNothingElseCanHave() {
-        let subject = ReminderSubject(item)
-        #expect(subject.id == "jira:mysite.atlassian.net/TEAM-431" && subject.id == ReminderSubject.id(ofJira: item) && subject.name == "TEAM-431")
-        #expect(subject.title == "Crash when saving a draft offline" && subject.url?.absoluteString == "https://mysite.atlassian.net/browse/TEAM-431")
-        #expect(subject.kind == .jira(.init(site: "mysite.atlassian.net", key: "TEAM-431")))
-        #expect(ReminderSubject(workItem(site: "Other.atlassian.net")).id == "jira:other.atlassian.net/TEAM-431")
-    }
-
     @Test func aWorkItemReminderComesBackAtTheNextStart() async {
-        await makeStore().set(ReminderSubject(item), at: soon)
-        #expect(makeStore().upcoming.map(\.subject) == [ReminderSubject(item)])
+        await makeStore().set(.workItem, at: soon)
+        #expect(makeStore().upcoming.map(\.subject) == [.workItem])
     }
 
     @Test func remindersFromBeforeJiraStillLoad() {
@@ -507,9 +482,5 @@ private let firstSoon = "your-org/app-ios#1@1792760400", firstLater = "your-org/
         """
         defaults.set(Data(saved.utf8), forKey: "reminders")
         #expect(makeStore().upcoming.map(\.subject.id) == ["your-org/app-ios#12", "note:\(note)", "news:https://example.com/feed 1"])
-    }
-
-    @Test func aNoteHasTheKeyTheTitleAndTheLink() {
-        #expect(item.noteText == "TEAM-431 Crash when saving a draft offline\nhttps://mysite.atlassian.net/browse/TEAM-431")
     }
 }

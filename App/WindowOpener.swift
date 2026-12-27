@@ -1,4 +1,5 @@
 import DashboardCore
+import RemindersFeature
 import SwiftUI
 
 /// A window that shows the sheets and messages of what belongs to it. The raw value is the ID that opens it.
