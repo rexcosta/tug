@@ -12,4 +12,9 @@ private let noon = at("2026-10-23T12:00:00Z")
     func timesAreShort(seconds: Double, text: String) {
         #expect(ago(noon.addingTimeInterval(-seconds), now: noon) == text)
     }
+
+    @Test func longTextBecomesOneShortLine() {
+        #expect(oneLine("a\n\n **b**   c") == "a **b** c")
+        #expect(oneLine(String(repeating: "x", count: 130)) == String(repeating: "x", count: 119) + "…")
+    }
 }

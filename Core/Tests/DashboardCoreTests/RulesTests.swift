@@ -128,11 +128,6 @@ private let noon = at("2026-10-23T12:00:00Z")
         let nit = message(user("bob"), "nit", "2026-10-22T10:00:00Z")
         #expect(pr(reviews: [review(body: "summary", lastLineComment: nit)]).lastMessage == nit)
     }
-
-    @Test func longTextBecomesOneShortLine() {
-        #expect(oneLine("a\n\n **b**   c") == "a **b** c")
-        #expect(oneLine(String(repeating: "x", count: 130)) == String(repeating: "x", count: 119) + "…")
-    }
 }
 
 @Suite struct OrderTests {
