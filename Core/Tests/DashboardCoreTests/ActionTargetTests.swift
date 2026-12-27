@@ -127,6 +127,7 @@ func comment(
             Ann Lee, 2026-12-24 11:40, comment:
             @Sam Reed can you look?
             """)
+        #expect(jira.calls("comments") == ["comments TEAM-431"])
     }
 
     @Test func aCommentOfADeletedAccountSaysSo() {

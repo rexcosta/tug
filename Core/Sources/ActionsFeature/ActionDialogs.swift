@@ -14,14 +14,16 @@ struct ActionDialogs: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: needsClaude) {
-                ClaudeInstallView { runner.needsClaude = false }.environment(runner.claude)
-            }
+            .sheet(isPresented: needsClaude) { installSheet }
             .alert("Can’t run the action", isPresented: hasFailure) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(runner.failure ?? "")
             }
+    }
+
+    var installSheet: some View {
+        ClaudeInstallView { runner.needsClaude = false }.environment(runner.claude)
     }
 
     var needsClaude: Binding<Bool> {

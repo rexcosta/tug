@@ -54,6 +54,18 @@ import TestSupport
         #expect(runner.needsClaude && runner.kind == .news && seen.used.isEmpty && seen.scripts.isEmpty)
     }
 
+    /// The windows of the items don't have the store of the sheet, so it brings its own.
+    @Test func theInstallMessageGoesAwayOnceClaudeIsThere() async {
+        mac.hasClaude = false
+        let runner = makeRunner()
+        await runner.run(summary, on: target())
+        let window = draw(ActionDialogs(runner: runner) { _ in true }.installSheet)
+        mac.hasClaude = true
+        #expect(runner.needsClaude && press("Check Again", in: window))
+        await until { !runner.needsClaude }
+        #expect(!runner.needsClaude)
+    }
+
     @Test func aTargetThatCantReadItsValuesSaysWhy() async {
         let runner = makeRunner()
         await runner.run(summary, on: target(ActionProblem("Can’t read the comments of #12: no network")))
