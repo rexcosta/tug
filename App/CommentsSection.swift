@@ -1,4 +1,3 @@
-import ActionsFeature
 import AppKit
 import DashboardCore
 import SwiftUI
@@ -9,6 +8,7 @@ struct CommentsSection: View {
     @Environment(CommentsStore.self) private var comments
     let pr: PullRequest
     let now: Date
+    let actions: any ActionRunning
 
     var body: some View {
         let state = comments.state(of: pr)
@@ -30,7 +30,7 @@ struct CommentsSection: View {
             case .loaded(let list) where list.isEmpty:
                 Text("No comments").foregroundStyle(.secondary)
             case .loaded(let list):
-                ForEach(list) { CommentRow(comment: $0, pr: pr, now: now) }
+                ForEach(list) { CommentRow(comment: $0, pr: pr, now: now, actions: actions) }
             }
         }
         .task(id: pr.lastChangeAt) { await comments.load(pr) }
@@ -40,10 +40,10 @@ struct CommentsSection: View {
 private struct CommentRow: View {
     @Environment(\.openURL) private var openURL
     @Environment(CommentsStore.self) private var comments
-    @Environment(ActionRunner.self) private var runner
     let comment: PRComment
     let pr: PullRequest
     let now: Date
+    let actions: any ActionRunning
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -58,7 +58,7 @@ private struct CommentRow: View {
 
     /// The stores go in as values, as in every other menu of the app.
     private var menuItems: some View {
-        CommentMenuItems(comment: comment, pr: pr, comments: comments, actions: runner, openURL: openURL)
+        CommentMenuItems(comment: comment, pr: pr, comments: comments, actions: actions, openURL: openURL)
     }
 
     private var header: some View {

@@ -15,7 +15,7 @@ import UserNotifications
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     let dashboard = DashboardStore(client: .live)
     lazy var reminders = ReminderStore { [windows] subject in
-        if subject.window != .dashboard { windows.open(subject.window.rawValue) }
+        if subject.window != .dashboard { windows.open(subject.window.id) }
     }
     let actions = ActionStore()
     let claude = ClaudeStatus()

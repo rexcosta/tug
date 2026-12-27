@@ -1,10 +1,9 @@
-import ActionsFeature
 import DashboardCore
-import RemindersFeature
 import SwiftUI
 
 struct SidebarView: View {
     @Environment(DashboardStore.self) private var store
+    let others: OtherFeatures
     @AppStorage("isOthersOpen") private var isOthersOpen = true
     @AppStorage("isWithoutPRsOpen") private var isWithoutPRsOpen = false
 
@@ -52,7 +51,7 @@ struct SidebarView: View {
     }
 
     private func rows(_ repositories: [Repository], _ viewer: String) -> some View {
-        ForEach(repositories) { RepositoryRow(repository: $0, isHighlighted: $0.isHighlighted(for: viewer)) }
+        ForEach(repositories) { RepositoryRow(repository: $0, isHighlighted: $0.isHighlighted(for: viewer), others: others) }
     }
 }
 
@@ -74,10 +73,9 @@ private struct SectionHeader: View {
 
 private struct RepositoryRow: View {
     @Environment(DashboardStore.self) private var store
-    @Environment(ReminderStore.self) private var reminders
-    @Environment(ActionRunner.self) private var runner
     let repository: Repository
     let isHighlighted: Bool
+    let others: OtherFeatures
     @State private var isHovered = false
 
     private var isPinned: Bool { store.isPinned(repository) }
@@ -97,7 +95,7 @@ private struct RepositoryRow: View {
                     .help("Could not read the PRs: \(error)")
                     .accessibilityLabel("Could not read the PRs: \(error)")
             }
-            if let subject { ReminderMark(reminders: reminders, id: subject.id) }
+            if let subject { ReminderMark(reminders: others.reminders, id: subject.id) }
             Spacer(minLength: 4)
             Button { store.togglePin(repository) } label: {
                 Image(systemName: isPinned ? "pin.fill" : "pin")
@@ -117,12 +115,12 @@ private struct RepositoryRow: View {
         .onHover { isHovered = $0 }
         .contextMenu {
             Button(isPinned ? "Unpin" : "Pin") { store.togglePin(repository) }
-            if let subject { RemindMenu(reminders: reminders, subject: subject) }
+            if let subject { RemindMenu(reminders: others.reminders, subject: subject) }
             if let owner = store.snapshot?.owner {
                 let target = ActionTarget.repository(owner: owner, name: repository.name, url: repository.url)
                 Divider()
-                Menu("Run Action") { RunActionItems(target: target, actions: runner) }
-                Button("Choose Folder for Actions…") { Task { await runner.chooseFolder(for: target.folder) } }
+                Menu("Run Action") { RunActionItems(target: target, actions: others.actions) }
+                Button("Choose Folder for Actions…") { Task { await others.actions.chooseFolder(for: target.folder) } }
             }
         }
     }

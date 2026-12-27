@@ -1,26 +1,35 @@
-import ActionsFeature
-import CleanupFeature
 import DashboardCore
-import EmulatorsFeature
-import FirebaseFeature
-import JiraFeature
-import NewsFeature
-import NotesFeature
-import RemindersFeature
 import SwiftUI
 
-struct ContentView: View {
-    @Environment(DashboardStore.self) private var store
-    @Environment(ReminderStore.self) private var reminders
-    /// Only the app knows what a click on a reminder opens.
-    let remindersButton: RemindersButton
+extension DashboardStore {
+    /// macOS saves the size and the place of the main window under it. The window is generic, so it can't hold it.
+    static let windowID = "dashboard"
+}
+
+/// The main window: the repositories of an account, their PRs, and the details of one of them.
+struct DashboardWindow<Buttons: ToolbarContent>: View {
+    let store: DashboardStore
+    let comments: CommentsStore
+    let others: OtherFeatures
+    let buttons: Buttons
+
+    /// `buttons` are those of the other features. They show once GitHub is set up, before the one that refreshes.
+    init(
+        store: DashboardStore, comments: CommentsStore, reminders: any Reminding, actions: any ActionRunning,
+        @ToolbarContentBuilder buttons: () -> Buttons
+    ) {
+        self.store = store
+        self.comments = comments
+        others = OtherFeatures(reminders: reminders, actions: actions)
+        self.buttons = buttons()
+    }
 
     var body: some View {
         Group {
             if let problem = store.setupProblem {
                 SetupView(problem: problem)
             } else if store.account != nil {
-                DashboardView(remindersButton: remindersButton)
+                DashboardView(others: others, buttons: buttons)
             } else if let error = store.refreshError {
                 ContentUnavailableView {
                     Label("Can’t read GitHub", systemImage: "wifi.exclamationmark")
@@ -34,41 +43,42 @@ struct ContentView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // Lets a click on a notification open a window, also one that waited for this window.
-        .attachesWindowOpener()
         .task { await store.keepFresh() }
-        .task { await reminders.keepSynced() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await store.recheckSetup() }
-            Task { await reminders.sync() }
         }
         // gh would go on waiting for the code after the app has quit.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
             store.cancelLogin()
         }
+        // Last, so that the sheets have them too.
+        .environment(store)
+        .environment(comments)
     }
 }
 
-private struct DashboardView: View {
+/// What the window gets from other features, for each of its repositories, PRs and comments.
+struct OtherFeatures {
+    let reminders: any Reminding
+    let actions: any ActionRunning
+}
+
+private struct DashboardView<Buttons: ToolbarContent>: View {
     @Environment(DashboardStore.self) private var store
-    @Environment(ReminderStore.self) private var reminders
-    @Environment(ActionRunner.self) private var runner
-    @Environment(NewsStore.self) private var news
-    @Environment(EmulatorStore.self) private var emulators
-    @Environment(\.openWindow) private var openWindow
-    let remindersButton: RemindersButton
+    let others: OtherFeatures
+    let buttons: Buttons
 
     var body: some View {
         NavigationSplitView {
-            SidebarView()
+            SidebarView(others: others)
                 .navigationSplitViewColumnWidth(min: 220, ideal: 270, max: 380)
         } content: {
-            PRListView()
+            PRListView(others: others)
                 .navigationSplitViewColumnWidth(min: 280, ideal: 360, max: 520)
         } detail: {
             Group {
                 if let pr = store.selectedPR, let snapshot = store.snapshot {
-                    PRDetailView(pr: pr, viewer: snapshot.viewer, now: snapshot.fetchedAt)
+                    PRDetailView(pr: pr, viewer: snapshot.viewer, now: snapshot.fetchedAt, others: others)
                         .id(pr.id)
                 } else if store.selectedRepository?.prs.isEmpty == false {
                     ContentUnavailableView("No PR selected", systemImage: "arrow.triangle.pull")
@@ -81,43 +91,9 @@ private struct DashboardView: View {
         }
         .navigationTitle(store.selectedRepository?.name ?? "Tug")
         .navigationSubtitle(store.snapshot.map { "Updated \(clockTime($0.fetchedAt))" } ?? "")
-        .reminderDialogs(reminders, for: .dashboard)
         .notFoundAlert(store)
-        .actionDialogs(runner, for: .dashboard)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) { NewsButton(news: news) }
-            ToolbarItem(placement: .primaryAction) {
-                Button { openWindow(id: NotesWindow.id) } label: {
-                    Label("Notes", systemImage: "note.text")
-                }
-                .help("Notes (⇧⌘N)")
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Button { openWindow(id: CleanupWindow.id) } label: {
-                    Label("Cleanup", systemImage: "internaldrive")
-                }
-                .help("Cleanup (⇧⌘K)")
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Button { openWindow(id: FirebaseWindow.id) } label: {
-                    Label("Firebase", systemImage: "flame")
-                }
-                .help("Firebase (⇧⌘F)")
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Button { openWindow(id: JiraWindow.id) } label: {
-                    Label("Jira", systemImage: "checklist")
-                }
-                .help("Jira (⇧⌘J)")
-            }
-            ToolbarItem(placement: .primaryAction) { EmulatorsButton(emulators: emulators) }
-            ToolbarItem(placement: .primaryAction) {
-                Button { openWindow(id: ActionsWindow.id) } label: {
-                    Label("Actions", systemImage: "terminal")
-                }
-                .help("Actions (⇧⌘A)")
-            }
-            ToolbarItem(placement: .primaryAction) { remindersButton }
+            buttons
             ToolbarItem(placement: .primaryAction) {
                 Button { Task { await store.refresh() } } label: {
                     if store.isRefreshing {

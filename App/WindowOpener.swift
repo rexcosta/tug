@@ -1,10 +1,25 @@
 import ActionsFeature
 import DashboardCore
+import JiraFeature
+import NewsFeature
+import NotesFeature
 import RemindersFeature
 import SwiftUI
 
-/// A window that shows the sheets and messages of what belongs to it. The raw value is the ID that opens it.
-enum AppWindow: String { case dashboard, notes, news, jira }
+/// A window that shows the sheets and messages of what belongs to it.
+enum AppWindow {
+    case dashboard, notes, news, jira
+
+    /// What opens it.
+    @MainActor var id: String {
+        switch self {
+        case .dashboard: DashboardStore.windowID
+        case .notes: NotesWindow.id
+        case .news: NewsWindow.id
+        case .jira: JiraWindow.id
+        }
+    }
+}
 
 extension ReminderSubject {
     /// Where the sheet and the messages of its reminders show. Only there, because the store has one of each at a time.
