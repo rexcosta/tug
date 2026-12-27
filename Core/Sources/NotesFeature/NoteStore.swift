@@ -5,7 +5,7 @@ import Shared
 /// The person's notes: a folder for each, named by its ID, with its `note.json` and the copies of its
 /// attachments. Typing is saved a moment after it stops; everything else at once.
 @MainActor @Observable
-public final class NoteStore {
+public final class NoteStore: NoteTaking {
     /// `~/Library/Application Support/Tug/Notes`. Named after Tug, not the bundle ID, so that a new bundle
     /// ID keeps the notes.
     public nonisolated static var defaultFolder: URL {
@@ -23,7 +23,7 @@ public final class NoteStore {
     }
 
     /// A file that could not be attached, named as the person knows it, and why.
-    public struct CopyFailure: Equatable, Sendable {
+    struct CopyFailure: Equatable, Sendable {
         var fileName: String
         var reason: String
 
@@ -53,21 +53,23 @@ public final class NoteStore {
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let saveDelay: Duration
     @ObservationIgnored private let onDelete: (Set<Note.ID>) -> Void
+    @ObservationIgnored private let showWindow: () -> Void
     /// The notes with changes that wait for the timer.
     @ObservationIgnored private var unsaved: Set<Note.ID> = []
     @ObservationIgnored private var saveTimer: Task<Void, Never>?
     /// The names that copies still running hold, for each note, so that two drops never pick one name.
     @ObservationIgnored private var reserved: [Note.ID: Set<String>] = [:]
 
-    /// `onDelete` gets the IDs of deleted notes, so that the app can take back their reminders.
+    /// `onDelete` gets the IDs of deleted notes, so that the app can take back their reminders. `showWindow` opens the Notes window.
     public init(
         folder: URL, now: @escaping () -> Date = Date.init, saveDelay: Duration = .seconds(1),
-        onDelete: @escaping (Set<Note.ID>) -> Void = { _ in }
+        onDelete: @escaping (Set<Note.ID>) -> Void = { _ in }, showWindow: @escaping () -> Void = {}
     ) {
         self.folder = folder
         self.now = now
         self.saveDelay = saveDelay
         self.onDelete = onDelete
+        self.showWindow = showWindow
         load()
     }
 
@@ -90,6 +92,12 @@ public final class NoteStore {
         write(note)
         select([note.id])
         return note
+    }
+
+    public func makeNote(text: String, files: [URL]) {
+        let note = add(text: text)
+        Task { await addAttachments(files, to: note.id) }
+        showWindow()
     }
 
     /// Changes the text of a note. It is saved after `saveDelay`, or at the next `flush()`.
@@ -171,7 +179,7 @@ public final class NoteStore {
     /// each copy. Folders are refused. Returns the files that could not be added, with the reason, and
     /// keeps them in `copyFailures` too. `copying` counts the call while it runs.
     @discardableResult
-    public func addAttachments(_ files: [URL], to id: Note.ID) async -> [CopyFailure] {
+    func addAttachments(_ files: [URL], to id: Note.ID) async -> [CopyFailure] {
         guard note(id) != nil else {
             return files.map { CopyFailure(fileName: $0.lastPathComponent, reason: "The note was deleted.") }
         }

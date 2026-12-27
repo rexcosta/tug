@@ -29,4 +29,7 @@ private final class NoReminders: Reminding {
         #expect(reminders.asked == [ReminderSubject.id(ofNote: note.id)])
         withExtendedLifetime(window) {}
     }
+
+    /// macOS saves the size and the place of a window under its ID.
+    @Test func itsIDStays() { #expect(NotesWindow.id == "notes") }
 }

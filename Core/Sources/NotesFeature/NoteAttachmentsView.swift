@@ -76,7 +76,7 @@ private struct AttachmentTile: View {
                 .font(.callout)
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
-            Text(ByteCountFormatter.string(fromByteCount: attachment.size, countStyle: .file))
+            Text(fileSize(attachment.size))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

@@ -1,5 +1,6 @@
 import CleanupFeature
 import DashboardCore
+import EmulatorsFeature
 import FirebaseFeature
 import NotesFeature
 import SwiftUI
@@ -46,6 +47,7 @@ private struct DashboardView: View {
     @Environment(DashboardStore.self) private var store
     @Environment(ReminderStore.self) private var reminders
     @Environment(ActionRunner.self) private var runner
+    @Environment(EmulatorStore.self) private var emulators
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -100,7 +102,7 @@ private struct DashboardView: View {
                 }
                 .help("Jira (⇧⌘J)")
             }
-            ToolbarItem(placement: .primaryAction) { EmulatorsButton() }
+            ToolbarItem(placement: .primaryAction) { EmulatorsButton(emulators: emulators) }
             ToolbarItem(placement: .primaryAction) {
                 Button { openWindow(id: "actions") } label: {
                     Label("Actions", systemImage: "terminal")

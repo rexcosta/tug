@@ -22,10 +22,10 @@ If `swift test` or `xcodebuild` says that it requires Xcode, the active develope
 
 ## Where the code goes
 
-`Core` is a Swift package with several modules. Each feature gets one of its own, so that the features don't depend on each other. So far, Notes, Cleanup and Firebase have one: `NotesFeature`, `CleanupFeature` and `FirebaseFeature`. The other features still have their views in `App` and the rest in `DashboardCore`.
+`Core` is a Swift package with several modules. Each feature gets one of its own, so that the features don't depend on each other. So far, Notes, Cleanup, Firebase and Emulators have one: `NotesFeature`, `CleanupFeature`, `FirebaseFeature` and `EmulatorsFeature`. The other features still have their views in `App` and the rest in `DashboardCore`.
 
 - A feature imports `Shared` and the packages it wraps, never another feature. `Core/Package.swift` lists nothing else for it. An import that isn't in that list can still build, with only a warning. So a test, `ModuleTests`, fails when a feature imports another one.
-- What a feature needs from another one is a protocol in `Shared`, such as `Reminding` for reminders. The app passes in what implements it.
+- What a feature needs from another one is a protocol in `Shared`, such as `Reminding` for reminders and `NoteTaking` for notes. The app passes in what implements it.
 - `Shared` has the plain values, the protocols, the views and the helpers that several modules use. It imports no other module of Tug, and none of the packages. Something moves there only when two modules use it.
 - Only `App` knows several features. It makes their stores, connects them, and has the windows and the menu bar.
 - Only what the app needs of a feature is `public`: its window, its menu, its toolbar button and its stores.

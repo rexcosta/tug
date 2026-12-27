@@ -132,10 +132,10 @@ import TestSupport
     }
 }
 
-func crashEvent(_ id: String, _ date: String = "2026-12-24T09:00:00Z") -> Firebase.CrashEvent {
+func crashEvent(_ id: String, _ date: String = "2026-12-24T09:00:00Z", traces: [Firebase.CrashEvent.StackTrace] = []) -> Firebase.CrashEvent {
     Firebase.CrashEvent(
         id: id, date: at(date), issue: "a1", variant: nil, version: version("2.0 (20)"), device: device("Apple (iPhone17,1)", "iPhone 16 Pro"),
-        operatingSystem: system("iOS", "19.2"), memory: nil, storage: nil, user: nil, customKeys: [:], logs: [], breadcrumbs: [], stackTraces: [],
+        operatingSystem: system("iOS", "19.2"), memory: nil, storage: nil, user: nil, customKeys: [:], logs: [], breadcrumbs: [], stackTraces: traces,
         blamedFrame: nil
     )
 }

@@ -1,27 +1,28 @@
 import AVFoundation
+import Shared
 import UniformTypeIdentifiers
 
 /// A screenshot or a video in the folder.
-public struct Capture: Hashable, Identifiable, Sendable {
-    public enum Kind: Sendable { case screenshot, video }
+struct Capture: Hashable, Identifiable, Sendable {
+    enum Kind: Sendable { case screenshot, video }
 
-    public let url: URL
-    public let kind: Kind
+    let url: URL
+    let kind: Kind
     /// When the screenshot was taken, or when the recording began.
-    public let madeAt: Date
-    public var id: URL { url }
+    let madeAt: Date
+    var id: URL { url }
 
     /// Of the file, without its extension.
-    public var name: String { url.deletingPathExtension().lastPathComponent }
+    var name: String { url.deletingPathExtension().lastPathComponent }
 
     /// "iPhone 18 Pro (iOS 27.2)", when Tug named the file. The person can have added words at the end.
-    public var source: String? { name.wholeMatch(of: /(.+) \d{4}-\d\d-\d\d at \d\d\.\d\d\.\d\d(?: .*)?/).map { String($0.1) } }
+    var source: String? { name.wholeMatch(of: /(.+) \d{4}-\d\d-\d\d at \d\d\.\d\d\.\d\d(?: .*)?/).map { String($0.1) } }
 
     /// Whether macOS can play a video. It can't when only a part of it is there.
     static func plays(_ video: URL) async -> Bool { (try? await AVURLAsset(url: video).load(.isPlayable)) == true }
 
     /// Two devices with the same name and the same system share their captures.
-    public func isOf(_ device: Device) -> Bool { source == Self.source(of: device) }
+    func isOf(_ device: Device) -> Bool { source == Self.source(of: device) }
 
     /// Safe before the date is there: the name is cut at 100 characters, and the date must stay whole.
     private static func source(of device: Device) -> String { fileSafeName("\(device.name) (\(device.system))") }
@@ -39,15 +40,15 @@ public struct Capture: Hashable, Identifiable, Sendable {
 }
 
 /// What was captured on one day.
-public struct CaptureDay: Equatable, Identifiable, Sendable {
-    public let day: Date
-    public let captures: [Capture]
-    public var id: Date { day }
+struct CaptureDay: Equatable, Identifiable, Sendable {
+    let day: Date
+    let captures: [Capture]
+    var id: Date { day }
 }
 
 extension [Capture] {
     /// The newest day first. In a day, they keep their order.
-    public func byDay(_ calendar: Calendar = .current) -> [CaptureDay] {
+    func byDay(_ calendar: Calendar = .current) -> [CaptureDay] {
         Dictionary(grouping: self) { calendar.startOfDay(for: $0.madeAt) }
             .map { CaptureDay(day: $0.key, captures: $0.value) }
             .sorted { $0.day > $1.day }

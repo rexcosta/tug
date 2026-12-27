@@ -1,10 +1,11 @@
-import DashboardCore
+import Shared
 import SwiftUI
 
 /// The right side: what the selected device shows and does, what the person can do with it, and what they captured of it.
 struct DeviceView: View {
     @Environment(EmulatorStore.self) private var emulators
     let device: Device
+    let notes: any NoteTaking
 
     var body: some View {
         GeometryReader { area in
@@ -35,7 +36,9 @@ struct DeviceView: View {
                             ScrollView { view.frame(maxWidth: .infinity, alignment: .leading) }
                         }
                     }
-                    CapturesView(title: "Its Captures", captures: emulators.captures?.filter { $0.isOf(device) } ?? [], showsDevices: false)
+                    CapturesView(
+                        title: "Its Captures", captures: emulators.captures?.filter { $0.isOf(device) } ?? [], showsDevices: false, notes: notes
+                    )
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

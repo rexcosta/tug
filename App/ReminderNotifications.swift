@@ -1,6 +1,7 @@
 import AppKit
 import CleanupFeature
 import DashboardCore
+import EmulatorsFeature
 import FirebaseFeature
 import NotesFeature
 import UserNotifications
@@ -84,12 +85,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// A deleted note takes its reminders with it.
     lazy var notes = NoteStore(folder: NoteStore.defaultFolder, onDelete: { [reminders] ids in
         Task { await reminders.removeAll(of: Set(ids.map(ReminderSubject.id(ofNote:)))) }
-    })
+    }, showWindow: { [windows] in windows.open(NotesWindow.id) })
     let news = NewsStore(client: .live)
     let cleanup = CleanupStore()
     let firebase = FirebaseStore()
     let jira = JiraStore()
-    let emulators = EmulatorStore(showSimulator: openSimulator)
+    let emulators = EmulatorStore()
     let windows = WindowOpener()
     let exporter = NoteExporter()
 
@@ -101,7 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             let areSaved = await emulators.finishRecordings()
             sender.reply(toApplicationShouldTerminate: areSaved)
             guard !areSaved else { return }
-            windows.open(AppWindow.emulators.rawValue)
+            windows.open(EmulatorsWindow.id)
             sender.activate()
         }
         return .terminateLater

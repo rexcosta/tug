@@ -1,6 +1,7 @@
 import Foundation
 import Testing
-@testable import DashboardCore
+import TestSupport
+@testable import EmulatorsFeature
 
 /// A store with stand-ins for both platforms, a clock and pauses that only the test moves, and settings and a folder that last as long as
 /// the test.
@@ -745,6 +746,15 @@ final class Trash: @unchecked Sendable {
         #expect(store.captures?.count == 2)
         let second = await setup.openStore()
         #expect(second.captures?.count == 2)
+    }
+
+    /// What a Tug from before this module saved. If a key changes, the window opens on another device, and the captures don't show.
+    @Test func whatWasSavedBeforeStillCounts() async throws {
+        setup.defaults.set("iOS \(Device.iPadMini.id.name)", forKey: "lastDevice")
+        setup.defaults.set(true, forKey: "hasCaptureFolder")
+        try write("a picture", to: setup.folder.appending(path: "mine.png"))
+        let store = await setup.openStore()
+        #expect(store.selectedDevice?.name == "iPad mini (A17 Pro)" && store.captures?.map(\.name) == ["mine"])
     }
 
     @Test func theListFollowsTheFolder() async throws {

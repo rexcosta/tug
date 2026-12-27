@@ -1,4 +1,4 @@
-import DashboardCore
+import Shared
 import SwiftUI
 
 /// Shown instead of the list while this Mac has neither the Android Emulator nor Xcode.

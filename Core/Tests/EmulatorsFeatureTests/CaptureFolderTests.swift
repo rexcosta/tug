@@ -1,6 +1,7 @@
 import AVFoundation
 import Testing
-@testable import DashboardCore
+import TestSupport
+@testable import EmulatorsFeature
 
 /// A real one of 2 seconds.
 func writeMovie(to file: URL) async throws {

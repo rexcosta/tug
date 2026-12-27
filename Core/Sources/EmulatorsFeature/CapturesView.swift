@@ -1,7 +1,6 @@
 import AppKit
 import AVFoundation
-import DashboardCore
-import NotesFeature
+import Shared
 import SwiftUI
 
 /// Screenshots and videos, the newest first, by day.
@@ -11,6 +10,7 @@ struct CapturesView: View {
     let captures: [Capture]
     /// Whether they are of more than one device.
     let showsDevices: Bool
+    let notes: any NoteTaking
 
     @State private var selected: Capture.ID?
 
@@ -47,7 +47,9 @@ struct CapturesView: View {
                     DayTitle(day: day.day)
                     LazyVGrid(columns: columns, alignment: .leading, spacing: 8) {
                         ForEach(day.captures) { capture in
-                            CaptureTile(capture: capture, showsDevice: showsDevices, isSelected: selected == capture.id) { selected = capture.id }
+                            CaptureTile(capture: capture, showsDevice: showsDevices, isSelected: selected == capture.id, notes: notes) {
+                                selected = capture.id
+                            }
                         }
                     }
                 }
@@ -84,11 +86,10 @@ private struct DayTitle: View {
 /// One capture: a small picture and its time. A double-click opens it, and it can be dragged into another app.
 private struct CaptureTile: View {
     @Environment(EmulatorStore.self) private var emulators
-    @Environment(NoteStore.self) private var notes
-    @Environment(\.openWindow) private var openWindow
     let capture: Capture
     let showsDevice: Bool
     let isSelected: Bool
+    let notes: any NoteTaking
     let select: () -> Void
 
     var body: some View {
@@ -115,7 +116,7 @@ private struct CaptureTile: View {
         .contextMenu {
             Button("Open", action: open)
             Button("Copy", action: copyFile)
-            Button("Make a Note", action: makeNote)
+            Button("Make a Note") { notes.makeNote(text: name, files: [capture.url]) }
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([capture.url]) }
             Divider()
             Button("Move to Trash", role: .destructive) { Task { await emulators.moveToTrash(capture) } }
@@ -135,12 +136,6 @@ private struct CaptureTile: View {
     private func copyFile() {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.writeObjects([capture.pasteboardItem])
-    }
-
-    private func makeNote() {
-        let note = notes.add(text: name)
-        Task { await notes.addAttachments([capture.url], to: note.id) }
-        openWindow(id: AppWindow.notes.rawValue)
     }
 }
 

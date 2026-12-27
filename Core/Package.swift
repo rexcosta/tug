@@ -4,7 +4,9 @@ import PackageDescription
 let package = Package(
     name: "DashboardCore",
     platforms: [.macOS(.v14)],
-    products: [.library(name: "DashboardCore", targets: ["DashboardCore", "CleanupFeature", "FirebaseFeature", "NotesFeature", "Shared"])],
+    products: [.library(name: "DashboardCore", targets: [
+        "DashboardCore", "CleanupFeature", "EmulatorsFeature", "FirebaseFeature", "NotesFeature", "Shared",
+    ])],
     dependencies: [
         .package(url: "https://github.com/rexcosta/gh-wrapper.git", from: "1.0.0"),
         .package(url: "https://github.com/rexcosta/feed-readers.git", from: "1.0.0"),
@@ -16,6 +18,11 @@ let package = Package(
     targets: [
         .target(name: "Shared"),
         .target(name: "CleanupFeature", dependencies: ["Shared", .product(name: "DevSweepKit", package: "dev-sweep")]),
+        .target(name: "EmulatorsFeature", dependencies: [
+            "Shared",
+            .product(name: "AndroidWrapper", package: "mobile-emulators"),
+            .product(name: "SimulatorWrapper", package: "mobile-emulators"),
+        ]),
         .target(name: "FirebaseFeature", dependencies: ["Shared", .product(name: "FirebaseWrapper", package: "firebase-wrapper")]),
         .target(name: "NotesFeature", dependencies: ["Shared"]),
         .target(name: "DashboardCore", dependencies: [
@@ -24,20 +31,19 @@ let package = Package(
             .product(name: "RSSFeed", package: "feed-readers"),
             .product(name: "AtomFeed", package: "feed-readers"),
             .product(name: "JiraWrapper", package: "jira-wrapper"),
-            .product(name: "AndroidWrapper", package: "mobile-emulators"),
-            .product(name: "SimulatorWrapper", package: "mobile-emulators"),
         ]),
         .target(name: "TestSupport", path: "Tests/TestSupport"),
         .testTarget(name: "SharedTests", dependencies: ["Shared", "TestSupport"]),
         .testTarget(name: "CleanupFeatureTests", dependencies: [
             "CleanupFeature", "Shared", "TestSupport", .product(name: "DevSweepKit", package: "dev-sweep"),
         ]),
-        .testTarget(name: "FirebaseFeatureTests", dependencies: ["FirebaseFeature", "Shared", "TestSupport"]),
-        .testTarget(name: "NotesFeatureTests", dependencies: ["NotesFeature", "Shared", "TestSupport"]),
-        .testTarget(name: "DashboardCoreTests", dependencies: [
-            "DashboardCore", "TestSupport",
+        .testTarget(name: "EmulatorsFeatureTests", dependencies: [
+            "EmulatorsFeature", "Shared", "TestSupport",
             .product(name: "AndroidWrapper", package: "mobile-emulators"),
             .product(name: "SimulatorWrapper", package: "mobile-emulators"),
         ]),
+        .testTarget(name: "FirebaseFeatureTests", dependencies: ["FirebaseFeature", "Shared", "TestSupport"]),
+        .testTarget(name: "NotesFeatureTests", dependencies: ["NotesFeature", "Shared", "TestSupport"]),
+        .testTarget(name: "DashboardCoreTests", dependencies: ["DashboardCore", "TestSupport"]),
     ]
 )

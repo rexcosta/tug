@@ -1,0 +1,43 @@
+import Shared
+import SwiftUI
+import Testing
+import TestSupport
+@testable import EmulatorsFeature
+
+/// Nobody makes a note here.
+private final class NoNotes: NoteTaking { func makeNote(text: String, files: [URL]) {} }
+
+@MainActor @Suite struct EmulatorsWindowTests {
+    private let setup = EmulatorSetup()
+
+    private func draw(_ store: EmulatorStore) -> NSWindow {
+        TestSupport.draw(EmulatorsWindow(emulators: store, notes: NoNotes()), size: NSSize(width: 1040, height: 720))
+    }
+
+    /// A store that a view misses shows only when it is drawn, and then it ends Tug.
+    @Test func itNeedsOnlyWhatItIsGiven() async throws {
+        setup.apple.set(.on, Device.iPhone17.id)
+        setup.pauses.skipped = [EmulatorSetup.selection]
+        setup.defaults.set(true, forKey: "hasCaptureFolder")
+        try write("a picture", to: setup.folder.appending(path: "\(Capture.name(of: .iPhone17, at: setup.clock.now)).png"))
+        let store = setup.makeStore()
+        let window = draw(store)
+        // It looks by itself when it opens, and shows the device that runs, with its picture and its captures.
+        await until { store.picture != nil && store.captures != nil }
+        window.layoutIfNeeded()
+        #expect(window.subtitle == "1 running" && store.selectedDevice?.name == "iPhone 17" && store.captures?.count == 1)
+        store.selection = .captures
+        window.layoutIfNeeded()
+        store.closed()
+    }
+
+    @Test func theSetupNeedsOnlyWhatItIsGiven() {
+        (setup.android.isInstalled, setup.apple.isInstalled) = (false, false)
+        let store = setup.makeStore()
+        #expect(store.needsSetup && draw(store).subtitle == "")
+        store.closed()
+    }
+
+    /// macOS saves the size and the place of a window under its ID.
+    @Test func itsIDStays() { #expect(EmulatorsWindow.id == "emulators") }
+}
