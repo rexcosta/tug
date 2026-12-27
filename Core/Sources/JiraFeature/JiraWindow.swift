@@ -1,34 +1,37 @@
-import ActionsFeature
 import AppKit
-import DashboardCore
-import NotesFeature
-import RemindersFeature
+import JiraWrapper
+import Shared
 import SwiftUI
 
 /// The open work of a person in Jira, and the comments that mention them. It needs no GitHub, so it works while the dashboard shows
 /// the setup steps.
-struct JiraWindow: View {
-    @Environment(JiraStore.self) private var jira
-    @Environment(ReminderStore.self) private var reminders
-    @Environment(ActionRunner.self) private var runner
+public struct JiraWindow: View {
+    public static let id = "jira"
 
-    var body: some View {
+    let jira: JiraStore
+    let others: OtherFeatures
+
+    public init(jira: JiraStore, reminders: any Reminding, notes: any NoteTaking, actions: any ActionRunning) {
+        self.jira = jira
+        others = OtherFeatures(reminders: reminders, notes: notes, actions: actions)
+    }
+
+    public var body: some View {
         Group {
             if let problem = jira.setupProblem {
                 JiraSetupView(problem: problem)
             } else {
                 NavigationSplitView {
-                    JiraList()
+                    JiraList(others: others)
                         .navigationSplitViewColumnWidth(min: 300, ideal: 340, max: 520)
                 } detail: {
-                    JiraDetail()
+                    JiraDetail(others: others)
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle("Jira")
         .navigationSubtitle(jira.readAt.map { "Updated \(clockTime($0))" } ?? "")
-        .attachesWindowOpener()
         // Tells ⌘R that this window is in front.
         .focusedSceneValue(jira)
         .task(id: jira.readTrigger) { await jira.keepFresh() }
@@ -36,8 +39,6 @@ struct JiraWindow: View {
         // acli would go on waiting for the browser after the app has quit.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in jira.cancelLogin() }
         .onDisappear { jira.leave() }
-        .reminderDialogs(reminders, for: .jira)
-        .actionDialogs(runner, for: .jira)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { jira.refresh() } label: {
@@ -51,7 +52,16 @@ struct JiraWindow: View {
                 .help("Refresh (⌘R). While this window is open, Tug also reads Jira every 10 minutes.")
             }
         }
+        // Last, so that the sheets have it too.
+        .environment(jira)
     }
+}
+
+/// What the window gets from other features, for each of its work items.
+struct OtherFeatures {
+    let reminders: any Reminding
+    let notes: any NoteTaking
+    let actions: any ActionRunning
 }
 
 extension JiraStore {
@@ -70,15 +80,16 @@ extension JiraStore {
 
 private struct JiraList: View {
     @Environment(JiraStore.self) private var jira
+    let others: OtherFeatures
 
     var body: some View {
         // "20 min ago" stays right while the window is open.
         TimelineView(.everyMinute) { time in
             List(selection: selection) {
                 if !jira.isEmpty {
-                    MentionSection(now: time.date)
-                    WorkSection(title: "In Progress", category: .inProgress, none: "Nothing in progress")
-                    WorkSection(title: "To Do", category: .toDo, none: "Nothing to do")
+                    MentionSection(now: time.date, others: others)
+                    WorkSection(title: "In Progress", category: .inProgress, none: "Nothing in progress", others: others)
+                    WorkSection(title: "To Do", category: .toDo, none: "Nothing to do", others: others)
                     if jira.isWorkCut { ListNote("These are the 100 that changed last.") }
                 }
             }
@@ -138,12 +149,13 @@ private struct PersonMenu: View {
 private struct MentionSection: View {
     @Environment(JiraStore.self) private var jira
     let now: Date
+    let others: OtherFeatures
 
     var body: some View {
         Section {
             if let mentions = jira.mentions {
                 ForEach(mentions) { mention in
-                    MentionRow(mention: mention, now: now)
+                    MentionRow(mention: mention, now: now, others: others)
                         .tag(JiraStore.Selection.mention(mention.id))
                 }
             } else if let problem = jira.mentionsProblem {
@@ -169,11 +181,9 @@ private struct MentionSection: View {
 
 private struct MentionRow: View {
     @Environment(JiraStore.self) private var jira
-    @Environment(ReminderStore.self) private var reminders
-    @Environment(NoteStore.self) private var notes
-    @Environment(ActionRunner.self) private var runner
     let mention: JiraMention
     let now: Date
+    let others: OtherFeatures
 
     private var isNew: Bool { jira.isNew(mention) }
 
@@ -190,7 +200,7 @@ private struct MentionRow: View {
                     Text(mention.newest.authorName).fontWeight(.semibold)
                     Text(ago(mention.newest.createdAt, now: now)).foregroundStyle(.secondary).layoutPriority(1)
                     Spacer(minLength: 0)
-                    ReminderMark(reminders: reminders, id: ReminderSubject.id(ofJira: mention.item))
+                    ReminderMark(reminders: others.reminders, id: ReminderSubject.id(ofJira: mention.item))
                 }
                 .lineLimit(1)
                 Text(oneLine(mention.newest.body, max: 300)).lineLimit(2)
@@ -209,10 +219,7 @@ private struct MentionRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityValue(isNew ? "New" : "")
         .contextMenu {
-            JiraItemMenu(
-                item: mention.item, url: mention.url, isNew: jira.person == nil ? isNew : nil,
-                jira: jira, reminders: reminders, notes: notes, actions: runner
-            )
+            JiraItemMenu(item: mention.item, url: mention.url, isNew: jira.person == nil ? isNew : nil, jira: jira, others: others)
         }
     }
 }
@@ -222,6 +229,7 @@ private struct WorkSection: View {
     let title: String
     let category: Tracker.Status.Category
     let none: String
+    let others: OtherFeatures
 
     var body: some View {
         let items = jira.work(in: category)
@@ -230,7 +238,7 @@ private struct WorkSection: View {
             if let items {
                 if items.isEmpty { ListNote(none) }
                 ForEach(items) { item in
-                    WorkRow(item: item)
+                    WorkRow(item: item, others: others)
                         .tag(JiraStore.Selection.work(item.key))
                 }
             } else if let problem = jira.workProblem {
@@ -246,10 +254,8 @@ private struct WorkSection: View {
 
 private struct WorkRow: View {
     @Environment(JiraStore.self) private var jira
-    @Environment(ReminderStore.self) private var reminders
-    @Environment(NoteStore.self) private var notes
-    @Environment(ActionRunner.self) private var runner
     let item: Tracker.WorkItem
+    let others: OtherFeatures
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -264,7 +270,7 @@ private struct WorkRow: View {
                     Text(item.key.description)
                     JiraFacts(item: item)
                     Spacer(minLength: 0)
-                    ReminderMark(reminders: reminders, id: ReminderSubject.id(ofJira: item))
+                    ReminderMark(reminders: others.reminders, id: ReminderSubject.id(ofJira: item))
                 }
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -274,9 +280,7 @@ private struct WorkRow: View {
         .padding(.vertical, 2)
         .help(item.summary)
         .accessibilityElement(children: .combine)
-        .contextMenu {
-            JiraItemMenu(item: item, url: item.url, jira: jira, reminders: reminders, notes: notes, actions: runner)
-        }
+        .contextMenu { JiraItemMenu(item: item, url: item.url, jira: jira, others: others) }
     }
 }
 
@@ -285,10 +289,11 @@ private struct WorkRow: View {
 /// The selected work item, or why there is none.
 private struct JiraDetail: View {
     @Environment(JiraStore.self) private var jira
+    let others: OtherFeatures
 
     var body: some View {
         if let page = jira.page {
-            JiraItemView(page: page)
+            JiraItemView(page: page, others: others)
                 // Another row starts at its own place.
                 .id(jira.selection)
         } else if !jira.isEmpty {

@@ -1,4 +1,4 @@
-import DashboardCore
+import JiraWrapper
 import SwiftUI
 
 /// Asks for a name, and shows the work of that person. When several people have the name, one is to choose.

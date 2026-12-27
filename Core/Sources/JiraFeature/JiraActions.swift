@@ -1,12 +1,14 @@
 import Foundation
+import JiraWrapper
+import Shared
 
 extension ActionFolder {
     /// The one of the project that the work item is in.
-    public init(_ item: Tracker.WorkItem) { self = .jira(site: item.url.host() ?? "", project: item.key.project) }
+    init(_ item: Tracker.WorkItem) { self = .jira(site: item.url.host() ?? "", project: item.key.project) }
 }
 
 extension ActionTarget {
-    public static func jira(_ item: Tracker.WorkItem, comments jira: JiraStore, timeZone: TimeZone = .current) -> ActionTarget {
+    static func jira(_ item: Tracker.WorkItem, comments jira: JiraStore, timeZone: TimeZone = .current) -> ActionTarget {
         ActionTarget(kind: .jira, folder: ActionFolder(item)) { used in
             var values: [Variable: String] = [
                 .jiraKey: item.key.description, .jiraTitle: item.summary, .jiraType: item.type, .jiraStatus: item.status.name,

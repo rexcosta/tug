@@ -1,4 +1,4 @@
-import DashboardCore
+import Shared
 import SwiftUI
 
 /// Shown instead of the lists until `acli` can read Jira: first to install it, then to log in.

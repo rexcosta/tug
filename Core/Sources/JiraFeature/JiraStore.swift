@@ -1,42 +1,43 @@
 import Foundation
-import struct JiraWrapper.Jira
+import JiraWrapper
 import Observation
+import Shared
 
 /// The open work of a person in Jira, and the comments that mention them. It reads only while the window is open, changes nothing in
 /// Jira, and keeps what it read in memory only.
 @MainActor @Observable
 public final class JiraStore {
     /// Why nothing can be read until the person sets up `acli`.
-    public enum SetupProblem: Equatable, Sendable { case missing, loggedOut }
+    enum SetupProblem: Equatable, Sendable { case missing, loggedOut }
     /// `waiting` is for the person, who accepts in the browser.
-    public enum LoginState: Equatable, Sendable { case idle, waiting }
+    enum LoginState: Equatable, Sendable { case idle, waiting }
     /// `reason`: why Jira refused the name.
-    public enum Found: Equatable, Sendable { case people([FoundPerson]), nobody(reason: String?) }
+    enum Found: Equatable, Sendable { case people([FoundPerson]), nobody(reason: String?) }
 
     /// Two people can share a name. So there is a work item of each, the one that changed last.
-    public struct FoundPerson: Equatable, Identifiable, Sendable {
-        public let person: JiraPerson
-        public let item: Tracker.WorkItem
-        public var id: Tracker.User.ID { person.id }
+    struct FoundPerson: Equatable, Identifiable, Sendable {
+        let person: JiraPerson
+        let item: Tracker.WorkItem
+        var id: Tracker.User.ID { person.id }
     }
 
     /// Work items whose comments couldn't be read.
-    public struct Unreadable: Equatable, Sendable {
-        public let count: Int
-        public let reason: String
+    struct Unreadable: Equatable, Sendable {
+        let count: Int
+        let reason: String
     }
 
     /// What the person chose to see.
-    public struct Trigger: Hashable, Sendable {
+    struct Trigger: Hashable, Sendable {
         fileprivate let person: Tracker.User.ID?
         fileprivate let round: Int
     }
 
     /// A row, or the work item of a reminder, which can be in no list. The same one can be in both parts of the list.
-    public enum Selection: Hashable, Sendable {
+    enum Selection: Hashable, Sendable {
         case mention(Tracker.WorkItemKey), work(Tracker.WorkItemKey), reminder(Tracker.WorkItemKey, ReminderSubject)
 
-        public var key: Tracker.WorkItemKey {
+        var key: Tracker.WorkItemKey {
             switch self {
             case .mention(let key), .work(let key), .reminder(let key, _): key
             }
@@ -44,22 +45,22 @@ public final class JiraStore {
     }
 
     /// The selected work item. What the lists have shows at once, and the rest once it is read.
-    public struct Page: Equatable, Sendable {
-        public var key: Tracker.WorkItemKey
-        public var title: String?
+    struct Page: Equatable, Sendable {
+        var key: Tracker.WorkItemKey
+        var title: String?
         /// With `details` once it is read.
-        public var item: Tracker.WorkItem?
+        var item: Tracker.WorkItem?
         /// The newest 100, oldest first. Nil until they are read.
-        public var comments: [Tracker.Comment]?
+        var comments: [Tracker.Comment]?
         /// From a mention: the newest comment that mentions the person. There the page in the browser opens.
-        public var focus: Tracker.Comment.ID?
-        public var url: URL?
+        var focus: Tracker.Comment.ID?
+        var url: URL?
         /// Why it couldn't be read. What was there before stays.
-        public var problem: String?
+        var problem: String?
     }
 
     /// What decides which work item is read.
-    public struct ItemTrigger: Hashable, Sendable {
+    struct ItemTrigger: Hashable, Sendable {
         fileprivate let selection: Selection?
         fileprivate let round: Int
         fileprivate let login: Tracker.Login?
@@ -123,16 +124,16 @@ public final class JiraStore {
     private static let timeAfterFailure: TimeInterval = 60
 
     /// Known at once when `acli` is missing.
-    public private(set) var setupProblem: SetupProblem?
-    public private(set) var loginState = LoginState.idle
+    private(set) var setupProblem: SetupProblem?
+    private(set) var loginState = LoginState.idle
     /// Why the last login failed.
-    public private(set) var loginError: String?
+    private(set) var loginError: String?
 
     /// Who is logged in. Nil until Jira says so.
-    public private(set) var me: JiraPerson?
+    private(set) var me: JiraPerson?
     /// Whose work shows. Nil: the one who is logged in.
-    public private(set) var person: JiraPerson?
-    public var selection: Selection? {
+    private(set) var person: JiraPerson?
+    var selection: Selection? {
         didSet { if selection != oldValue { isSelectionSeen = false } }
     }
 
@@ -186,31 +187,31 @@ public final class JiraStore {
     private var lists: Lists? { allLists[person?.id] }
 
     /// The last updated first. Nil until it is read.
-    public func work(in category: Tracker.Status.Category) -> [Tracker.WorkItem]? {
+    func work(in category: Tracker.Status.Category) -> [Tracker.WorkItem]? {
         lists?.work?.filter { $0.status.category == category }
     }
 
     /// Whether there can be more work than Tug asks for.
-    public var isWorkCut: Bool { (lists?.work?.count ?? 0) >= Self.mostWorkItems }
+    var isWorkCut: Bool { (lists?.work?.count ?? 0) >= Self.mostWorkItems }
 
     /// Why the work couldn't be read. That of the time before stays.
-    public var workProblem: String? { lists?.workProblem }
+    var workProblem: String? { lists?.workProblem }
 
     /// The newest first. Nil until the first one is there, or until Tug knows that there is none.
-    public var mentions: [JiraMention]? {
+    var mentions: [JiraMention]? {
         let rows = mentions(of: person?.id)
         return rows.isEmpty && (lists?.hasMentions != true || unreadable != nil) ? nil : rows
     }
 
     /// Whether Tug looked, and nothing was found or left out.
-    public var hasNoMentions: Bool { mentions?.isEmpty == true && !mayMissMentions }
+    var hasNoMentions: Bool { mentions?.isEmpty == true && !mayMissMentions }
     /// Why nobody could look for mentions. Those of the time before stay.
-    public var mentionsProblem: String? { lists?.mentionsProblem }
+    var mentionsProblem: String? { lists?.mentionsProblem }
     /// What is left out of the mentions, until the next refresh.
-    public var unreadable: Unreadable? { lists?.unreadable }
+    var unreadable: Unreadable? { lists?.unreadable }
 
     /// Whether there can be more mentions than Tug asks for: on more work items, or in older comments of one with many.
-    public var mayMissMentions: Bool {
+    var mayMissMentions: Bool {
         guard let lists, lists.hasMentions else { return false }
         let found = lists.mentioning.map { threads[$0.key] }
         // The last updated come first. So when one of them didn't change while a mention shows, the ones that didn't come didn't either.
@@ -230,11 +231,11 @@ public final class JiraStore {
         }.newestFirst
     }
     /// When the last reading without a problem started.
-    public var readAt: Date? { lists?.read?.at }
+    var readAt: Date? { lists?.read?.at }
 
     // MARK: The selected work item
 
-    public var page: Page? {
+    var page: Page? {
         guard let selection else { return nil }
         let key = selection.key
         var page = Page(key: key)
@@ -264,15 +265,15 @@ public final class JiraStore {
     }
 
     /// Whether a comment mentions the shown person.
-    public func isMention(_ comment: Tracker.Comment) -> Bool {
+    func isMention(_ comment: Tracker.Comment) -> Bool {
         (person?.id ?? me?.id).map(comment.mentions.contains) ?? false
     }
 
     /// The window calls `readItem` when something is selected, and again whenever this changes.
-    public var itemTrigger: ItemTrigger { ItemTrigger(selection: selection, round: round, login: login) }
+    var itemTrigger: ItemTrigger { ItemTrigger(selection: selection, round: round, login: login) }
 
     /// Reads the selected work item and its comments, if they are missing or old. When the person stays on a mention of them, it becomes read.
-    public func readItem(after wait: @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) }) async {
+    func readItem(after wait: @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) }) async {
         guard let selection else { return }
         if !isSelectionSeen {
             await wait(Self.timeUntilSelected)
@@ -305,19 +306,19 @@ public final class JiraStore {
     // MARK: What is new
 
     /// Only mine can be new: what someone else has read, nobody knows.
-    public func isNew(_ mention: JiraMention) -> Bool { person == nil && isUnread(mention) }
+    func isNew(_ mention: JiraMention) -> Bool { person == nil && isUnread(mention) }
 
     /// Of my mentions, whoever shows.
-    public var newCount: Int { mentions(of: nil).count(where: isUnread) }
+    var newCount: Int { mentions(of: nil).count(where: isUnread) }
 
     private func isUnread(_ mention: JiraMention) -> Bool { saved?.marks.isNew(mention) == true }
 
     /// Marks my mentions on a work item.
-    public func setRead(_ isRead: Bool, _ key: Tracker.WorkItemKey) {
+    func setRead(_ isRead: Bool, _ key: Tracker.WorkItemKey) {
         mark(mentions(of: nil).filter { $0.id == key }, isRead: isRead)
     }
 
-    public func markAllAsRead() { mark(mentions(of: nil).filter(isUnread), isRead: true) }
+    func markAllAsRead() { mark(mentions(of: nil).filter(isUnread), isRead: true) }
 
     private func mark(_ mentions: [JiraMention], isRead: Bool) {
         for mention in mentions { saved?.marks.set(isRead: isRead, mention, at: now()) }
@@ -342,12 +343,12 @@ public final class JiraStore {
     // MARK: The person
 
     /// Those with open work in my projects, those that I chose, and the one who shows, from A to Z.
-    public var people: [JiraPerson] {
+    var people: [JiraPerson] {
         (teammates + (saved?.chosen ?? []) + [person].compactMap(\.self)).oneOfEach.fromAToZ(\.self).filter { $0.id != me?.id }
     }
 
     /// Nil: the one who is logged in.
-    public func show(_ person: JiraPerson?) {
+    func show(_ person: JiraPerson?) {
         self.person = person?.id == me?.id ? nil : person
         selection = nil
     }
@@ -361,7 +362,7 @@ public final class JiraStore {
     }
 
     /// Those with this full name or email address who have work, or else who reported some: Jira can't list people.
-    public func find(_ text: String) async -> Found {
+    func find(_ text: String) async -> Found {
         guard text.contains(where: { !$0.isWhitespace }) else { return .nobody(reason: nil) }
         var reason: String?
         for (role, person) in [(JiraQuery.Role.assignee, \Tracker.WorkItem.assignee), (.reporter, \.reporter)] {
@@ -377,7 +378,7 @@ public final class JiraStore {
     }
 
     /// Shows someone from `find`, and keeps them among the people.
-    public func choose(_ person: JiraPerson) {
+    func choose(_ person: JiraPerson) {
         show(person)
         guard self.person != nil, let chosen = saved?.chosen.filter({ $0.id != person.id }) else { return }
         saved?.chosen = (chosen + [person]).suffix(Self.mostChosen)
@@ -386,10 +387,10 @@ public final class JiraStore {
 
     // MARK: Reading
 
-    public var isReading: Bool { readTask != nil }
+    var isReading: Bool { readTask != nil }
 
     /// The window calls `keepFresh` when it opens, and again whenever this changes.
-    public var readTrigger: Trigger { Trigger(person: person?.id, round: round) }
+    var readTrigger: Trigger { Trigger(person: person?.id, round: round) }
 
     /// For the person, who wants to see what is new now.
     public func refresh() {
@@ -399,20 +400,20 @@ public final class JiraStore {
     }
 
     /// For when Tug comes to the front. The person may have installed `acli`, or logged in, in Terminal.
-    public func cameToFront() {
+    func cameToFront() {
         guard !isReading, loginState == .idle, setupProblem != nil || isOld(lists?.read) else { return }
         round += 1
     }
 
     /// For when the window closes. The next time, it opens on me, with everything read again.
-    public func leave() {
+    func leave() {
         show(nil)
         wantsTeammates = true
         round += 1
     }
 
     /// Reads what shows, and starts a new round when it is old. That changes `readTrigger`, so the window calls this again.
-    public func keepFresh(wait: @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) }) async {
+    func keepFresh(wait: @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) }) async {
         await read()
         guard setupProblem == nil, !Task.isCancelled else { return }
         let age = isOld(lists?.read) ? nil : readAt.map { now().timeIntervalSince($0) }
@@ -422,7 +423,7 @@ public final class JiraStore {
 
     /// Reads what shows, if it is missing or old. A new reading ends the one before, which may still be busy: when `readTrigger` changes,
     /// the window starts the new one first. So each reading runs in a task of its own.
-    public func read() async {
+    func read() async {
         readTask?.cancel()
         let task = Task { await readWhatShows() }
         readTask = task
@@ -536,7 +537,7 @@ public final class JiraStore {
 
     /// The comments as they are now, for an action. A comment doesn't say its site. So this throws when `acli` is logged in to another one
     /// than that of the work item.
-    public func freshComments(of item: Tracker.WorkItem) async throws(Tracker.Error) -> [Tracker.Comment] {
+    func freshComments(of item: Tracker.WorkItem) async throws(Tracker.Error) -> [Tracker.Comment] {
         async let found = attempt { [comments] () async throws(Tracker.Error) in
             try await comments.list(on: item.key, limit: Self.mostComments)
         }
@@ -645,7 +646,7 @@ public final class JiraStore {
     // MARK: Login
 
     /// Opens the browser, where the person accepts, and then reads what shows.
-    public func logIn(to address: String) async {
+    func logIn(to address: String) async {
         guard loginState == .idle else { return }
         guard let site = JiraSite.host(in: address) else {
             loginError = "Enter the address of your site, such as mysite.atlassian.net."
@@ -667,7 +668,7 @@ public final class JiraStore {
         await task.value
     }
 
-    public func cancelLogin() {
+    func cancelLogin() {
         loginTask?.cancel()
         loginTask = nil
         loginState = .idle
@@ -680,7 +681,7 @@ extension JiraPerson {
 
 extension Tracker.WorkItem {
     /// What a note made from it starts with.
-    public var noteText: String { "\(key) \(summary)\n\(url.absoluteString)" }
+    var noteText: String { "\(key) \(summary)\n\(url.absoluteString)" }
 }
 
 extension Array where Element: Identifiable, Element.ID == Tracker.User.ID {
@@ -700,11 +701,11 @@ extension Array where Element: Identifiable, Element.ID == Tracker.User.ID {
 }
 
 extension ReminderSubject {
-    public init(_ item: Tracker.WorkItem) { self.init(jira: Jira(item), title: item.summary, url: item.url) }
+    init(_ item: Tracker.WorkItem) { self.init(jira: Jira(item), title: item.summary, url: item.url) }
 
-    public static func id(ofJira item: Tracker.WorkItem) -> ID { id(ofJira: Jira(item)) }
+    static func id(ofJira item: Tracker.WorkItem) -> ID { id(ofJira: Jira(item)) }
 }
 
 extension ReminderSubject.Jira {
-    public init(_ item: Tracker.WorkItem) { self.init(site: item.url.host() ?? "", key: item.key.description) }
+    init(_ item: Tracker.WorkItem) { self.init(site: item.url.host() ?? "", key: item.key.description) }
 }

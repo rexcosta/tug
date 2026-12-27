@@ -1,11 +1,12 @@
 import Foundation
+import JiraWrapper
 
 /// A person in Jira. The account ID finds them, because two people can share a name.
-public struct JiraPerson: Codable, Hashable, Identifiable, Sendable {
-    public var id: Tracker.User.ID
-    public var name: String
+struct JiraPerson: Codable, Hashable, Identifiable, Sendable {
+    var id: Tracker.User.ID
+    var name: String
 
-    public init(id: Tracker.User.ID, name: String) {
+    init(id: Tracker.User.ID, name: String) {
         self.id = id
         self.name = name
     }

@@ -13,10 +13,6 @@ private let noteID = UUID(uuidString: "6F9619FF-8B86-D011-B42D-00C04FC964FF")!
             ReminderSubject(note: noteID, title: "Release checklist"),
             #"{"note":"6F9619FF-8B86-D011-B42D-00C04FC964FF","owner":"","repo":"","title":"Release checklist"}"#
         ),
-        (
-            ReminderSubject(workItem()),
-            #"{"jira":{"key":"TEAM-431","site":"mysite.atlassian.net"},"owner":"","repo":"","title":"Crash when saving a draft offline","url":"https://mysite.atlassian.net/browse/TEAM-431"}"#
-        ),
     ])
     func theFormatOfASubjectStays(subject: ReminderSubject, json: String) throws {
         let encoder = JSONEncoder()

@@ -3,6 +3,7 @@ import CleanupFeature
 import DashboardCore
 import EmulatorsFeature
 import FirebaseFeature
+import JiraFeature
 import NewsFeature
 import NotesFeature
 import RemindersFeature
@@ -104,7 +105,7 @@ private struct DashboardView: View {
                 .help("Firebase (⇧⌘F)")
             }
             ToolbarItem(placement: .primaryAction) {
-                Button { openWindow(id: "jira") } label: {
+                Button { openWindow(id: JiraWindow.id) } label: {
                     Label("Jira", systemImage: "checklist")
                 }
                 .help("Jira (⇧⌘J)")

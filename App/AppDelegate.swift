@@ -4,6 +4,7 @@ import CleanupFeature
 import DashboardCore
 import EmulatorsFeature
 import FirebaseFeature
+import JiraFeature
 import NewsFeature
 import NotesFeature
 import RemindersFeature
@@ -93,7 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             if let page = subject.url { news.open(page, of: item) }
         case .jira:
             jira.show(subject)
-            windows.open(AppWindow.jira.rawValue)
+            windows.open(JiraWindow.id)
         }
     }
 

@@ -1,6 +1,8 @@
 import Foundation
+import JiraWrapper
 import Testing
-@testable import DashboardCore
+import TestSupport
+@testable import JiraFeature
 
 @Suite struct JiraMentionTests {
     /// What mentions Sam on a work item, not older than 30 days.
