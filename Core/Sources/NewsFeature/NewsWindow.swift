@@ -44,6 +44,7 @@ public struct NewsWindow: View {
                 .help("Refresh (⌘R). Tug also reads your sources every 30 minutes.")
             }
         }
+        // Last, so that the sheet has it too.
         .environment(news)
     }
 }

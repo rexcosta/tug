@@ -52,7 +52,7 @@ private final class FakeApp: Reminding, NoteTaking, ActionRunning {
         #expect(app.asked == ["note Item 7\nhttps://example.com/7 0"])
     }
 
-    /// The menu bar has no environment, and the sheet is a window of its own.
+    /// The button is in the main window, and the sheet is a window of its own.
     @Test func theSheetAndTheButtonNeedOnlyTheStore() {
         let store = makeStore()
         #expect(press("Cancel", in: TestSupport.draw(AddSourceSheet().environment(store))))
