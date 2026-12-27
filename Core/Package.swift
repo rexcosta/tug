@@ -5,8 +5,8 @@ let package = Package(
     name: "DashboardCore",
     platforms: [.macOS(.v14)],
     products: [.library(name: "DashboardCore", targets: [
-        "DashboardCore", "ActionsFeature", "CleanupFeature", "EmulatorsFeature", "FirebaseFeature", "JiraFeature", "NewsFeature", "NotesFeature",
-        "RemindersFeature", "Shared",
+        "DashboardCore", "ActionsFeature", "CleanupFeature", "EmulatorsFeature", "FirebaseFeature", "JiraFeature", "NewsFeature",
+        "NotesFeature", "RemindersFeature", "Shared",
     ])],
     dependencies: [
         .package(url: "https://github.com/rexcosta/gh-wrapper.git", from: "1.0.0"),

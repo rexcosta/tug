@@ -22,6 +22,15 @@ private final class FakeApp: Reminding, NoteTaking, ActionRunning {
     func chooseFolder(for place: ActionFolder) async -> URL? { nil }
 }
 
+/// Shows the window until it is closed.
+@MainActor @Observable private final class Switch { var isOpen = true }
+private struct Host: View {
+    let isOn: Switch
+    let window: JiraWindow
+
+    var body: some View { if isOn.isOpen { window } }
+}
+
 @MainActor @Suite(.timeLimit(.minutes(2))) struct JiraWindowTests {
     private let setup = JiraSetup(), app = FakeApp()
     private let note = "TEAM-431 Crash when saving a draft offline\nhttps://mysite.atlassian.net/browse/TEAM-431 0"
@@ -43,6 +52,25 @@ private final class FakeApp: Reminding, NoteTaking, ActionRunning {
     }
 
     /// While Tug reads, the button of each step shows that instead of its name.
+    /// Coming back to Tug reads again only what is old, and a closed window forgets what was selected.
+    @Test func itReadsWhenTugComesToTheFrontUntilItCloses() async {
+        let store = setup.makeStore(), isOn = Switch(), front = NSApplication.didBecomeActiveNotification
+        let window = TestSupport.draw(Host(isOn: isOn, window: JiraWindow(jira: store, reminders: app, notes: app, actions: app)))
+        await until { store.readAt != nil && !store.isReading }
+        let reads = setup.jira.calls("work").count
+
+        setup.jira.now += 11 * 60
+        NotificationCenter.default.post(name: front, object: nil)
+        await until { setup.jira.calls("work").count > reads }
+        #expect(setup.jira.calls("work").count > reads)
+
+        store.selection = .work("TEAM-431")
+        isOn.isOpen = false
+        await until { store.selection == nil }
+        #expect(store.selection == nil)
+        withExtendedLifetime(window) {}
+    }
+
     @Test func theSetupNeedsOnlyWhatItIsGiven() async {
         setup.jira.isInstalled = false
         let missing = setup.makeStore(), first = draw(missing)
