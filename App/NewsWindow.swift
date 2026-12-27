@@ -1,16 +1,16 @@
-import ActionsFeature
 import AppKit
 import DashboardCore
-import NotesFeature
-import RemindersFeature
 import SwiftUI
 
 /// The news of the person: their sources, and the items of the selected one. It needs no GitHub, so it works while the dashboard
 /// shows the setup steps.
 struct NewsWindow: View {
-    @Environment(NewsStore.self) private var news
-    @Environment(ReminderStore.self) private var reminders
-    @Environment(ActionRunner.self) private var runner
+    static let id = "news"
+
+    let news: NewsStore
+    let reminders: any Reminding
+    let notes: any NoteTaking
+    let actions: any ActionRunning
 
     var body: some View {
         @Bindable var news = news
@@ -19,14 +19,11 @@ struct NewsWindow: View {
             SourceList()
                 .navigationSplitViewColumnWidth(min: 200, ideal: 250, max: 340)
         } detail: {
-            NewsList()
+            NewsList(reminders: reminders, notes: notes, actions: actions)
         }
-        .attachesWindowOpener()
         // Tells ⌘R that this window is in front.
         .focusedSceneValue(news)
         .sheet(isPresented: $news.isAdding) { AddSourceSheet() }
-        .reminderDialogs(reminders, for: .news)
-        .actionDialogs(runner, for: .news)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { Task { await news.refresh() } } label: {
@@ -40,6 +37,7 @@ struct NewsWindow: View {
                 .help("Refresh (⌘R). Tug also reads your sources every 30 minutes.")
             }
         }
+        .environment(news)
     }
 }
 
@@ -129,6 +127,9 @@ private struct SourceRow: View {
 /// The items of the selection, or why there are none.
 private struct NewsList: View {
     @Environment(NewsStore.self) private var news
+    let reminders: any Reminding
+    let notes: any NoteTaking
+    let actions: any ActionRunning
 
     var body: some View {
         let items = news.shown
@@ -136,7 +137,7 @@ private struct NewsList: View {
         if !items.isEmpty {
             // "5 min ago" stays right while the window is open.
             TimelineView(.everyMinute) { time in
-                List(items) { NewsRow(item: $0, now: time.date) }
+                List(items) { NewsRow(item: $0, now: time.date, reminders: reminders, notes: notes, actions: actions) }
             }
             // Another selection starts at its top.
             .id(news.selection)
@@ -163,12 +164,11 @@ private struct NewsList: View {
 /// An item. A click opens its page, so the rows are buttons and none is ever selected.
 private struct NewsRow: View {
     @Environment(NewsStore.self) private var news
-    @Environment(ReminderStore.self) private var reminders
-    @Environment(NoteStore.self) private var notes
-    @Environment(ActionRunner.self) private var runner
-    @Environment(\.openWindow) private var openWindow
     let item: NewsItem
     let now: Date
+    let reminders: any Reminding
+    let notes: any NoteTaking
+    let actions: any ActionRunning
 
     private var isUnread: Bool { news.isUnread(item.id) }
 
@@ -193,12 +193,22 @@ private struct NewsRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityValue(isUnread ? "Unread" : "")
-        .contextMenu { menuItems }
+        .contextMenu { NewsItemMenu(item: item, news: news, reminders: reminders, notes: notes, actions: actions) }
     }
 
     private var detail: String { item.date.map { "\(item.source) · \(ago($0, now: now))" } ?? item.source }
+}
 
-    @ViewBuilder private var menuItems: some View {
+struct NewsItemMenu: View {
+    let item: NewsItem
+    let news: NewsStore
+    let reminders: any Reminding
+    let notes: any NoteTaking
+    let actions: any ActionRunning
+
+    private var isUnread: Bool { news.isUnread(item.id) }
+
+    var body: some View {
         Button("Open in Browser") { news.open(item.page, of: item.id) }
         Button("Copy Link") {
             NSPasteboard.general.clearContents()
@@ -208,11 +218,8 @@ private struct NewsRow: View {
         Button(isUnread ? "Mark as Read" : "Mark as Unread") { news.setRead(isUnread, item.id) }
         Divider()
         Menu("Remind Me") { ReminderMenuItems(reminders: reminders, subject: ReminderSubject(item)) }
-        Button("Make a Note") {
-            notes.add(text: item.noteText)
-            openWindow(id: "notes")
-        }
-        Menu("Run Action") { RunActionItems(target: .news(item), actions: runner) }
+        Button("Make a Note") { notes.makeNote(text: item.noteText, files: []) }
+        Menu("Run Action") { RunActionItems(target: .news(item), actions: actions) }
     }
 }
 
@@ -228,13 +235,13 @@ extension NewsStore {
 
 /// News in the toolbar of the main window, with the number of unread items.
 struct NewsButton: View {
-    @Environment(NewsStore.self) private var news
     @Environment(\.openWindow) private var openWindow
+    let news: NewsStore
 
     var body: some View {
         let unread = news.unreadCount(in: .all)
 
-        Button { openWindow(id: "news") } label: {
+        Button { openWindow(id: NewsWindow.id) } label: {
             HStack(spacing: 3) {
                 Image(systemName: "newspaper")
                 if unread > 0 { Text(unread, format: .number).monospacedDigit().fontWeight(.semibold) }

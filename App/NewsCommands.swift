@@ -9,10 +9,10 @@ struct NewsCommands: Commands {
 
     var body: some Commands {
         CommandMenu("News") {
-            Button("Show News") { openWindow(id: "news") }
+            Button("Show News") { openWindow(id: NewsWindow.id) }
                 .keyboardShortcut("n", modifiers: [.command, .option])
             Button("Add Source…") {
-                openWindow(id: "news")
+                openWindow(id: NewsWindow.id)
                 news.isAdding = true
             }
             MarkAllAsReadButton(news: news, selection: news.selection)
