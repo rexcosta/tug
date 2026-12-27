@@ -1,18 +1,12 @@
-import ActionsFeature
 import AppKit
 import DashboardCore
-import NotesFeature
-import RemindersFeature
 import SwiftUI
 
 /// The selected work item: what it is about, and its comments.
 struct JiraItemView: View {
     @Environment(JiraStore.self) private var jira
-    @Environment(ReminderStore.self) private var reminders
-    @Environment(NoteStore.self) private var notes
-    @Environment(ActionRunner.self) private var runner
-    @Environment(\.openWindow) private var openWindow
     let page: JiraStore.Page
+    let others: OtherFeatures
     /// The page opens at the newest mention only once: later, the person reads where they are.
     @State private var hasScrolled = false
 
@@ -92,7 +86,7 @@ struct JiraItemView: View {
                 }
             }
             .controlSize(.large)
-            if let item = page.item { ReminderStatusLine(reminders: reminders, id: ReminderSubject.id(ofJira: item)) }
+            if let item = page.item { ReminderStatusLine(reminders: others.reminders, id: ReminderSubject.id(ofJira: item)) }
         }
     }
 
@@ -103,19 +97,16 @@ struct JiraItemView: View {
             }
             .keyboardShortcut("o")
         }
-        if let item = page.item { RemindMenu(reminders: reminders, subject: ReminderSubject(item)).fixedSize() }
+        if let item = page.item { RemindMenu(reminders: others.reminders, subject: ReminderSubject(item)).fixedSize() }
     }
 
     @ViewBuilder private var moreButtons: some View {
         if let item = page.item {
-            Button {
-                notes.add(text: item.noteText)
-                openWindow(id: "notes")
-            } label: {
+            Button { others.notes.makeNote(text: item.noteText, files: []) } label: {
                 Label("Make a Note", systemImage: "note.text")
             }
             Menu {
-                RunActionItems(target: .jira(item, comments: jira), actions: runner)
+                RunActionItems(target: .jira(item, comments: jira), actions: others.actions)
             } label: {
                 Label("Run Action", systemImage: "terminal")
             }
@@ -191,18 +182,15 @@ private struct JiraCommentRow: View {
     }
 }
 
-/// What a person can do with a work item, for a right-click on its row. The stores go in as values, as in every other menu of the app.
+/// What a person can do with a work item, for a right-click on its row. The store goes in as a value, as in every other menu of Tug.
 struct JiraItemMenu: View {
-    @Environment(\.openWindow) private var openWindow
     let item: Tracker.WorkItem
     /// From a mention, the page opens at its comment.
     let url: URL
     /// Only for a mention of me.
     var isNew: Bool?
     let jira: JiraStore
-    let reminders: ReminderStore
-    let notes: NoteStore
-    let actions: any ActionRunning
+    let others: OtherFeatures
 
     var body: some View {
         Button("Open in Browser") { jira.open(url, item.key) }
@@ -215,12 +203,9 @@ struct JiraItemMenu: View {
             Button(isNew ? "Mark as Read" : "Mark as Unread") { jira.setRead(isNew, item.key) }
         }
         Divider()
-        Menu("Remind Me") { ReminderMenuItems(reminders: reminders, subject: ReminderSubject(item)) }
-        Button("Make a Note") {
-            notes.add(text: item.noteText)
-            openWindow(id: "notes")
-        }
-        Menu("Run Action") { RunActionItems(target: .jira(item, comments: jira), actions: actions) }
+        Menu("Remind Me") { ReminderMenuItems(reminders: others.reminders, subject: ReminderSubject(item)) }
+        Button("Make a Note") { others.notes.makeNote(text: item.noteText, files: []) }
+        Menu("Run Action") { RunActionItems(target: .jira(item, comments: jira), actions: others.actions) }
     }
 }
 

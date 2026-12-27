@@ -9,7 +9,7 @@ struct JiraCommands: Commands {
 
     var body: some Commands {
         CommandMenu("Jira") {
-            Button("Show Jira") { openWindow(id: "jira") }
+            Button("Show Jira") { openWindow(id: JiraWindow.id) }
                 .keyboardShortcut("j", modifiers: [.command, .shift])
             Button("Mark All as Read") { jira.markAllAsRead() }
                 .disabled(jira.newCount == 0)

@@ -86,12 +86,11 @@ struct TugApp: App {
         }
         .defaultSize(width: 1040, height: 720)
 
-        Window("Jira", id: "jira") {
-            JiraWindow()
-                .environment(delegate.jira)
-                .environment(delegate.reminders)
-                .environment(delegate.notes)
-                .environment(delegate.runner)
+        Window("Jira", id: JiraWindow.id) {
+            JiraWindow(jira: delegate.jira, reminders: delegate.reminders, notes: delegate.notes, actions: delegate.runner)
+                .reminderDialogs(delegate.reminders, for: .jira)
+                .actionDialogs(delegate.runner, for: .jira)
+                .attachesWindowOpener()
                 .environment(delegate.windows)
                 .frame(minWidth: 720, minHeight: 440)
         }

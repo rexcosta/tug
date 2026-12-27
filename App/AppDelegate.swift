@@ -93,7 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             if let page = subject.url { news.open(page, of: item) }
         case .jira:
             jira.show(subject)
-            windows.open(AppWindow.jira.rawValue)
+            windows.open(JiraWindow.id)
         }
     }
 
