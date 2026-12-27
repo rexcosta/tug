@@ -3,6 +3,7 @@ import CleanupFeature
 import DashboardCore
 import EmulatorsFeature
 import FirebaseFeature
+import NewsFeature
 import NotesFeature
 import RemindersFeature
 import SwiftUI
@@ -51,6 +52,7 @@ private struct DashboardView: View {
     @Environment(DashboardStore.self) private var store
     @Environment(ReminderStore.self) private var reminders
     @Environment(ActionRunner.self) private var runner
+    @Environment(NewsStore.self) private var news
     @Environment(EmulatorStore.self) private var emulators
     @Environment(\.openWindow) private var openWindow
     let remindersButton: RemindersButton
@@ -82,7 +84,7 @@ private struct DashboardView: View {
         .notFoundAlert(store)
         .actionDialogs(runner, for: .dashboard)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) { NewsButton() }
+            ToolbarItem(placement: .primaryAction) { NewsButton(news: news) }
             ToolbarItem(placement: .primaryAction) {
                 Button { openWindow(id: NotesWindow.id) } label: {
                     Label("Notes", systemImage: "note.text")

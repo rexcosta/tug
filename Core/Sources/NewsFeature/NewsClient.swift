@@ -1,13 +1,13 @@
 import Foundation
 
 /// Asks a website, or a stub in tests.
-public protocol WebFetcher: Sendable {
+protocol WebFetcher: Sendable {
     /// The answer, whatever its status. The address in the response is the one where the redirects end.
     func fetch(_ request: URLRequest) async throws -> (Data, HTTPURLResponse)
 }
 
 /// Reads feeds, and finds the feed of a website. Its work runs off the main thread, because a feed can be large.
-public struct NewsClient: Sendable {
+struct NewsClient: Sendable {
     /// Tells a website which answer Tug has already, so that it sends the feed again only when that changed.
     struct Version: Equatable, Sendable {
         var etag: String?
@@ -17,11 +17,11 @@ public struct NewsClient: Sendable {
     enum Reading: Equatable, Sendable { case unchanged, changed(NewsFeed, Version) }
     enum Found: Equatable, Sendable { case source(NewsSource, NewsFeed, Version), choices([FoundFeed]) }
 
-    public static let live = NewsClient(web: LiveWeb())
+    static let live = NewsClient(web: LiveWeb())
 
     private let web: any WebFetcher
 
-    public init(web: any WebFetcher) {
+    init(web: any WebFetcher) {
         self.web = web
     }
 

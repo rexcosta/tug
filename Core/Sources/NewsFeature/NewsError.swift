@@ -1,5 +1,5 @@
 /// Why a website gave no news.
-public enum NewsError: Error, Hashable, Sendable {
+enum NewsError: Error, Hashable, Sendable {
     case notAnAddress
     case offline
     case noWebsite
@@ -21,7 +21,7 @@ public enum NewsError: Error, Hashable, Sendable {
     case failed(String)
 
     /// For the person.
-    public var message: String {
+    var message: String {
         switch self {
         case .notAnAddress: "This isn’t the address of a website."
         case .offline: "This Mac has no internet connection."

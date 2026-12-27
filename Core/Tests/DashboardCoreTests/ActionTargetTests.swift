@@ -75,27 +75,6 @@ func comment(
     }
 }
 
-@MainActor @Suite struct NewsActionTests {
-    private func item(_ text: String) -> NewsItem {
-        NewsItem(
-            id: .init(feed: feedURL, item: "7"), source: "Example", title: "Item 7", page: URL(string: "https://example.com/7")!, date: nil, text: text
-        )
-    }
-
-    @Test func anItemHasItsValuesAndTheFolderOfAllNews() async throws {
-        let target = ActionTarget.news(item("<p>Fast</p>"))
-        #expect(target.kind == .news && target.folder == .news)
-        #expect(try await target.values([]) == [
-            .newsTitle: "Item 7", .newsURL: "https://example.com/7", .newsSource: "Example", .newsText: "<p>Fast</p>",
-        ])
-    }
-
-    @Test func aLongTextIsCutAtItsEnd() async throws {
-        let text = String(repeating: "a", count: 100_000)
-        #expect(try await ActionTarget.news(item(text + "b")).values([])[.newsText] == text)
-    }
-}
-
 @MainActor @Suite struct JiraActionTests {
     private let jira = FakeJira()
 

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import DashboardCore
+@testable import NewsFeature
 
 /// Plays https://example.com for a real `URLSession`, by path. Each test has paths of its own, because they run at the same time.
 private final class StubWebsite: URLProtocol, @unchecked Sendable {

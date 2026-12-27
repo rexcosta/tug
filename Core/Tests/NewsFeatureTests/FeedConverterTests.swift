@@ -1,6 +1,7 @@
 import Foundation
 import Testing
-@testable import DashboardCore
+import TestSupport
+@testable import NewsFeature
 
 @Suite struct FeedConverterTests {
     private func read(_ data: Data) throws -> NewsFeed { try #require(try newsFeed(in: data, from: feedURL, of: feedURL)) }

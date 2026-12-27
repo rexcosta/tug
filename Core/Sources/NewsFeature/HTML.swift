@@ -1,4 +1,5 @@
 import Foundation
+import Shared
 
 /// The text between two tags, or a tag.
 enum HTMLPiece {

@@ -3,6 +3,7 @@ import CleanupFeature
 import DashboardCore
 import EmulatorsFeature
 import FirebaseFeature
+import NewsFeature
 import NotesFeature
 import RemindersFeature
 import SwiftUI
@@ -59,12 +60,11 @@ struct TugApp: App {
         }
         .defaultSize(width: 860, height: 560)
 
-        Window("News", id: "news") {
-            NewsWindow()
-                .environment(delegate.news)
-                .environment(delegate.reminders)
-                .environment(delegate.notes)
-                .environment(delegate.runner)
+        Window("News", id: NewsWindow.id) {
+            NewsWindow(news: delegate.news, reminders: delegate.reminders, notes: delegate.notes, actions: delegate.runner)
+                .reminderDialogs(delegate.reminders, for: .news)
+                .actionDialogs(delegate.runner, for: .news)
+                .attachesWindowOpener()
                 .environment(delegate.windows)
                 .frame(minWidth: 640, minHeight: 400)
         }

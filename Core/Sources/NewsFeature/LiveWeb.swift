@@ -1,12 +1,12 @@
 import Foundation
 
 /// Asks websites over `https` only, without cookies or logins, and stops an answer that is too large for a feed.
-public struct LiveWeb: WebFetcher {
+struct LiveWeb: WebFetcher {
     private let session: URLSession
     /// In bytes.
     private let limit: Int
 
-    public init() {
+    init() {
         self.init(configuration: Self.configuration, limit: 10_000_000)
     }
 
@@ -31,7 +31,7 @@ public struct LiveWeb: WebFetcher {
         return configuration
     }
 
-    public func fetch(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+    func fetch(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let (bytes, response) = try await session.bytes(for: request, delegate: SecureRedirects())
         // For an answer that was not read to its end.
         defer { bytes.task.cancel() }
