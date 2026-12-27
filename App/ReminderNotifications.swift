@@ -156,14 +156,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
     }
 
-    /// For a click on a notification.
-    private func show(_ subject: ReminderSubject) {
+    /// For a click on a reminder, in the panel or on its notification. A PR or a repository shows in the main window, a note and a work item
+    /// in a window of their own, and the page of a news item in the browser.
+    func show(_ subject: ReminderSubject) {
         switch subject.kind {
         case .repository, .pullRequest:
             dashboard.show(subject)
         case .note(let note):
             notes.reveal(note, name: subject.name)
-            windows.open(AppWindow.notes.rawValue)
+            windows.open(NotesWindow.id)
         case .news(let item):
             if let page = subject.url { news.open(page, of: item.id) }
         case .jira:

@@ -27,6 +27,13 @@ extension ActionTarget {
     }
 }
 
+extension View {
+    /// The sheet and the messages of the reminders that belong to this window.
+    func reminderDialogs(_ reminders: ReminderStore, for window: AppWindow) -> some View {
+        reminderDialogs(reminders) { $0.window == window }
+    }
+}
+
 /// Opens windows from places without a SwiftUI environment, such as a click on a notification. Until a
 /// window has appeared and given its `openWindow`, the requests wait.
 @MainActor @Observable
