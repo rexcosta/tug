@@ -1,4 +1,4 @@
-import DashboardCore
+import Shared
 import SwiftUI
 
 struct SidebarView: View {
@@ -150,7 +150,7 @@ private struct AccountMenu: View {
     }
 }
 
-private struct AddAccountSheet: View {
+struct AddAccountSheet: View {
     @Environment(DashboardStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""

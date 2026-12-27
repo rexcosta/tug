@@ -1,4 +1,4 @@
-import DashboardCore
+import Shared
 import SwiftUI
 
 struct PRDetailView: View {

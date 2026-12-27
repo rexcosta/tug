@@ -1,9 +1,10 @@
 import ActionsFeature
-import DashboardCore
+import GitHubFeature
 import JiraFeature
 import NewsFeature
 import NotesFeature
 import RemindersFeature
+import Shared
 import SwiftUI
 
 /// A window that shows the sheets and messages of what belongs to it.

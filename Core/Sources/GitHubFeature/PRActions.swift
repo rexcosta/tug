@@ -1,17 +1,19 @@
 import Foundation
+import GHWrapper
+import Shared
 
 extension ActionTarget {
-    public static func repository(owner: String, name: String, url: URL) -> ActionTarget {
+    static func repository(owner: String, name: String, url: URL) -> ActionTarget {
         ActionTarget(kind: .repository, folder: .repository(owner: owner, name: name, url: url)) { _ in repositoryValues(owner, name, url) }
     }
 
-    public static func branch(_ pr: PullRequest, comments: CommentsStore, timeZone: TimeZone = .current) -> ActionTarget {
+    static func branch(_ pr: PullRequest, comments: CommentsStore, timeZone: TimeZone = .current) -> ActionTarget {
         ActionTarget(kind: .branch, folder: .repository(owner: pr.owner, name: pr.repo, url: pr.repositoryURL)) { used in
             try await values(of: pr, used, comments, timeZone)
         }
     }
 
-    public static func comment(
+    static func comment(
         _ comment: PRComment, on pr: PullRequest, comments: CommentsStore, timeZone: TimeZone = .current
     ) -> ActionTarget {
         ActionTarget(kind: .comment, folder: .repository(owner: pr.owner, name: pr.repo, url: pr.repositoryURL)) { used in

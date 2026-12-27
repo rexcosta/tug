@@ -1,7 +1,6 @@
 import Foundation
-@testable import DashboardCore
-/// The other test files here get it without an import of their own.
-@_exported import TestSupport
+import TestSupport
+@testable import GitHubFeature
 
 let me = "octocat"
 

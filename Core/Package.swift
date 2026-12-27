@@ -2,10 +2,10 @@
 import PackageDescription
 
 let package = Package(
-    name: "DashboardCore",
+    name: "TugCore",
     platforms: [.macOS(.v14)],
-    products: [.library(name: "DashboardCore", targets: [
-        "DashboardCore", "ActionsFeature", "CleanupFeature", "EmulatorsFeature", "FirebaseFeature", "JiraFeature", "NewsFeature",
+    products: [.library(name: "TugCore", targets: [
+        "ActionsFeature", "CleanupFeature", "EmulatorsFeature", "FirebaseFeature", "GitHubFeature", "JiraFeature", "NewsFeature",
         "NotesFeature", "RemindersFeature", "Shared",
     ])],
     dependencies: [
@@ -26,13 +26,13 @@ let package = Package(
             .product(name: "SimulatorWrapper", package: "mobile-emulators"),
         ]),
         .target(name: "FirebaseFeature", dependencies: ["Shared", .product(name: "FirebaseWrapper", package: "firebase-wrapper")]),
+        .target(name: "GitHubFeature", dependencies: ["Shared", .product(name: "GHWrapper", package: "gh-wrapper")]),
         .target(name: "JiraFeature", dependencies: ["Shared", .product(name: "JiraWrapper", package: "jira-wrapper")]),
         .target(name: "NewsFeature", dependencies: [
             "Shared", .product(name: "RSSFeed", package: "feed-readers"), .product(name: "AtomFeed", package: "feed-readers"),
         ]),
         .target(name: "NotesFeature", dependencies: ["Shared"]),
         .target(name: "RemindersFeature", dependencies: ["Shared"]),
-        .target(name: "DashboardCore", dependencies: ["Shared", .product(name: "GHWrapper", package: "gh-wrapper")]),
         .target(name: "TestSupport", path: "Tests/TestSupport"),
         .testTarget(name: "SharedTests", dependencies: ["Shared", "TestSupport"]),
         .testTarget(name: "ActionsFeatureTests", dependencies: [
@@ -47,12 +47,14 @@ let package = Package(
             .product(name: "SimulatorWrapper", package: "mobile-emulators"),
         ]),
         .testTarget(name: "FirebaseFeatureTests", dependencies: ["FirebaseFeature", "Shared", "TestSupport"]),
+        .testTarget(name: "GitHubFeatureTests", dependencies: [
+            "GitHubFeature", "Shared", "TestSupport", .product(name: "GHWrapper", package: "gh-wrapper"),
+        ]),
         .testTarget(name: "JiraFeatureTests", dependencies: [
             "JiraFeature", "Shared", "TestSupport", .product(name: "JiraWrapper", package: "jira-wrapper"),
         ]),
         .testTarget(name: "NewsFeatureTests", dependencies: ["NewsFeature", "Shared", "TestSupport"]),
         .testTarget(name: "NotesFeatureTests", dependencies: ["NotesFeature", "Shared", "TestSupport"]),
         .testTarget(name: "RemindersFeatureTests", dependencies: ["RemindersFeature", "Shared", "TestSupport"]),
-        .testTarget(name: "DashboardCoreTests", dependencies: ["DashboardCore", "TestSupport"]),
     ]
 )

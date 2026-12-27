@@ -48,18 +48,18 @@ Don't run Tug from a temporary folder such as `/tmp`. macOS refuses its notifica
 
 ## Code
 
-- `App`: the app itself, with its windows and its menus. It also has the SwiftUI views of the features without a module of their own.
-- `Core`: a Swift package in which each feature gets a module of its own, one at a time. So far:
+- `App`: the app itself. It makes the features, connects them, and has their windows and the menu bar.
+- `Core`: a Swift package with a module for each feature:
   - `Shared`: what several features use
   - `ActionsFeature`: the actions that run Claude Code, with their window
   - `CleanupFeature`: the cleanup, with its window and its settings
   - `EmulatorsFeature`: the Android emulators and iOS simulators, with their window
   - `FirebaseFeature`: the crashes from Firebase, with their window
+  - `GitHubFeature`: the main window, with the repositories and PRs from GitHub
   - `JiraFeature`: the work and the mentions in Jira, with their window
   - `NewsFeature`: the news from RSS and Atom feeds, with their window
   - `NotesFeature`: the notes, with their window
   - `RemindersFeature`: the reminders, with their panel and the Mac notifications
-  - `DashboardCore`: everything that has no module of its own yet. That is the rules, the queries to GitHub and the state of the window.
 - [gh-wrapper](https://github.com/rexcosta/gh-wrapper): the Swift package that runs `gh`. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
 - [feed-readers](https://github.com/rexcosta/feed-readers): the Swift package that reads the news feeds, RSS and Atom. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
 - [dev-sweep](https://github.com/rexcosta/dev-sweep): the Swift package that finds and cleans what dev tools leave behind. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.

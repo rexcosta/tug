@@ -1,20 +1,20 @@
-import DashboardCore
+import Shared
 import SwiftUI
 
 extension DashboardStore {
     /// macOS saves the size and the place of the main window under it. The window is generic, so it can't hold it.
-    static let windowID = "dashboard"
+    public static let windowID = "dashboard"
 }
 
 /// The main window: the repositories of an account, their PRs, and the details of one of them.
-struct DashboardWindow<Buttons: ToolbarContent>: View {
+public struct DashboardWindow<Buttons: ToolbarContent>: View {
     let store: DashboardStore
     let comments: CommentsStore
     let others: OtherFeatures
     let buttons: Buttons
 
     /// `buttons` are those of the other features. They show once GitHub is set up, before the one that refreshes.
-    init(
+    public init(
         store: DashboardStore, comments: CommentsStore, reminders: any Reminding, actions: any ActionRunning,
         @ToolbarContentBuilder buttons: () -> Buttons
     ) {
@@ -24,7 +24,7 @@ struct DashboardWindow<Buttons: ToolbarContent>: View {
         self.buttons = buttons()
     }
 
-    var body: some View {
+    public var body: some View {
         Group {
             if let problem = store.setupProblem {
                 SetupView(problem: problem)

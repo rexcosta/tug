@@ -24,19 +24,19 @@ extension Review {
 extension PullRequest {
     /// The newest of the opening, the last commit, the comments and the reviews. The opening
     /// counts because a commit can be days older than the PR that carries it.
-    public var lastChangeAt: Date {
+    var lastChangeAt: Date {
         let reviewTimes = reviews.flatMap { [$0.submittedAt, $0.lastLineComment?.createdAt] }
         let times = [lastCommitAt] + comments.map(\.createdAt) + reviewTimes
         return times.compactMap { $0 }.reduce(createdAt, max)
     }
 
-    public func isIdle(at now: Date) -> Bool {
+    func isIdle(at now: Date) -> Bool {
         now.timeIntervalSince(lastChangeAt) > idleInterval
     }
 
     /// A reviewer stays one after their review, when GitHub removes the request.
     /// A request to a team does not make its members reviewers.
-    public func role(of viewer: String) -> Role? {
+    func role(of viewer: String) -> Role? {
         if isSameLogin(author.login, viewer) {
             return .author
         }
@@ -51,7 +51,7 @@ extension PullRequest {
 
     /// Who a reminder mentions: the people and teams with a pending request or, with none
     /// pending, the people who reviewed. Never a bot, the author, or the viewer.
-    public func pingMentions(viewer: String) -> [String] {
+    func pingMentions(viewer: String) -> [String] {
         func mention(_ actor: Actor) -> String? {
             let isLeftOut = actor.isBot || actor == .ghost
                 || isSameLogin(actor.login, author.login) || isSameLogin(actor.login, viewer)
@@ -70,11 +70,11 @@ extension PullRequest {
         return (requested.isEmpty ? reviewed : requested).filter { seen.insert($0).inserted }
     }
 
-    public func canPing(viewer: String, at now: Date) -> Bool {
+    func canPing(viewer: String, at now: Date) -> Bool {
         role(of: viewer) != .author && isIdle(at: now) && !pingMentions(viewer: viewer).isEmpty
     }
 
-    public func pingText(viewer: String) -> String {
+    func pingText(viewer: String) -> String {
         "Just a quick reminder about this PR, \(pingMentions(viewer: viewer).joined(separator: " "))."
     }
 }
@@ -82,7 +82,7 @@ extension PullRequest {
 // MARK: - Details
 
 extension PullRequest {
-    public var reviewStatus: ReviewStatus {
+    var reviewStatus: ReviewStatus {
         if isDraft {
             return .draft
         }
@@ -94,12 +94,12 @@ extension PullRequest {
         }
     }
 
-    public func checks(_ result: Check.Result) -> [Check] {
+    func checks(_ result: Check.Result) -> [Check] {
         checks.filter { $0.result == result }
     }
 
     /// Comments, line comments and reviews with text, from people only.
-    public var commentCount: Int {
+    var commentCount: Int {
         let humanReviews = reviews.filter { !$0.author.isBot }
         return comments.count { !$0.author.isBot }
             + humanReviews.reduce(0) { $0 + $1.lineCommentCount }
@@ -107,7 +107,7 @@ extension PullRequest {
     }
 
     /// The newest comment, review or line comment that has text, from anyone.
-    public var lastMessage: Message? {
+    var lastMessage: Message? {
         let fromReviews = reviews.flatMap { review in
             [
                 review.submittedAt.map { Message(author: review.author, body: review.body, createdAt: $0) },
@@ -121,12 +121,12 @@ extension PullRequest {
 // MARK: - Order
 
 extension Repository {
-    public func isHighlighted(for viewer: String) -> Bool {
+    func isHighlighted(for viewer: String) -> Bool {
         prs.contains { $0.role(of: viewer) != nil }
     }
 
     /// The viewer's PRs apart from the rest; in each group drafts last, then newest first.
-    public func groupedPRs(viewer: String) -> (mine: [PullRequest], others: [PullRequest]) {
+    func groupedPRs(viewer: String) -> (mine: [PullRequest], others: [PullRequest]) {
         let sorted = prs.sorted { a, b in
             a.isDraft == b.isDraft ? a.lastChangeAt > b.lastChangeAt : b.isDraft
         }
@@ -135,15 +135,15 @@ extension Repository {
 }
 
 extension Snapshot {
-    public struct Sections: Equatable, Sendable {
-        public var pinned: [Repository]
-        public var others: [Repository]
-        public var withoutPRs: [Repository]
+    struct Sections: Equatable, Sendable {
+        var pinned: [Repository]
+        var others: [Repository]
+        var withoutPRs: [Repository]
     }
 
     /// Only a pin moves a repository to `pinned`. Each section has the highlighted
     /// repositories first, then A to Z.
-    public func sections(pins: Set<String>) -> Sections {
+    func sections(pins: Set<String>) -> Sections {
         let sorted = repositories
             .map { (repository: $0, isHighlighted: $0.isHighlighted(for: viewer)) }
             .sorted { a, b in

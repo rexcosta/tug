@@ -1,6 +1,8 @@
 import Foundation
+import Shared
 import Testing
-@testable import DashboardCore
+import TestSupport
+@testable import GitHubFeature
 
 func comment(
     _ kind: PRComment.Kind = .conversation, _ author: Actor = user("bob"), _ body: String = "Please rename it.",

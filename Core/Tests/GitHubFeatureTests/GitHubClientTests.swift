@@ -1,6 +1,8 @@
 import Foundation
+import GHWrapper
 import Testing
-@testable import DashboardCore
+import TestSupport
+@testable import GitHubFeature
 
 private let now = at("2026-10-23T12:00:00Z")
 

@@ -1,5 +1,5 @@
 import AppKit
-import DashboardCore
+import Shared
 import SwiftUI
 
 /// All comments of the PR, oldest first, read from GitHub when the details show and again when

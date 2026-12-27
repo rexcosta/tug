@@ -1,8 +1,8 @@
 import ActionsFeature
 import CleanupFeature
-import DashboardCore
 import EmulatorsFeature
 import FirebaseFeature
+import GitHubFeature
 import JiraFeature
 import NewsFeature
 import NotesFeature

@@ -1,25 +1,26 @@
 import ActionsFeature
 import AppKit
 import CleanupFeature
-import DashboardCore
 import EmulatorsFeature
 import FirebaseFeature
+import GitHubFeature
 import JiraFeature
 import NewsFeature
 import NotesFeature
 import RemindersFeature
+import Shared
 import UserNotifications
 
 /// Owns the state of the app, because a click on a notification can arrive before there is a window.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
-    let dashboard = DashboardStore(client: .live)
+    let dashboard = DashboardStore()
     lazy var reminders = ReminderStore { [windows] subject in
         if subject.window != .dashboard { windows.open(subject.window.id) }
     }
     let actions = ActionStore()
     let claude = ClaudeStatus()
-    let comments = CommentsStore(client: .live)
+    let comments = CommentsStore()
     lazy var runner = ActionRunner(actions: actions, claude: claude, showWindow: { [windows] in windows.open(ActionsWindow.id) })
     /// A deleted note takes its reminders with it.
     lazy var notes = NoteStore(folder: NoteStore.defaultFolder, onDelete: { [reminders] ids in

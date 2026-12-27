@@ -1,6 +1,7 @@
 import Foundation
+import GHWrapper
 import Testing
-@testable import DashboardCore
+@testable import GitHubFeature
 
 private func person(_ login: String, isBot: Bool = false) -> JSON { ["__typename": isBot ? "Bot" : "User", "login": login] }
 private func link(_ fragment: String) -> String { "https://github.com/your-org/app-ios/pull/12#\(fragment)" }
