@@ -8,3 +8,9 @@ import SwiftUI
     window.layoutIfNeeded()
     return window
 }
+
+/// The views of AppKit of this kind, such as the switches in a form of SwiftUI.
+@MainActor public func views<Kind: NSView>(_ type: Kind.Type, in view: NSView?) -> [Kind] {
+    guard let view else { return [] }
+    return [view as? Kind].compactMap(\.self) + view.subviews.flatMap { views(type, in: $0) }
+}

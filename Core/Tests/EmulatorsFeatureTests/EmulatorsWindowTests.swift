@@ -31,6 +31,21 @@ private final class NoNotes: NoteTaking { func makeNote(text: String, files: [UR
         store.closed()
     }
 
+    /// Why a device didn't do what the person asked. It shows only then.
+    @Test func aProblemNeedsOnlyWhatItIsGiven() async {
+        let phone = Device.iPhone17.id
+        setup.apple.set(.on, phone)
+        setup.apple.failures = ["stop": .failed("Unable to shutdown device in current state: Busy")]
+        setup.pauses.skipped = [EmulatorSetup.selection]
+        let store = setup.makeStore()
+        let window = draw(store)
+        await until { store.selectedDevice != nil }
+        await store.stop(phone)
+        window.layoutIfNeeded()
+        #expect(store.message(of: phone) != nil)
+        store.closed()
+    }
+
     @Test func theSetupNeedsOnlyWhatItIsGiven() {
         (setup.android.isInstalled, setup.apple.isInstalled) = (false, false)
         let store = setup.makeStore()
