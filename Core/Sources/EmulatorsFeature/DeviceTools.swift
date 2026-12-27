@@ -4,7 +4,7 @@ import Shared
 import SimulatorWrapper
 
 /// Why Android's tools, or Xcode's, didn't do what Tug asked.
-public enum DeviceError: Error, Equatable, Sendable {
+enum DeviceError: Error, Equatable, Sendable {
     case notInstalled, cancelled
     /// In words for the person.
     case failed(String)

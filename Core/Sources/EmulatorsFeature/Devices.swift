@@ -1,49 +1,49 @@
 import Foundation
 
 /// An Android emulator or an iOS simulator on this Mac.
-public struct Device: Hashable, Identifiable, Sendable {
-    public enum Platform: String, CaseIterable, Sendable {
+struct Device: Hashable, Identifiable, Sendable {
+    enum Platform: String, CaseIterable, Sendable {
         case android
         /// Also the simulators of Apple's other systems.
         case iOS
     }
 
     /// As text, for the preferences: "android Medium_Phone".
-    public struct ID: Hashable, Sendable, LosslessStringConvertible {
-        public let platform: Platform
+    struct ID: Hashable, Sendable, LosslessStringConvertible {
+        let platform: Platform
         /// The name of an AVD, or the UDID of a simulator.
-        public let name: String
+        let name: String
 
         init(_ platform: Platform, _ name: String) {
             self.platform = platform
             self.name = name
         }
 
-        public init?(_ description: String) {
+        init?(_ description: String) {
             guard let space = description.firstIndex(of: " "), let platform = Platform(rawValue: String(description[..<space])) else { return nil }
             self.init(platform, String(description[description.index(after: space)...]))
         }
 
-        public var description: String { "\(platform.rawValue) \(name)" }
+        var description: String { "\(platform.rawValue) \(name)" }
     }
 
     /// In the order of the list.
-    public enum Kind: Int, Sendable { case phone, tablet, other }
+    enum Kind: Int, Sendable { case phone, tablet, other }
     /// An iPhone Duo has both. Every other device has only `outer`.
-    public enum Screen: Hashable, Sendable { case outer, inner }
+    enum Screen: Hashable, Sendable { case outer, inner }
     /// What the tools say.
-    public enum Power: Hashable, Sendable { case off, starting, on, stopping }
+    enum Power: Hashable, Sendable { case off, starting, on, stopping }
 
-    public let id: ID
+    let id: ID
     /// "iPhone 18 Pro", or "Medium Phone".
-    public let name: String
+    let name: String
     /// "iOS 27.2", "API 36", or "Android" when its level can't be read.
-    public let system: String
-    public let kind: Kind
-    public let hasTwoScreens: Bool
+    let system: String
+    let kind: Kind
+    let hasTwoScreens: Bool
     /// After this time, a recording ends by itself. Nil: it doesn't.
-    public let longestVideo: Duration?
-    public internal(set) var power: Power
+    let longestVideo: Duration?
+    var power: Power
     /// When it last started, to the second. Nil: never, or the tools don't say, as those of Android.
     var startedAt: Date?
 
@@ -58,10 +58,10 @@ public struct Device: Hashable, Identifiable, Sendable {
 }
 
 /// "Android", or a system of Apple with its version. Two runtimes of Xcode with the same name are one group.
-public struct DeviceGroup: Equatable, Identifiable, Sendable {
-    public let title: String
-    public let devices: [Device]
-    public var id: String { title }
+struct DeviceGroup: Equatable, Identifiable, Sendable {
+    let title: String
+    let devices: [Device]
+    var id: String { title }
 }
 
 extension [Device] {

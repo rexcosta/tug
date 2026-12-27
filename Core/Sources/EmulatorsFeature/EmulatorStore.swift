@@ -7,12 +7,12 @@ import Shared
 @MainActor @Observable
 public final class EmulatorStore {
     /// What the right side shows.
-    public enum Selection: Hashable, Sendable { case captures, device(Device.ID) }
-    public enum State: Hashable, Sendable { case off, starting, running, stopping }
+    enum Selection: Hashable, Sendable { case captures, device(Device.ID) }
+    enum State: Hashable, Sendable { case off, starting, running, stopping }
     /// Why a platform has no devices.
-    public enum Gap: Hashable, Sendable { case notInstalled(Device.Platform), empty(Device.Platform) }
+    enum Gap: Hashable, Sendable { case notInstalled(Device.Platform), empty(Device.Platform) }
     /// What the person has to know about a device, or about the captures.
-    public enum Message: Hashable, Sendable {
+    enum Message: Hashable, Sendable {
         case text(String)
         /// macOS keeps Tug out of Documents.
         case noAccess
@@ -22,14 +22,14 @@ public final class EmulatorStore {
         case videoOnEmulator(reason: String)
     }
     /// How far a video is, from the press until it is saved.
-    public enum Video: Hashable, Sendable { case starting, running(since: Date), saving }
+    enum Video: Hashable, Sendable { case starting, running(since: Date), saving }
     /// What a device showed at a moment. It isn't live, and it isn't a capture.
-    public struct Picture: Equatable, Sendable {
-        public let png: Data
-        public let takenAt: Date
+    struct Picture: Equatable, Sendable {
+        let png: Data
+        let takenAt: Date
     }
     /// What decides when a picture is taken.
-    public struct PictureTrigger: Hashable, Sendable {
+    struct PictureTrigger: Hashable, Sendable {
         fileprivate let display: Display?
         fileprivate let isRunning: Bool
         /// Goes up when the person wants a new one.
@@ -93,17 +93,17 @@ public final class EmulatorStore {
     /// Shows only when the simulator runs. While it is off, everyone sees why the recording ended.
     private static let startedAgain = Message.text("The simulator started again, so the recording ended. The video is saved up to that point.")
 
-    public var search = ""
+    var search = ""
     /// Whether someone can see the window. The window says so.
-    public var isVisible = false {
+    var isVisible = false {
         didSet { turnReading() }
     }
     /// Nil while there is no folder, or while Tug hasn't looked: it doesn't before the first capture.
-    public private(set) var captures: [Capture]?
+    private(set) var captures: [Capture]?
     /// Why the folder can't be read. It must not look empty then.
-    public private(set) var capturesProblem: Message?
+    private(set) var capturesProblem: Message?
     /// Until the person has seen it.
-    public var trashProblem: String?
+    var trashProblem: String?
 
     private var platforms: [Device.Platform: PlatformState]
     /// Those that Tug starts or stops now. This wins over what the tools say.
@@ -191,20 +191,20 @@ public final class EmulatorStore {
     private var found: [Device] { devices.filter { $0.matches(search) } }
 
     /// Those that start, run or stop, in the order in which they came up.
-    public var running: [Device] {
+    var running: [Device] {
         let found = found
         return order.compactMap { id in found.first { $0.id == id } }
     }
     /// The others.
-    public var groups: [DeviceGroup] { found.filter { state(of: $0.id) == .off }.grouped() }
+    var groups: [DeviceGroup] { found.filter { state(of: $0.id) == .off }.grouped() }
     /// Without those that start or stop, and whatever the person searches for.
-    public var runningCount: Int { order.count { state(of: $0) == .running } }
+    var runningCount: Int { order.count { state(of: $0) == .running } }
 
     /// False while there is nothing to show yet.
-    public var hasRead: Bool { needsSetup || platforms.values.contains { $0.devices != nil || $0.problem != nil } }
+    var hasRead: Bool { needsSetup || platforms.values.contains { $0.devices != nil || $0.problem != nil } }
     /// Neither platform is there. One of them is enough.
-    public var needsSetup: Bool { !platforms.values.contains(where: \.isInstalled) }
-    public var gaps: [Gap] {
+    var needsSetup: Bool { !platforms.values.contains(where: \.isInstalled) }
+    var gaps: [Gap] {
         Device.Platform.allCases.compactMap { platform in
             guard platforms[platform]?.isInstalled == true else { return .notInstalled(platform) }
             return platforms[platform]?.devices == [] ? .empty(platform) : nil
@@ -212,12 +212,12 @@ public final class EmulatorStore {
     }
 
     /// Why a platform couldn't be read. Its devices of the time before stay.
-    public var problem: String? {
+    var problem: String? {
         let problems = Device.Platform.allCases.compactMap { platforms[$0]?.problem }
         return problems.isEmpty ? nil : problems.joined(separator: " · ")
     }
     /// The last time that nothing was wrong.
-    public var readAt: Date? {
+    var readAt: Date? {
         let installed = platforms.values.filter(\.isInstalled)
         let times = installed.compactMap(\.readAt)
         return times.count == installed.count ? times.min() : nil
@@ -225,7 +225,7 @@ public final class EmulatorStore {
 
     // MARK: A device
 
-    public func state(of id: Device.ID) -> State {
+    func state(of id: Device.ID) -> State {
         if let state = changing[id] { return state }
         return switch device(id)?.power {
         case .starting: .starting
@@ -236,7 +236,7 @@ public final class EmulatorStore {
     }
 
     /// Until the person tries again, or has seen it and selects something else. One about a video that isn't saved stays until it is.
-    public func message(of id: Device.ID) -> Message? {
+    func message(of id: Device.ID) -> Message? {
         if hasHeldQuit, video(of: id) == .saving { return .text("The video isn’t saved yet, so Tug didn’t quit. If you quit now, it’s lost.") }
         if let message = messages[id], message != Self.startedAgain || state(of: id) == .running { return message }
         return unsaved.first { $0.device == id }?.message
@@ -245,13 +245,13 @@ public final class EmulatorStore {
     private func device(_ id: Device.ID) -> Device? { platforms[id.platform]?.devices?.first { $0.id == id } }
 
     /// Ends when the tools are done, which can take half a minute.
-    public func start(_ id: Device.ID) async {
+    func start(_ id: Device.ID) async {
         guard state(of: id) == .off else { return }
         await change(id, .starting, to: .on) { tools async throws(DeviceError) in try await tools.start(id) }
     }
 
     /// Saves its video first. When that fails, the device stays on until the next press: without it, the video would be gone for good.
-    public func stop(_ id: Device.ID) async {
+    func stop(_ id: Device.ID) async {
         guard state(of: id) == .running, await endRecording(id), state(of: id) == .running else { return }
         await change(id, .stopping, to: .off) { tools async throws(DeviceError) in try await tools.stop(id) }
     }
@@ -306,7 +306,7 @@ public final class EmulatorStore {
     // MARK: The selection
 
     /// Set by the person. Tug itself chooses only when the window opens.
-    public var selection: Selection? {
+    var selection: Selection? {
         get { chosen }
         set {
             unansweredBeforeChoice = nil
@@ -317,7 +317,7 @@ public final class EmulatorStore {
         }
     }
 
-    public var selectedDevice: Device? {
+    var selectedDevice: Device? {
         guard case .device(let id) = chosen else { return nil }
         return device(id)
     }
@@ -337,22 +337,22 @@ public final class EmulatorStore {
 
     // MARK: The picture
 
-    public func screen(of id: Device.ID) -> Device.Screen { screens[id] ?? .outer }
-    public func show(_ screen: Device.Screen, of id: Device.ID) { screens[id] = screen }
+    func screen(of id: Device.ID) -> Device.Screen { screens[id] ?? .outer }
+    func show(_ screen: Device.Screen, of id: Device.ID) { screens[id] = screen }
 
     private var display: Display? { selectedDevice.map { Display(device: $0.id, screen: screen(of: $0.id)) } }
 
     /// Of the selected device. The one from before stays until the new one is there.
-    public var picture: Picture? { display.flatMap { pictures[$0] } }
-    public var pictureProblem: String? { display.flatMap { pictureProblems[$0] } }
-    public var isTakingPicture: Bool { taking?.trigger == pictureTrigger }
+    var picture: Picture? { display.flatMap { pictures[$0] } }
+    var pictureProblem: String? { display.flatMap { pictureProblems[$0] } }
+    var isTakingPicture: Bool { taking?.trigger == pictureTrigger }
 
     /// The window calls `takePicture` when this changes, and cancels the one before.
-    public var pictureTrigger: PictureTrigger {
+    var pictureTrigger: PictureTrigger {
         PictureTrigger(display: display, isRunning: display.map { state(of: $0.device) == .running } ?? false, round: pictureRound)
     }
 
-    public func takePicture() async {
+    func takePicture() async {
         let trigger = pictureTrigger
         guard trigger.isRunning, let display = trigger.display, let tools = tools[display.device.platform] else { return }
         pictureCount += 1
@@ -380,16 +380,16 @@ public final class EmulatorStore {
     /// Not after the person has selected something else, or the device went off.
     private func isWanted(_ trigger: PictureTrigger) -> Bool { !Task.isCancelled && trigger == pictureTrigger }
 
-    public func takePictureAgain() { pictureRound += 1 }
+    func takePictureAgain() { pictureRound += 1 }
 
     // MARK: Captures
 
     /// Where the captures are, or will be.
-    public var folder: URL { captureFolder.url }
-    public func isTakingScreenshot(_ id: Device.ID) -> Bool { screenshots.contains(id) }
+    var folder: URL { captureFolder.url }
+    func isTakingScreenshot(_ id: Device.ID) -> Bool { screenshots.contains(id) }
 
     /// Returns when it is saved, or when the device has a message.
-    public func takeScreenshot(_ id: Device.ID) async {
+    func takeScreenshot(_ id: Device.ID) async {
         guard let device = device(id), state(of: id) == .running, let tools = tools[id.platform], !screenshots.contains(id) else { return }
         screenshots.insert(id)
         messages[id] = nil
@@ -432,12 +432,12 @@ public final class EmulatorStore {
 
     // MARK: Videos
 
-    public func video(of id: Device.ID) -> Video? { recorders[id]?.video }
+    func video(of id: Device.ID) -> Video? { recorders[id]?.video }
     /// Any device, also while a video starts or is saved.
-    public var isRecording: Bool { !recorders.isEmpty }
+    var isRecording: Bool { !recorders.isEmpty }
 
     /// Returns when it records, or when the device has a message.
-    public func startRecording(_ id: Device.ID) async {
+    func startRecording(_ id: Device.ID) async {
         guard let device = device(id), state(of: id) == .running, let tools = tools[id.platform], recorders[id] == nil else { return }
         messages[id] = nil
         hasHeldQuit = false
@@ -458,10 +458,10 @@ public final class EmulatorStore {
     }
 
     /// Returns when the video is in the folder, or when the device has a message.
-    public func stopRecording(_ id: Device.ID) async { _ = await endRecording(id) }
+    func stopRecording(_ id: Device.ID) async { _ = await endRecording(id) }
 
     /// Tries once more with a video that couldn't be saved. Returns when it is in the folder, or when the device has a message again.
-    public func saveAgain(_ id: Device.ID) async {
+    func saveAgain(_ id: Device.ID) async {
         guard recorders[id] == nil, let index = unsaved.firstIndex(where: { $0.device == id }) else { return }
         let footage = unsaved.remove(at: index).footage
         recorders[id] = Recorder(video: .saving, start: Task { footage })
@@ -607,7 +607,7 @@ public final class EmulatorStore {
 
     // MARK: The folder
 
-    public func moveToTrash(_ capture: Capture) async {
+    func moveToTrash(_ capture: Capture) async {
         switch await attempt({ () async throws(FolderError) in try await captureFolder.moveToTrash(capture.url) }) {
         case .success: break
         case .failure(.noAccess): trashProblem = "macOS doesn’t let Tug move “\(capture.url.lastPathComponent)” to the Trash."
@@ -634,16 +634,16 @@ public final class EmulatorStore {
     private func turnReading() { for poll in polls.values + [folderPoll] { poll.isOn = isVisible || isRecording } }
 
     /// Whether the person waits for an answer. The readings every 5 seconds don't count.
-    public var isReading: Bool { askers > 0 }
+    var isReading: Bool { askers > 0 }
 
     /// The window opens.
-    public func opened() {
+    func opened() {
         openings += 1
         unansweredBeforeChoice = Set(tools.keys)
         isVisible = true
     }
 
-    public func closed() {
+    func closed() {
         isVisible = false
         // They would be old when it opens again.
         pictures = [:]
@@ -651,7 +651,7 @@ public final class EmulatorStore {
     }
 
     /// The window comes to the front. The person may have installed something, or started a device somewhere else.
-    public func cameToFront() {
+    func cameToFront() {
         for platform in tools.keys { ask(platform) }
         Task { await folderPoll.now() }
         // One that is on its way isn't started over: on a busy Mac, one of a simulator can take 30 seconds.
@@ -669,7 +669,7 @@ public final class EmulatorStore {
     }
 
     /// Returns after a reading that began after the call.
-    public func read() async {
+    func read() async {
         askers += 1
         await readEverything()
         askers -= 1
