@@ -2,6 +2,7 @@ import CleanupFeature
 import DashboardCore
 import EmulatorsFeature
 import FirebaseFeature
+import JiraFeature
 import NewsFeature
 import SwiftUI
 

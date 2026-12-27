@@ -4,6 +4,7 @@ import CleanupFeature
 import DashboardCore
 import EmulatorsFeature
 import FirebaseFeature
+import JiraFeature
 import NewsFeature
 import NotesFeature
 import RemindersFeature

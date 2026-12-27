@@ -1,5 +1,7 @@
 import Foundation
-@testable import DashboardCore
+import JiraWrapper
+import TestSupport
+@testable import JiraFeature
 
 func jiraUser(_ id: String, _ name: String) -> Tracker.User { Tracker.User(id: id, name: name, email: nil) }
 

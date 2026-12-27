@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import DashboardCore
+@testable import JiraFeature
 
 @Suite struct JiraQueryTests {
     @Test func everyValueIsInQuotes() {

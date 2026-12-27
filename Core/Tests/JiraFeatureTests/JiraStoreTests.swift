@@ -1,6 +1,9 @@
 import Foundation
+import JiraWrapper
+import Shared
 import Testing
-@testable import DashboardCore
+import TestSupport
+@testable import JiraFeature
 
 /// A store with a small made-up Jira, whose clock it uses, and settings that last as long as the test.
 @MainActor struct JiraSetup {

@@ -1,21 +1,22 @@
 import AppKit
-import DashboardCore
+import JiraWrapper
+import Shared
 import SwiftUI
 
 /// The open work of a person in Jira, and the comments that mention them. It needs no GitHub, so it works while the dashboard shows
 /// the setup steps.
-struct JiraWindow: View {
-    static let id = "jira"
+public struct JiraWindow: View {
+    public static let id = "jira"
 
     let jira: JiraStore
     let others: OtherFeatures
 
-    init(jira: JiraStore, reminders: any Reminding, notes: any NoteTaking, actions: any ActionRunning) {
+    public init(jira: JiraStore, reminders: any Reminding, notes: any NoteTaking, actions: any ActionRunning) {
         self.jira = jira
         others = OtherFeatures(reminders: reminders, notes: notes, actions: actions)
     }
 
-    var body: some View {
+    public var body: some View {
         Group {
             if let problem = jira.setupProblem {
                 JiraSetupView(problem: problem)

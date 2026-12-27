@@ -1,10 +1,11 @@
 import Foundation
+import JiraWrapper
 
 /// A work item with comments that mention a person: one row under Mentions.
-public struct JiraMention: Hashable, Identifiable, Sendable {
-    public let item: Tracker.WorkItem
+struct JiraMention: Hashable, Identifiable, Sendable {
+    let item: Tracker.WorkItem
     /// Those that mention the person, oldest first. Never empty.
-    public let comments: [Tracker.Comment]
+    let comments: [Tracker.Comment]
     /// When the person wrote their last comment on it.
     let answeredAt: Date?
 
@@ -16,10 +17,10 @@ public struct JiraMention: Hashable, Identifiable, Sendable {
         answeredAt = all.filter { $0.author?.id == person }.map(\.createdAt).max()
     }
 
-    public var id: Tracker.WorkItemKey { item.key }
-    public var newest: Tracker.Comment { comments[comments.count - 1] }
+    var id: Tracker.WorkItemKey { item.key }
+    var newest: Tracker.Comment { comments[comments.count - 1] }
     /// The page of the work item, open at the newest mention.
-    public var url: URL { item.url.appending(queryItems: [URLQueryItem(name: "focusedCommentId", value: newest.id)]) }
+    var url: URL { item.url.appending(queryItems: [URLQueryItem(name: "focusedCommentId", value: newest.id)]) }
 }
 
 extension [JiraMention] {
@@ -28,7 +29,7 @@ extension [JiraMention] {
 }
 
 extension Tracker.Comment {
-    public var authorName: String { author?.name ?? "Deleted account" }
+    var authorName: String { author?.name ?? "Deleted account" }
 }
 
 /// Which mentions the person has read, for one login of `acli`.

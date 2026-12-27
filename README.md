@@ -55,10 +55,11 @@ Don't run Tug from a temporary folder such as `/tmp`. macOS refuses its notifica
   - `CleanupFeature`: the cleanup, with its window and its settings
   - `EmulatorsFeature`: the Android emulators and iOS simulators, with their window
   - `FirebaseFeature`: the crashes from Firebase, with their window
+  - `JiraFeature`: the work and the mentions in Jira, with their window
   - `NewsFeature`: the news from RSS and Atom feeds, with their window
   - `NotesFeature`: the notes, with their window
   - `RemindersFeature`: the reminders, with their panel and the Mac notifications
-  - `DashboardCore`: everything that has no module of its own yet. That is the rules, the queries to GitHub, the work in Jira and the state of the window.
+  - `DashboardCore`: everything that has no module of its own yet. That is the rules, the queries to GitHub and the state of the window.
 - [gh-wrapper](https://github.com/rexcosta/gh-wrapper): the Swift package that runs `gh`. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
 - [feed-readers](https://github.com/rexcosta/feed-readers): the Swift package that reads the news feeds, RSS and Atom. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
 - [dev-sweep](https://github.com/rexcosta/dev-sweep): the Swift package that finds and cleans what dev tools leave behind. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.

@@ -1,13 +1,18 @@
-import DashboardCore
+import Shared
 import SwiftUI
 
 /// The Jira menu of the menu bar.
-struct JiraCommands: Commands {
+public struct JiraCommands: Commands {
     @Environment(\.openWindow) private var openWindow
     let jira: JiraStore
     let actions: any ActionRunning
 
-    var body: some Commands {
+    public init(jira: JiraStore, actions: any ActionRunning) {
+        self.jira = jira
+        self.actions = actions
+    }
+
+    public var body: some Commands {
         CommandMenu("Jira") {
             Button("Show Jira") { openWindow(id: JiraWindow.id) }
                 .keyboardShortcut("j", modifiers: [.command, .shift])

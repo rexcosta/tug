@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The first lines of a text, and the rest with a button.
-struct ExpandableText: View {
+public struct ExpandableText: View {
     private static let shortLines = 12
 
     let text: String
@@ -13,7 +13,9 @@ struct ExpandableText: View {
 
     private var isCut: Bool { fullHeight > shownHeight + 1 }
 
-    var body: some View {
+    public init(text: String) { self.text = text }
+
+    public var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(text)
                 .lineLimit(isExpanded ? nil : Self.shortLines)
