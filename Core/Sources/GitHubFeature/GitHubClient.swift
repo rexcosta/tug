@@ -2,11 +2,11 @@ import Foundation
 import GHWrapper
 
 /// The account `gh` is logged in to, and the organizations it belongs to.
-public struct Account: Equatable, Sendable {
-    public var viewer: String
-    public var organizations: [String]
+struct Account: Equatable, Sendable {
+    var viewer: String
+    var organizations: [String]
 
-    public init(viewer: String, organizations: [String]) {
+    init(viewer: String, organizations: [String]) {
         self.viewer = viewer
         self.organizations = organizations
     }
@@ -14,43 +14,43 @@ public struct Account: Equatable, Sendable {
 
 /// Reads GitHub, and posts comments, through the `gh` command line tool. The login stays
 /// with `gh`: this never sees a token.
-public struct GitHubClient: Sendable {
+struct GitHubClient: Sendable {
     /// How many repositories are read at once. GitHub limits clients that ask for too much together.
     private static let repositoriesAtOnce = 6
 
     private let cli: GitHubCLI
 
-    public init(cli: GitHubCLI) {
+    init(cli: GitHubCLI) {
         self.cli = cli
     }
 
-    public init(runner: any CommandRunner, locateGH: @escaping @Sendable () -> String?) {
+    init(runner: any CommandRunner, locateGH: @escaping @Sendable () -> String?) {
         self.init(cli: GitHubCLI(runner: runner, locateGH: locateGH))
     }
 
     /// The client of the app: the `gh` installed on this Mac.
-    public static let live = GitHubClient(cli: GitHubCLI())
+    static let live = GitHubClient(cli: GitHubCLI())
 
     // MARK: Setup
 
     /// Whether this Mac has `gh`. Looks at the disk only, so it can be asked at any time.
-    public var isInstalled: Bool { cli.isInstalled }
+    var isInstalled: Bool { cli.isInstalled }
 
     /// Logs `gh` in through the browser. `onCode` gets what the person must type on GitHub;
     /// the call returns once they did. `gh` keeps the token.
-    public func logIn(onCode: @escaping @Sendable (LoginCode) -> Void) async throws {
+    func logIn(onCode: @escaping @Sendable (LoginCode) -> Void) async throws {
         try await cli.logIn(onCode: onCode)
     }
 
     // MARK: Accounts
 
-    public func account() async throws -> Account {
+    func account() async throws -> Account {
         let data: ViewerData = try await cli.graphql(Queries.viewer)
         return Account(viewer: data.viewer.login, organizations: data.viewer.organizations.nodes.compactMap { $0?.login })
     }
 
     /// GitHub's spelling of a user or organization, or nil if it has none with this name.
-    public func canonicalLogin(of owner: String) async throws -> String? {
+    func canonicalLogin(of owner: String) async throws -> String? {
         let data: OwnerData = try await cli.graphql(Queries.owner, variables: ["owner": owner])
         return data.repositoryOwner?.login
     }
@@ -59,7 +59,7 @@ public struct GitHubClient: Sendable {
 
     /// Every repository of `owner` with its open PRs. A repository that cannot be read keeps the
     /// PRs it has in `previous` and says why; a failure that concerns them all is thrown.
-    public func snapshot(of owner: String, viewer: String, now: Date, previous: Snapshot?) async throws -> Snapshot {
+    func snapshot(of owner: String, viewer: String, now: Date, previous: Snapshot?) async throws -> Snapshot {
         let summaries = try await cli.allPages { cursor in
             let data: RepositoriesData = try await cli.graphql(Queries.repositories, variables: ["owner": owner, "cursor": cursor])
             guard let found = data.repositoryOwner else {
@@ -115,13 +115,13 @@ public struct GitHubClient: Sendable {
 
     // MARK: Comments
 
-    public func comment(_ body: String, on pr: PullRequest) async throws {
+    func comment(_ body: String, on pr: PullRequest) async throws {
         _ = try await cli.run(["pr", "comment", String(pr.number), "--repo", "\(pr.owner)/\(pr.repo)", "--body", body])
     }
 
     /// Every comment of the PR in full, oldest first: in its conversation, the reviews that have
     /// text, and the comments on its code.
-    public func comments(of pr: PullRequest) async throws -> [PRComment] {
+    func comments(of pr: PullRequest) async throws -> [PRComment] {
         let data: CommentsData = try await cli.graphql(
             Queries.comments, variables: ["owner": pr.owner, "name": pr.repo], numbers: ["number": pr.number]
         )

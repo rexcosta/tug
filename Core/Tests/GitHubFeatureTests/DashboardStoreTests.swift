@@ -1,6 +1,9 @@
 import Foundation
+import GHWrapper
+import Shared
 import Testing
-@testable import DashboardCore
+import TestSupport
+@testable import GitHubFeature
 
 /// A Mac on which a test can install `gh`.
 private final class Disk: @unchecked Sendable {

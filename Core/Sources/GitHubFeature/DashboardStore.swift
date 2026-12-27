@@ -1,16 +1,17 @@
 import Foundation
 import GHWrapper
 import Observation
+import Shared
 
 /// What the window shows, and what its controls do.
 @MainActor @Observable
 public final class DashboardStore {
     /// Why nothing can be read until the person sets up `gh`.
-    public enum SetupProblem: Equatable, Sendable { case ghMissing, loggedOut }
+    enum SetupProblem: Equatable, Sendable { case ghMissing, loggedOut }
     /// `waiting` is for the person, who must type the code on GitHub.
-    public enum LoginState: Equatable, Sendable { case idle, starting, waiting(LoginCode) }
+    enum LoginState: Equatable, Sendable { case idle, starting, waiting(LoginCode) }
     /// `pinged` has the time of the last ping. Without an answer from GitHub, it is not sure that it arrived.
-    public enum PingState: Equatable, Sendable { case unavailable, available, sending, pinged(at: Date, isSure: Bool) }
+    enum PingState: Equatable, Sendable { case unavailable, available, sending, pinged(at: Date, isSure: Bool) }
 
     private enum Key {
         static let owner = "selectedOwner"
@@ -25,26 +26,26 @@ public final class DashboardStore {
         var isSure: Bool
     }
 
-    public private(set) var account: Account?
+    private(set) var account: Account?
     /// Accounts the person added by name, besides their own and their organizations.
-    public private(set) var addedOwners: [String]
-    public private(set) var selectedOwner: String?
-    public private(set) var setupProblem: SetupProblem?
-    public private(set) var loginState = LoginState.idle
+    private(set) var addedOwners: [String]
+    private(set) var selectedOwner: String?
+    private(set) var setupProblem: SetupProblem?
+    private(set) var loginState = LoginState.idle
     /// Why the last login failed.
-    public private(set) var loginError: String?
+    private(set) var loginError: String?
     /// Why the last refresh failed. The data of the last good one stays.
-    public private(set) var refreshError: String?
-    public private(set) var pingErrors: [PullRequest.ID: String] = [:]
+    private(set) var refreshError: String?
+    private(set) var pingErrors: [PullRequest.ID: String] = [:]
 
-    public var selectedRepositoryID: Repository.ID? {
+    var selectedRepositoryID: Repository.ID? {
         didSet {
             if selectedRepositoryID != oldValue { selectFirstPR() }
         }
     }
-    public var selectedPRID: PullRequest.ID?
+    var selectedPRID: PullRequest.ID?
     /// What a reminder was about, if GitHub no longer lists it as open.
-    public var notFound: ReminderSubject?
+    var notFound: ReminderSubject?
 
     private var snapshots: [String: Snapshot] = [:]
     private var pins: [String: [String]]
@@ -61,7 +62,10 @@ public final class DashboardStore {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let now: () -> Date
 
-    public init(client: GitHubClient, defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init) {
+    /// Reads GitHub through the `gh` of this Mac.
+    public convenience init() { self.init(client: .live) }
+
+    init(client: GitHubClient, defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init) {
         self.client = client
         self.defaults = defaults
         self.now = now
@@ -74,17 +78,17 @@ public final class DashboardStore {
 
     // MARK: What shows
 
-    public var owners: [String] {
+    var owners: [String] {
         guard let account else { return [] }
         let own = [account.viewer] + account.organizations
         return own + addedOwners.filter { added in !own.contains { isSameLogin($0, added) } }
     }
 
-    public var isRefreshing: Bool { refreshTask != nil }
-    public var snapshot: Snapshot? { selectedOwner.flatMap { snapshots[$0] } }
-    public var sections: Snapshot.Sections? { snapshot?.sections(pins: currentPins) }
-    public var selectedRepository: Repository? { snapshot?.repositories.first { $0.id == selectedRepositoryID } }
-    public var selectedPR: PullRequest? { selectedRepository?.prs.first { $0.id == selectedPRID } }
+    var isRefreshing: Bool { refreshTask != nil }
+    var snapshot: Snapshot? { selectedOwner.flatMap { snapshots[$0] } }
+    var sections: Snapshot.Sections? { snapshot?.sections(pins: currentPins) }
+    var selectedRepository: Repository? { snapshot?.repositories.first { $0.id == selectedRepositoryID } }
+    var selectedPR: PullRequest? { selectedRepository?.prs.first { $0.id == selectedPRID } }
 
     // MARK: Refresh
 
@@ -105,7 +109,7 @@ public final class DashboardStore {
     }
 
     /// Refreshes now and then at every interval, until the task is cancelled.
-    public func keepFresh(every interval: Duration = .seconds(300)) async {
+    func keepFresh(every interval: Duration = .seconds(300)) async {
         while !Task.isCancelled {
             await refresh()
             try? await Task.sleep(for: interval)
@@ -162,13 +166,13 @@ public final class DashboardStore {
 
     /// For when the app comes to the front: the person may have installed `gh`, or logged in,
     /// in another app. A login in the browser needs no check, because `gh` waits for it.
-    public func recheckSetup() async {
+    func recheckSetup() async {
         guard setupProblem != nil, loginState == .idle else { return }
         await refresh()
     }
 
     /// Logs in through the browser and then shows the dashboard.
-    public func logIn() async {
+    func logIn() async {
         guard loginState == .idle else { return }
 
         loginState = .starting
@@ -196,7 +200,7 @@ public final class DashboardStore {
         await task.value
     }
 
-    public func cancelLogin() {
+    func cancelLogin() {
         loginTask?.cancel()
         loginTask = nil
         loginState = .idle
@@ -209,7 +213,7 @@ public final class DashboardStore {
     // MARK: Accounts
 
     /// Shows an account, with the data it had last time, and starts to read it again.
-    public func select(owner: String) {
+    func select(owner: String) {
         guard owner != selectedOwner else { return }
 
         refreshTask?.cancel()
@@ -223,7 +227,7 @@ public final class DashboardStore {
     }
 
     /// Adds a user or organization by name and shows it. Returns why it could not.
-    public func addOwner(_ name: String) async -> String? {
+    func addOwner(_ name: String) async -> String? {
         let name = name.trimmingCharacters(in: CharacterSet(charactersIn: "@").union(.whitespacesAndNewlines))
 
         do {
@@ -241,7 +245,7 @@ public final class DashboardStore {
         }
     }
 
-    public func removeOwner(_ name: String) {
+    func removeOwner(_ name: String) {
         addedOwners.removeAll { $0 == name }
         defaults.set(addedOwners, forKey: Key.addedOwners)
 
@@ -297,11 +301,11 @@ public final class DashboardStore {
 
     private var currentPins: Set<String> { Set(selectedOwner.flatMap { pins[$0] } ?? []) }
 
-    public func isPinned(_ repository: Repository) -> Bool {
+    func isPinned(_ repository: Repository) -> Bool {
         currentPins.contains(repository.name)
     }
 
-    public func togglePin(_ repository: Repository) {
+    func togglePin(_ repository: Repository) {
         guard let selectedOwner else { return }
         pins[selectedOwner] = currentPins.symmetricDifference([repository.name]).sorted()
         defaults.set(pins, forKey: Key.pins)
@@ -310,9 +314,9 @@ public final class DashboardStore {
     // MARK: Ping
 
     /// How long after a ping the same PR can be pinged again.
-    public static let timeBetweenPings: TimeInterval = 2 * 24 * 60 * 60
+    static let timeBetweenPings: TimeInterval = 2 * 24 * 60 * 60
 
-    public func pingState(of pr: PullRequest) -> PingState {
+    func pingState(of pr: PullRequest) -> PingState {
         if pinging.contains(pr.id) { return .sending }
         guard let snapshot else { return .unavailable }
         if let ping = pings[pr.id], snapshot.fetchedAt.timeIntervalSince(ping.at) <= Self.timeBetweenPings {
@@ -322,7 +326,7 @@ public final class DashboardStore {
     }
 
     /// Posts the reminder comment, once.
-    public func ping(_ pr: PullRequest) async {
+    func ping(_ pr: PullRequest) async {
         guard let snapshot, pingState(of: pr) == .available else { return }
 
         let at = now()

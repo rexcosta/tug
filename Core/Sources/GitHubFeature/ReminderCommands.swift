@@ -1,12 +1,17 @@
-import DashboardCore
+import Shared
 import SwiftUI
 
 /// The menu bar's way to what is otherwise in context menus.
-struct ReminderCommands: Commands {
+public struct ReminderCommands: Commands {
     let dashboard: DashboardStore
     let reminders: any Reminding
 
-    var body: some Commands {
+    public init(dashboard: DashboardStore, reminders: any Reminding) {
+        self.dashboard = dashboard
+        self.reminders = reminders
+    }
+
+    public var body: some Commands {
         CommandMenu("Reminders") {
             Menu("Remind Me About This PR") {
                 if let pr = dashboard.selectedPR { ReminderMenuItems(reminders: reminders, subject: ReminderSubject(pr)) }

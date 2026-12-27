@@ -22,7 +22,7 @@ If `swift test` or `xcodebuild` says that it requires Xcode, the active develope
 
 ## Where the code goes
 
-`Core` is a Swift package with several modules. Each feature gets one of its own, so that the features don't depend on each other. So far, Notes, Cleanup, Firebase, Emulators, Reminders, Actions, News and Jira have one: `NotesFeature`, `CleanupFeature`, `FirebaseFeature`, `EmulatorsFeature`, `RemindersFeature`, `ActionsFeature`, `NewsFeature` and `JiraFeature`. Only the main window, with the repositories and PRs, still has its views in `App` and the rest in `DashboardCore`.
+`Core` is a Swift package with a module for each feature, so that the features don't depend on each other. The [README](README.md#code) lists them.
 
 - A feature imports `Shared` and the packages it wraps, never another feature. `Core/Package.swift` lists nothing else for it. An import that isn't in that list can still build, with only a warning. So a test, `ModuleTests`, fails when a feature imports another one.
 - What a feature needs from another one is a protocol in `Shared`, such as `Reminding` for reminders, `NoteTaking` for notes and `ActionRunning` for actions. The app passes in what implements it.

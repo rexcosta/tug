@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		A10000000000000000000001 /* DashboardCore in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000002 /* DashboardCore */; };
+		A10000000000000000000001 /* TugCore in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000002 /* TugCore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -23,7 +23,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A10000000000000000000001 /* DashboardCore in Frameworks */,
+				A10000000000000000000001 /* TugCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -66,7 +66,7 @@
 			);
 			name = Tug;
 			packageProductDependencies = (
-				A10000000000000000000002 /* DashboardCore */,
+				A10000000000000000000002 /* TugCore */,
 			);
 			productName = Tug;
 			productReference = A10000000000000000000003 /* Tug.app */;
@@ -227,9 +227,9 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		A10000000000000000000002 /* DashboardCore */ = {
+		A10000000000000000000002 /* TugCore */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = DashboardCore;
+			productName = TugCore;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

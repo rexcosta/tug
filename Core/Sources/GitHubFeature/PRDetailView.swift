@@ -1,16 +1,13 @@
-import ActionsFeature
-import DashboardCore
-import RemindersFeature
+import Shared
 import SwiftUI
 
 struct PRDetailView: View {
     @Environment(\.openURL) private var openURL
-    @Environment(ReminderStore.self) private var reminders
     @Environment(CommentsStore.self) private var comments
-    @Environment(ActionRunner.self) private var runner
     let pr: PullRequest
     let viewer: String
     let now: Date
+    let others: OtherFeatures
 
     var body: some View {
         ScrollView {
@@ -18,7 +15,7 @@ struct PRDetailView: View {
                 header
                 actions
                 checks
-                CommentsSection(pr: pr, now: now)
+                CommentsSection(pr: pr, now: now, actions: others.actions)
             }
             .padding(24)
             .frame(maxWidth: 720, alignment: .leading)
@@ -50,9 +47,9 @@ struct PRDetailView: View {
                     Label("Open in Browser", systemImage: "arrow.up.right")
                 }
                 .keyboardShortcut("o")
-                RemindMenu(reminders: reminders, subject: ReminderSubject(pr)).fixedSize()
+                RemindMenu(reminders: others.reminders, subject: ReminderSubject(pr)).fixedSize()
                 Menu {
-                    RunActionItems(target: .branch(pr, comments: comments), actions: runner)
+                    RunActionItems(target: .branch(pr, comments: comments), actions: others.actions)
                 } label: {
                     Label("Run Action", systemImage: "terminal")
                 }
@@ -60,7 +57,7 @@ struct PRDetailView: View {
                 PingButton(pr: pr, viewer: viewer, now: now)
             }
             .controlSize(.large)
-            ReminderStatusLine(reminders: reminders, id: pr.id)
+            ReminderStatusLine(reminders: others.reminders, id: pr.id)
             PingError(pr: pr)
         }
     }

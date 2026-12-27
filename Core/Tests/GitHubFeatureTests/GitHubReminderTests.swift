@@ -1,6 +1,7 @@
 import Foundation
+import Shared
 import Testing
-@testable import DashboardCore
+@testable import GitHubFeature
 
 /// What the main window makes of its items for a reminder.
 @Suite struct GitHubReminderTests {

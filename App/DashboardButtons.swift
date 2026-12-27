@@ -1,0 +1,41 @@
+import ActionsFeature
+import CleanupFeature
+import EmulatorsFeature
+import FirebaseFeature
+import JiraFeature
+import NewsFeature
+import NotesFeature
+import RemindersFeature
+import SwiftUI
+
+/// The buttons of the other features in the toolbar of the main window.
+struct DashboardButtons: ToolbarContent {
+    let news: NewsStore
+    let emulators: EmulatorStore
+    let reminders: RemindersButton
+
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) { NewsButton(news: news) }
+        ToolbarItem(placement: .primaryAction) { WindowButton(title: "Notes", symbol: "note.text", key: "N", id: NotesWindow.id) }
+        ToolbarItem(placement: .primaryAction) { WindowButton(title: "Cleanup", symbol: "internaldrive", key: "K", id: CleanupWindow.id) }
+        ToolbarItem(placement: .primaryAction) { WindowButton(title: "Firebase", symbol: "flame", key: "F", id: FirebaseWindow.id) }
+        ToolbarItem(placement: .primaryAction) { WindowButton(title: "Jira", symbol: "checklist", key: "J", id: JiraWindow.id) }
+        ToolbarItem(placement: .primaryAction) { EmulatorsButton(emulators: emulators) }
+        ToolbarItem(placement: .primaryAction) { WindowButton(title: "Actions", symbol: "terminal", key: "A", id: ActionsWindow.id) }
+        ToolbarItem(placement: .primaryAction) { reminders }
+    }
+}
+
+/// Opens a window. Its menu has the shortcut, and this only names it.
+private struct WindowButton: View {
+    @Environment(\.openWindow) private var openWindow
+    let title: String
+    let symbol: String
+    let key: String
+    let id: String
+
+    var body: some View {
+        Button { openWindow(id: id) } label: { Label(title, systemImage: symbol) }
+            .help("\(title) (⇧⌘\(key))")
+    }
+}

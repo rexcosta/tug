@@ -1,4 +1,5 @@
-import DashboardCore
+import GHWrapper
+import Shared
 import SwiftUI
 
 /// Shown instead of the dashboard until `gh` can read GitHub: first to install it, then to log in.

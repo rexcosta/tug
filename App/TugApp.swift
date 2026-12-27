@@ -1,8 +1,8 @@
 import ActionsFeature
 import CleanupFeature
-import DashboardCore
 import EmulatorsFeature
 import FirebaseFeature
+import GitHubFeature
 import JiraFeature
 import NewsFeature
 import NotesFeature
@@ -14,16 +14,22 @@ struct TugApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
-        Window("Tug", id: "dashboard") {
-            ContentView(remindersButton: RemindersButton(
-                reminders: delegate.reminders, noteTitle: { delegate.notes.note($0)?.title }, show: delegate.show
-            ))
-                .environment(delegate.dashboard)
-                .environment(delegate.reminders)
-                .environment(delegate.runner)
-                .environment(delegate.comments)
-                .environment(delegate.news)
-                .environment(delegate.emulators)
+        Window("Tug", id: DashboardStore.windowID) {
+            DashboardWindow(
+                store: delegate.dashboard, comments: delegate.comments, reminders: delegate.reminders, actions: delegate.runner
+            ) {
+                DashboardButtons(news: delegate.news, emulators: delegate.emulators, reminders: RemindersButton(
+                    reminders: delegate.reminders, noteTitle: { delegate.notes.note($0)?.title }, show: delegate.show
+                ))
+            }
+                .reminderDialogs(delegate.reminders, for: .dashboard)
+                .actionDialogs(delegate.runner, for: .dashboard)
+                // The reminders are in sync while this window is open.
+                .task { await delegate.reminders.keepSynced() }
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                    Task { await delegate.reminders.sync() }
+                }
+                .attachesWindowOpener()
                 .environment(delegate.windows)
                 .frame(minWidth: 940, minHeight: 480)
         }

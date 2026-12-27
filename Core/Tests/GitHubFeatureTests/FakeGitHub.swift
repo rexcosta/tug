@@ -1,5 +1,6 @@
 import Foundation
-@testable import DashboardCore
+import GHWrapper
+@testable import GitHubFeature
 
 typealias JSON = [String: Any]
 

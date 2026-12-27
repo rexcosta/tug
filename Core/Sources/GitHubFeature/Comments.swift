@@ -3,24 +3,24 @@ import GHWrapper
 import Observation
 
 /// A comment on a PR: in its conversation, the text of a review, or on a line of its code.
-public struct PRComment: Identifiable, Hashable, Sendable {
-    public enum Kind: Hashable, Sendable {
+struct PRComment: Identifiable, Hashable, Sendable {
+    enum Kind: Hashable, Sendable {
         case conversation
         case review(Review.State)
         /// `line` is nil when GitHub knows no line, also not the one the comment was first made on.
         case code(file: String, line: Int?, isResolved: Bool, isOutdated: Bool)
     }
 
-    public var kind: Kind
-    public var author: Actor
+    var kind: Kind
+    var author: Actor
     /// The whole text, not clipped.
-    public var body: String
-    public var createdAt: Date
-    public var url: URL
+    var body: String
+    var createdAt: Date
+    var url: URL
 
-    public var id: URL { url }
+    var id: URL { url }
 
-    public init(kind: Kind, author: Actor, body: String, createdAt: Date, url: URL) {
+    init(kind: Kind, author: Actor, body: String, createdAt: Date, url: URL) {
         self.kind = kind
         self.author = author
         self.body = body
@@ -36,7 +36,7 @@ public struct PRComment: Identifiable, Hashable, Sendable {
 /// The comments of the PRs the person looks at, read once for each version of a PR.
 @MainActor @Observable
 public final class CommentsStore {
-    public enum State: Equatable, Sendable { case loading, loaded([PRComment]), failed(String) }
+    enum State: Equatable, Sendable { case loading, loaded([PRComment]), failed(String) }
 
     private struct Entry {
         var state: State
@@ -51,25 +51,28 @@ public final class CommentsStore {
 
     @ObservationIgnored private let client: GitHubClient
 
-    public init(client: GitHubClient) {
+    /// Reads GitHub through the `gh` of this Mac.
+    public convenience init() { self.init(client: .live) }
+
+    init(client: GitHubClient) {
         self.client = client
     }
 
     /// A PR that changed keeps the comments of its last version until the new ones arrive.
-    public func state(of pr: PullRequest) -> State {
+    func state(of pr: PullRequest) -> State {
         entries[pr.id]?.state ?? .loading
     }
 
     /// Reads the comments unless this version of the PR has them already. A read that runs is
     /// waited for first: it may be of an older version.
-    public func load(_ pr: PullRequest) async {
+    func load(_ pr: PullRequest) async {
         if let read = running[pr.id] { await read.value }
         guard entries[pr.id]?.version != pr.lastChangeAt else { return }
         await read(pr)
     }
 
     /// Reads the comments again, as after a failure. A read that runs already is as fresh.
-    public func reload(_ pr: PullRequest) async {
+    func reload(_ pr: PullRequest) async {
         if let read = running[pr.id] {
             await read.value
         } else {
@@ -78,7 +81,7 @@ public final class CommentsStore {
     }
 
     /// Reads the comments now, for a prompt that must have the latest ones.
-    public func fresh(_ pr: PullRequest) async throws -> [PRComment] {
+    func fresh(_ pr: PullRequest) async throws -> [PRComment] {
         let comments = try await client.comments(of: pr)
         entries[pr.id] = Entry(state: .loaded(comments), version: pr.lastChangeAt)
         return comments

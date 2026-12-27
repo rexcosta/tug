@@ -1,6 +1,7 @@
 import Foundation
 import Testing
-@testable import DashboardCore
+import TestSupport
+@testable import GitHubFeature
 
 private let noon = at("2026-10-23T12:00:00Z")
 

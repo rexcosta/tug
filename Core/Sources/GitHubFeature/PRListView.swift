@@ -1,10 +1,9 @@
-import ActionsFeature
-import DashboardCore
-import RemindersFeature
+import Shared
 import SwiftUI
 
 struct PRListView: View {
     @Environment(DashboardStore.self) private var store
+    let others: OtherFeatures
 
     var body: some View {
         @Bindable var store = store
@@ -41,18 +40,17 @@ struct PRListView: View {
     }
 
     private func rows(_ prs: [PullRequest], _ snapshot: Snapshot) -> some View {
-        ForEach(prs) { PRRow(pr: $0, role: $0.role(of: snapshot.viewer), now: snapshot.fetchedAt) }
+        ForEach(prs) { PRRow(pr: $0, role: $0.role(of: snapshot.viewer), now: snapshot.fetchedAt, others: others) }
     }
 }
 
 private struct PRRow: View {
     @Environment(\.openURL) private var openURL
-    @Environment(ReminderStore.self) private var reminders
     @Environment(CommentsStore.self) private var comments
-    @Environment(ActionRunner.self) private var runner
     let pr: PullRequest
     let role: Role?
     let now: Date
+    let others: OtherFeatures
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -61,7 +59,7 @@ private struct PRRow: View {
                     .fontWeight(.medium)
                     .lineLimit(2)
                 Spacer(minLength: 4)
-                ReminderMark(reminders: reminders, id: pr.id)
+                ReminderMark(reminders: others.reminders, id: pr.id)
                 if let role { RoleTag(role: role) }
             }
             HStack(spacing: 8) {
@@ -77,8 +75,8 @@ private struct PRRow: View {
         .padding(.vertical, 4)
         .contextMenu {
             Button("Open in Browser") { openURL(pr.url) }
-            RemindMenu(reminders: reminders, subject: ReminderSubject(pr))
-            Menu("Run Action") { RunActionItems(target: .branch(pr, comments: comments), actions: runner) }
+            RemindMenu(reminders: others.reminders, subject: ReminderSubject(pr))
+            Menu("Run Action") { RunActionItems(target: .branch(pr, comments: comments), actions: others.actions) }
         }
     }
 }
