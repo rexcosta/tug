@@ -1,3 +1,4 @@
+import ActionsFeature
 import CleanupFeature
 import DashboardCore
 import EmulatorsFeature
@@ -17,7 +18,6 @@ struct TugApp: App {
             ))
                 .environment(delegate.dashboard)
                 .environment(delegate.reminders)
-                .environment(delegate.claude)
                 .environment(delegate.runner)
                 .environment(delegate.comments)
                 .environment(delegate.news)
@@ -41,10 +41,9 @@ struct TugApp: App {
             EmulatorCommands()
         }
 
-        Window("Actions", id: "actions") {
-            ActionsWindow()
-                .environment(delegate.actions)
-                .environment(delegate.claude)
+        Window("Actions", id: ActionsWindow.id) {
+            ActionsWindow(actions: delegate.actions, claude: delegate.claude)
+                .attachesWindowOpener()
                 .environment(delegate.windows)
                 // The five kinds of actions need this width, or a name breaks.
                 .frame(minWidth: 740, minHeight: 420)
@@ -65,7 +64,6 @@ struct TugApp: App {
                 .environment(delegate.news)
                 .environment(delegate.reminders)
                 .environment(delegate.notes)
-                .environment(delegate.claude)
                 .environment(delegate.runner)
                 .environment(delegate.windows)
                 .frame(minWidth: 640, minHeight: 400)
@@ -93,7 +91,6 @@ struct TugApp: App {
                 .environment(delegate.jira)
                 .environment(delegate.reminders)
                 .environment(delegate.notes)
-                .environment(delegate.claude)
                 .environment(delegate.runner)
                 .environment(delegate.windows)
                 .frame(minWidth: 720, minHeight: 440)

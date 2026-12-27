@@ -12,7 +12,7 @@ public enum TerminalScript {
 
     /// Writes the prompt and the script into a new folder in `parent`, readable by the person
     /// only, and returns the script.
-    public static func write(prompt: String, folder: URL, claude: String, in parent: URL) throws -> URL {
+    static func write(prompt: String, folder: URL, claude: String, in parent: URL) throws -> URL {
         let fileManager = FileManager.default
         try fileManager.createDirectory(at: parent, withIntermediateDirectories: true)
         let runFolder = parent.appending(path: UUID().uuidString, directoryHint: .isDirectory)

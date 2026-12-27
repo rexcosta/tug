@@ -1,5 +1,7 @@
 import Testing
-@testable import DashboardCore
+import Shared
+import TestSupport
+@testable import ActionsFeature
 
 @Suite struct PromptTests {
     @Test func eachVariableIsFilledIn() {

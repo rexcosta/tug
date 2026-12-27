@@ -1,6 +1,8 @@
 import Foundation
 import Testing
-@testable import DashboardCore
+import Shared
+import TestSupport
+@testable import ActionsFeature
 
 @MainActor @Suite struct ActionStoreTests {
     private let defaults = MemoryDefaults()

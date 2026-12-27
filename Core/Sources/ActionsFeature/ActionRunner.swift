@@ -1,11 +1,12 @@
 import AppKit
-import DashboardCore
+import GHWrapper
 import Observation
+import Shared
 
 /// Runs an action: finds `claude` and the folder for the action, fills the prompt in, and opens
 /// Terminal on a script that starts Claude Code with it.
 @MainActor @Observable
-final class ActionRunner: ActionRunning {
+public final class ActionRunner: ActionRunning {
     /// No `claude` was found: the install message shows.
     var needsClaude = false
     /// Why the last run stopped.
@@ -14,27 +15,43 @@ final class ActionRunner: ActionRunning {
     private(set) var kind: Action.Kind?
 
     @ObservationIgnored private let actions: ActionStore
-    @ObservationIgnored private let claude: ClaudeStatus
+    @ObservationIgnored let claude: ClaudeStatus
     @ObservationIgnored private let folders: FolderLinks
+    @ObservationIgnored private let scripts: URL
+    @ObservationIgnored private let open: (URL) async throws -> Void
     @ObservationIgnored private let showWindow: () -> Void
 
-    init(actions: ActionStore, claude: ClaudeStatus, folders: FolderLinks, showWindow: @escaping () -> Void) {
+    /// `showWindow` opens the Actions window, for a new action.
+    public convenience init(actions: ActionStore, claude: ClaudeStatus, showWindow: @escaping () -> Void) {
+        self.init(
+            actions: actions, claude: claude, folders: FolderLinks(), scripts: TerminalScript.parent, open: TerminalLauncher.open,
+            showWindow: showWindow
+        )
+    }
+
+    /// The scripts go into a folder of their own in `scripts`, and `open` runs one.
+    init(
+        actions: ActionStore, claude: ClaudeStatus, folders: FolderLinks, scripts: URL, open: @escaping (URL) async throws -> Void,
+        showWindow: @escaping () -> Void
+    ) {
         self.actions = actions
         self.claude = claude
         self.folders = folders
+        self.scripts = scripts
+        self.open = open
         self.showWindow = showWindow
     }
 
-    func actions(of kind: Action.Kind) -> [Action] { actions.actions(of: kind) }
+    public func actions(of kind: Action.Kind) -> [Action] { actions.actions(of: kind) }
 
-    func newAction(of kind: Action.Kind) {
+    public func newAction(of kind: Action.Kind) {
         actions.add(kind)
         showWindow()
     }
 
     /// Runs at once, with no confirmation: Terminal shows everything, and Claude asks before it
     /// changes anything.
-    func run(_ action: Action, on target: ActionTarget) async {
+    public func run(_ action: Action, on target: ActionTarget) async {
         guard action.kind == target.kind else { return }
 
         await claude.checkIfMissing()
@@ -59,8 +76,8 @@ final class ActionRunner: ActionRunning {
 
         let prompt = Prompt.fill(action.prompt, kind: action.kind, values: values)
         do {
-            let script = try TerminalScript.write(prompt: prompt, folder: folder, claude: claudePath, in: TerminalScript.parent)
-            try await TerminalLauncher.open(script)
+            let script = try TerminalScript.write(prompt: prompt, folder: folder, claude: claudePath, in: scripts)
+            try await open(script)
         } catch {
             kind = target.kind
             failure = "Can’t open Terminal: \(error.localizedDescription)"
@@ -70,7 +87,7 @@ final class ActionRunner: ActionRunning {
     /// Asks for the person's copy of a repository, or for any folder for news or a Jira project, and links it.
     /// Nil when the person cancels.
     @discardableResult
-    func chooseFolder(for place: ActionFolder) async -> URL? {
+    public func chooseFolder(for place: ActionFolder) async -> URL? {
         while true {
             let panel = NSOpenPanel()
             panel.canChooseDirectories = true

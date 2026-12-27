@@ -1,3 +1,4 @@
+import ActionsFeature
 import AppKit
 import CleanupFeature
 import DashboardCore
@@ -15,10 +16,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if subject.window != .dashboard { windows.open(subject.window.rawValue) }
     }
     let actions = ActionStore()
-    let claude = ClaudeStatus(locator: .live)
-    let folders = FolderLinks()
+    let claude = ClaudeStatus()
     let comments = CommentsStore(client: .live)
-    lazy var runner = ActionRunner(actions: actions, claude: claude, folders: folders, showWindow: { [windows] in windows.open("actions") })
+    lazy var runner = ActionRunner(actions: actions, claude: claude, showWindow: { [windows] in windows.open(ActionsWindow.id) })
     /// A deleted note takes its reminders with it.
     lazy var notes = NoteStore(folder: NoteStore.defaultFolder, onDelete: { [reminders] ids in
         Task { await reminders.removeAll(of: Set(ids.map(ReminderSubject.id(ofNote:)))) }

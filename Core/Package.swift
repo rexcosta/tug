@@ -5,7 +5,7 @@ let package = Package(
     name: "DashboardCore",
     platforms: [.macOS(.v14)],
     products: [.library(name: "DashboardCore", targets: [
-        "DashboardCore", "CleanupFeature", "EmulatorsFeature", "FirebaseFeature", "NotesFeature", "RemindersFeature", "Shared",
+        "DashboardCore", "ActionsFeature", "CleanupFeature", "EmulatorsFeature", "FirebaseFeature", "NotesFeature", "RemindersFeature", "Shared",
     ])],
     dependencies: [
         .package(url: "https://github.com/rexcosta/gh-wrapper.git", from: "1.0.0"),
@@ -17,6 +17,7 @@ let package = Package(
     ],
     targets: [
         .target(name: "Shared"),
+        .target(name: "ActionsFeature", dependencies: ["Shared", .product(name: "GHWrapper", package: "gh-wrapper")]),
         .target(name: "CleanupFeature", dependencies: ["Shared", .product(name: "DevSweepKit", package: "dev-sweep")]),
         .target(name: "EmulatorsFeature", dependencies: [
             "Shared",
@@ -35,6 +36,9 @@ let package = Package(
         ]),
         .target(name: "TestSupport", path: "Tests/TestSupport"),
         .testTarget(name: "SharedTests", dependencies: ["Shared", "TestSupport"]),
+        .testTarget(name: "ActionsFeatureTests", dependencies: [
+            "ActionsFeature", "Shared", "TestSupport", .product(name: "GHWrapper", package: "gh-wrapper"),
+        ]),
         .testTarget(name: "CleanupFeatureTests", dependencies: [
             "CleanupFeature", "Shared", "TestSupport", .product(name: "DevSweepKit", package: "dev-sweep"),
         ]),

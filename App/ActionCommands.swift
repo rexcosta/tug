@@ -1,3 +1,4 @@
+import ActionsFeature
 import DashboardCore
 import SwiftUI
 
@@ -10,7 +11,7 @@ struct ActionCommands: Commands {
 
     var body: some Commands {
         CommandMenu("Actions") {
-            Button("Show Actions") { openWindow(id: "actions") }
+            Button("Show Actions") { openWindow(id: ActionsWindow.id) }
                 .keyboardShortcut("a", modifiers: [.command, .shift])
             Divider()
             Menu("Run on This Repository") {

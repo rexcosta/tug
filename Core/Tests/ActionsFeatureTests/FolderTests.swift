@@ -1,6 +1,9 @@
 import Foundation
+import GHWrapper
 import Testing
-@testable import DashboardCore
+import Shared
+import TestSupport
+@testable import ActionsFeature
 
 @MainActor @Suite struct FolderLinkTests {
     private final class Disk: @unchecked Sendable {

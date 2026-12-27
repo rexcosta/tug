@@ -1,13 +1,13 @@
-import Foundation
+import Shared
 
 /// Something in a prompt that the app will not fill in.
-public enum PromptWarning: Hashable, Sendable {
+enum PromptWarning: Hashable, Sendable {
     /// A word in braces that is no variable: `{reop}`.
     case unknown(String)
     /// A variable that actions of this kind don't have: `{comment}` in a branch action.
     case otherKind(Variable, Action.Kind)
 
-    public var message: String {
+    var message: String {
         switch self {
         case .unknown(let name): "{\(name)} is not a variable."
         // Jira is a name.
@@ -17,11 +17,11 @@ public enum PromptWarning: Hashable, Sendable {
 }
 
 /// Fills the variables of a prompt in.
-public enum Prompt {
+enum Prompt {
     /// Puts each variable of the kind in place, once: a value is never read for variables again,
     /// so text from GitHub, Jira or a website, such as `{repo}` in a comment, stays as written. A variable without a
     /// value becomes empty; all other text in braces stays.
-    public static func fill(_ prompt: String, kind: Action.Kind, values: [Variable: String]) -> String {
+    static func fill(_ prompt: String, kind: Action.Kind, values: [Variable: String]) -> String {
         let available = Set(Variable.available(for: kind))
 
         return prompt.replacing(placeholder) { match in
@@ -33,7 +33,7 @@ public enum Prompt {
     }
 
     /// Each problem once, in the order of its first use.
-    public static func warnings(in prompt: String, kind: Action.Kind) -> [PromptWarning] {
+    static func warnings(in prompt: String, kind: Action.Kind) -> [PromptWarning] {
         var warnings: [PromptWarning] = []
 
         for match in prompt.matches(of: placeholder) {
@@ -51,7 +51,7 @@ public enum Prompt {
     }
 
     /// The variables that the prompt has, also those that its kind of action doesn't.
-    public static func variables(in prompt: String) -> Set<Variable> {
+    static func variables(in prompt: String) -> Set<Variable> {
         Set(prompt.matches(of: placeholder).compactMap { Variable(rawValue: String($0.output.1)) })
     }
 

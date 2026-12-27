@@ -1,10 +1,11 @@
 import Foundation
 import GHWrapper
 import Observation
+import Shared
 
 /// The folders where actions open Terminal: the person's own copy of each repository, one for news, and one for each Jira project.
 @MainActor @Observable
-public final class FolderLinks {
+final class FolderLinks {
     private enum Key {
         static let links = "actionFolders"
         static let last = "lastActionFolder"
@@ -18,7 +19,7 @@ public final class FolderLinks {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let folderExists: (String) -> Bool
 
-    public init(
+    init(
         defaults: UserDefaults = .standard,
         folderExists: @escaping (String) -> Bool = { path in
             var isFolder: ObjCBool = false
@@ -32,24 +33,24 @@ public final class FolderLinks {
     }
 
     /// Nil also when the folder was moved or deleted, so that the person is asked again.
-    public func folder(for place: ActionFolder) -> URL? {
+    func folder(for place: ActionFolder) -> URL? {
         guard let path = links[Self.key(place)], folderExists(path) else { return nil }
         return URL(filePath: path, directoryHint: .isDirectory)
     }
 
-    public func link(_ folder: URL, for place: ActionFolder) {
+    func link(_ folder: URL, for place: ActionFolder) {
         links[Self.key(place)] = folder.path
         last = folder.path
         save()
     }
 
-    public func forget(_ place: ActionFolder) {
+    func forget(_ place: ActionFolder) {
         links[Self.key(place)] = nil
         save()
     }
 
     /// Where the folder panel opens: next to the folder linked last.
-    public var startFolder: URL? {
+    var startFolder: URL? {
         last.map { URL(filePath: $0, directoryHint: .isDirectory).deletingLastPathComponent() }
     }
 
@@ -68,9 +69,9 @@ public final class FolderLinks {
 }
 
 /// Whether a folder holds a copy of a repository, as its git remotes tell.
-public enum GitRemotes {
+enum GitRemotes {
     /// What `git remote -v` prints for the folder, or nil when git can't tell.
-    public static func read(_ folder: URL, runner: any CommandRunner, git: String) async -> String? {
+    static func read(_ folder: URL, runner: any CommandRunner, git: String) async -> String? {
         guard let result = try? await runner.run(git, ["-C", folder.path, "remote", "-v"], timeout: 10), result.exitCode == 0 else {
             return nil
         }
@@ -78,7 +79,7 @@ public enum GitRemotes {
     }
 
     /// Whether one of the remotes points to the repository at `repositoryURL`.
-    public static func matches(_ remotes: String, repositoryURL: URL) -> Bool {
+    static func matches(_ remotes: String, repositoryURL: URL) -> Bool {
         guard let wanted = place(of: repositoryURL.absoluteString) else { return false }
 
         return remotes.split(whereSeparator: \.isNewline).contains { line in
@@ -88,7 +89,7 @@ public enum GitRemotes {
     }
 
     /// The first `git` on the PATH, then where Homebrew puts it, then the one of macOS.
-    public static func locateGit(path: String, isExecutable: (String) -> Bool) -> String {
+    static func locateGit(path: String, isExecutable: (String) -> Bool) -> String {
         let folders = path.split(separator: ":").map(String.init) + ["/opt/homebrew/bin", "/usr/local/bin"]
         return folders.map { "\($0)/git" }.first(where: isExecutable) ?? "/usr/bin/git"
     }

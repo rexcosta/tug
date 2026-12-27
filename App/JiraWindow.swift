@@ -1,3 +1,4 @@
+import ActionsFeature
 import AppKit
 import DashboardCore
 import NotesFeature

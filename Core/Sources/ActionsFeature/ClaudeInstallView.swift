@@ -1,5 +1,5 @@
 import AppKit
-import DashboardCore
+import Shared
 import SwiftUI
 
 /// Says that actions need Claude Code, and how to install it: in the Actions window, and in a

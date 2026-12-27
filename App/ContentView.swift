@@ -1,3 +1,4 @@
+import ActionsFeature
 import CleanupFeature
 import DashboardCore
 import EmulatorsFeature
@@ -108,7 +109,7 @@ private struct DashboardView: View {
             }
             ToolbarItem(placement: .primaryAction) { EmulatorsButton(emulators: emulators) }
             ToolbarItem(placement: .primaryAction) {
-                Button { openWindow(id: "actions") } label: {
+                Button { openWindow(id: ActionsWindow.id) } label: {
                     Label("Actions", systemImage: "terminal")
                 }
                 .help("Actions (⇧⌘A)")

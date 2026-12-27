@@ -1,6 +1,9 @@
 import Foundation
+import GHWrapper
 import Testing
-@testable import DashboardCore
+import Shared
+import TestSupport
+@testable import ActionsFeature
 
 private func permissions(_ url: URL) throws -> Int {
     try (FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? NSNumber)?.intValue ?? -1
