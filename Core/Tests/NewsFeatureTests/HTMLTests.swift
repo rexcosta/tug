@@ -1,5 +1,5 @@
 import Testing
-@testable import DashboardCore
+@testable import NewsFeature
 
 @Suite struct HTMLTests {
     @Test(arguments: [

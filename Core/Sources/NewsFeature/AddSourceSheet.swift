@@ -1,4 +1,3 @@
-import DashboardCore
 import SwiftUI
 
 /// Asks for the address of a website or of its feed, and then for one of its feeds when the website has several.

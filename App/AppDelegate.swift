@@ -4,6 +4,7 @@ import CleanupFeature
 import DashboardCore
 import EmulatorsFeature
 import FirebaseFeature
+import NewsFeature
 import NotesFeature
 import RemindersFeature
 import UserNotifications
@@ -23,7 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     lazy var notes = NoteStore(folder: NoteStore.defaultFolder, onDelete: { [reminders] ids in
         Task { await reminders.removeAll(of: Set(ids.map(ReminderSubject.id(ofNote:)))) }
     }, showWindow: { [windows] in windows.open(NotesWindow.id) })
-    let news = NewsStore(client: .live)
+    let news = NewsStore()
     let cleanup = CleanupStore()
     let firebase = FirebaseStore()
     let jira = JiraStore()
@@ -89,7 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             notes.reveal(note, name: subject.name)
             windows.open(NotesWindow.id)
         case .news(let item):
-            if let page = subject.url { news.open(page, of: item.id) }
+            if let page = subject.url { news.open(page, of: item) }
         case .jira:
             jira.show(subject)
             windows.open(AppWindow.jira.rawValue)

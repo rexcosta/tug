@@ -1,6 +1,7 @@
 import Foundation
 import Testing
-@testable import DashboardCore
+import TestSupport
+@testable import NewsFeature
 
 /// The times that the loop waited.
 @MainActor private final class Waits { var all: [Duration] = [] }

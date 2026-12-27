@@ -1,5 +1,7 @@
+import Shared
+
 extension ActionTarget {
-    public static func news(_ item: NewsItem) -> ActionTarget {
+    static func news(_ item: NewsItem) -> ActionTarget {
         ActionTarget(kind: .news, folder: .news) { _ in
             [
                 .newsTitle: item.title, .newsURL: item.page.absoluteString, .newsSource: item.source,

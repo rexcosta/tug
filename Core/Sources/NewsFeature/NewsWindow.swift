@@ -1,18 +1,25 @@
 import AppKit
-import DashboardCore
+import Shared
 import SwiftUI
 
 /// The news of the person: their sources, and the items of the selected one. It needs no GitHub, so it works while the dashboard
 /// shows the setup steps.
-struct NewsWindow: View {
-    static let id = "news"
+public struct NewsWindow: View {
+    public static let id = "news"
 
     let news: NewsStore
     let reminders: any Reminding
     let notes: any NoteTaking
     let actions: any ActionRunning
 
-    var body: some View {
+    public init(news: NewsStore, reminders: any Reminding, notes: any NoteTaking, actions: any ActionRunning) {
+        self.news = news
+        self.reminders = reminders
+        self.notes = notes
+        self.actions = actions
+    }
+
+    public var body: some View {
         @Bindable var news = news
 
         NavigationSplitView {
@@ -199,6 +206,7 @@ private struct NewsRow: View {
     private var detail: String { item.date.map { "\(item.source) · \(ago($0, now: now))" } ?? item.source }
 }
 
+/// The context menu of an item.
 struct NewsItemMenu: View {
     let item: NewsItem
     let news: NewsStore
@@ -224,6 +232,9 @@ struct NewsItemMenu: View {
 }
 
 extension NewsStore {
+    /// The same for the item of a reminder, which may have left its feed.
+    public func open(_ page: URL, of item: ReminderSubject.News) { open(page, of: item.id) }
+
     /// Opens the page of an item in the browser. The item then counts as read.
     func open(_ page: URL, of id: NewsItem.ID) {
         NSWorkspace.shared.open(page)
@@ -234,11 +245,13 @@ extension NewsStore {
 // MARK: - The main window
 
 /// News in the toolbar of the main window, with the number of unread items.
-struct NewsButton: View {
+public struct NewsButton: View {
     @Environment(\.openWindow) private var openWindow
     let news: NewsStore
 
-    var body: some View {
+    public init(news: NewsStore) { self.news = news }
+
+    public var body: some View {
         let unread = news.unreadCount(in: .all)
 
         Button { openWindow(id: NewsWindow.id) } label: {

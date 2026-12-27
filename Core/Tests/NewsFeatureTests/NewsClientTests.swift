@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import DashboardCore
+@testable import NewsFeature
 
 @Suite struct NewsClientTests {
     private let web = FakeWeb()

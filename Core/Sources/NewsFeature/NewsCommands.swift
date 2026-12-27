@@ -1,13 +1,18 @@
-import DashboardCore
+import Shared
 import SwiftUI
 
 /// The News menu of the menu bar.
-struct NewsCommands: Commands {
+public struct NewsCommands: Commands {
     @Environment(\.openWindow) private var openWindow
     let news: NewsStore
     let actions: any ActionRunning
 
-    var body: some Commands {
+    public init(news: NewsStore, actions: any ActionRunning) {
+        self.news = news
+        self.actions = actions
+    }
+
+    public var body: some Commands {
         CommandMenu("News") {
             Button("Show News") { openWindow(id: NewsWindow.id) }
                 .keyboardShortcut("n", modifiers: [.command, .option])

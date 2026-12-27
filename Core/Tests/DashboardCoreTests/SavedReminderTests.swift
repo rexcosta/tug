@@ -3,7 +3,6 @@ import Testing
 @testable import DashboardCore
 
 private let noteID = UUID(uuidString: "6F9619FF-8B86-D011-B42D-00C04FC964FF")!
-private let item = NewsItem(id: .init(feed: feedURL, item: "7"), source: "Example", title: "Item 7", page: URL(string: "https://example.com/7")!, date: nil, text: "")
 
 /// What the preferences hold, and what a notification that waits in macOS holds. If this changes, people lose their reminders.
 @Suite struct SavedReminderTests {
@@ -13,10 +12,6 @@ private let item = NewsItem(id: .init(feed: feedURL, item: "7"), source: "Exampl
         (
             ReminderSubject(note: noteID, title: "Release checklist"),
             #"{"note":"6F9619FF-8B86-D011-B42D-00C04FC964FF","owner":"","repo":"","title":"Release checklist"}"#
-        ),
-        (
-            ReminderSubject(item),
-            #"{"news":{"feed":"https://example.com/feed","item":"7","source":"Example"},"owner":"","repo":"","title":"Item 7","url":"https://example.com/7"}"#
         ),
         (
             ReminderSubject(workItem()),

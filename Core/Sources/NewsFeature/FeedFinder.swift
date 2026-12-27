@@ -1,12 +1,13 @@
 import Foundation
+import Shared
 
 /// A feed that a web page announces.
-public struct FoundFeed: Hashable, Identifiable, Sendable {
+struct FoundFeed: Hashable, Identifiable, Sendable {
     /// Many websites give their feeds none.
-    public var title: String?
-    public var url: URL
+    var title: String?
+    var url: URL
 
-    public var id: URL { url }
+    var id: URL { url }
 }
 
 /// Gets from what the person pastes to the address of a feed.

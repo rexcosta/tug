@@ -1,5 +1,6 @@
 import Foundation
-@testable import DashboardCore
+import TestSupport
+@testable import NewsFeature
 
 let feedURL = URL(string: "https://example.com/feed")!
 
@@ -31,4 +32,12 @@ func atom(_ entries: String, title: String = "Example") -> Data {
         <?xml version="1.0" encoding="UTF-8"?>
         <feed xmlns="http://www.w3.org/2005/Atom"><title>\(title)</title><link href="https://example.com/"/>\(entries)</feed>
         """.utf8)
+}
+
+/// The item 7 of that feed.
+func newsItem(_ text: String = "") -> NewsItem {
+    NewsItem(
+        id: .init(feed: feedURL, item: "7"), source: "Example", title: "Item 7",
+        page: URL(string: "https://example.com/7")!, date: nil, text: text
+    )
 }

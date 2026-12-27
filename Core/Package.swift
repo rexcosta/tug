@@ -5,7 +5,8 @@ let package = Package(
     name: "DashboardCore",
     platforms: [.macOS(.v14)],
     products: [.library(name: "DashboardCore", targets: [
-        "DashboardCore", "ActionsFeature", "CleanupFeature", "EmulatorsFeature", "FirebaseFeature", "NotesFeature", "RemindersFeature", "Shared",
+        "DashboardCore", "ActionsFeature", "CleanupFeature", "EmulatorsFeature", "FirebaseFeature", "NewsFeature", "NotesFeature",
+        "RemindersFeature", "Shared",
     ])],
     dependencies: [
         .package(url: "https://github.com/rexcosta/gh-wrapper.git", from: "1.0.0"),
@@ -25,13 +26,14 @@ let package = Package(
             .product(name: "SimulatorWrapper", package: "mobile-emulators"),
         ]),
         .target(name: "FirebaseFeature", dependencies: ["Shared", .product(name: "FirebaseWrapper", package: "firebase-wrapper")]),
+        .target(name: "NewsFeature", dependencies: [
+            "Shared", .product(name: "RSSFeed", package: "feed-readers"), .product(name: "AtomFeed", package: "feed-readers"),
+        ]),
         .target(name: "NotesFeature", dependencies: ["Shared"]),
         .target(name: "RemindersFeature", dependencies: ["Shared"]),
         .target(name: "DashboardCore", dependencies: [
             "Shared",
             .product(name: "GHWrapper", package: "gh-wrapper"),
-            .product(name: "RSSFeed", package: "feed-readers"),
-            .product(name: "AtomFeed", package: "feed-readers"),
             .product(name: "JiraWrapper", package: "jira-wrapper"),
         ]),
         .target(name: "TestSupport", path: "Tests/TestSupport"),
@@ -48,6 +50,7 @@ let package = Package(
             .product(name: "SimulatorWrapper", package: "mobile-emulators"),
         ]),
         .testTarget(name: "FirebaseFeatureTests", dependencies: ["FirebaseFeature", "Shared", "TestSupport"]),
+        .testTarget(name: "NewsFeatureTests", dependencies: ["NewsFeature", "Shared", "TestSupport"]),
         .testTarget(name: "NotesFeatureTests", dependencies: ["NotesFeature", "Shared", "TestSupport"]),
         .testTarget(name: "RemindersFeatureTests", dependencies: ["RemindersFeature", "Shared", "TestSupport"]),
         .testTarget(name: "DashboardCoreTests", dependencies: ["DashboardCore", "TestSupport"]),

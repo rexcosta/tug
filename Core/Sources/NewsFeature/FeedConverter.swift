@@ -1,6 +1,7 @@
 import AtomFeed
 import Foundation
 import RSSFeed
+import Shared
 
 // The readers RSSFeed and AtomFeed each have their own types, with the same names. Only this file knows them.
 

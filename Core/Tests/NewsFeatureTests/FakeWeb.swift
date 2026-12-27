@@ -1,5 +1,5 @@
 import Foundation
-@testable import DashboardCore
+@testable import NewsFeature
 
 /// Answers in place of websites, by address, and records what was asked. An address without an answer is no website.
 final class FakeWeb: WebFetcher, @unchecked Sendable {

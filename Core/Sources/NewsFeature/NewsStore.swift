@@ -6,9 +6,9 @@ import Observation
 @MainActor @Observable
 public final class NewsStore {
     /// What the list of sources has selected.
-    public enum Selection: Hashable, Sendable { case all, source(NewsSource.ID) }
+    enum Selection: Hashable, Sendable { case all, source(NewsSource.ID) }
     /// What came of an address, or of a feed that the person chose from several.
-    public enum Added: Equatable, Sendable { case source, choices([FoundFeed]), failed(String) }
+    enum Added: Equatable, Sendable { case source, choices([FoundFeed]), failed(String) }
 
     private enum Key {
         static let sources = "newsSources"
@@ -33,10 +33,10 @@ public final class NewsStore {
     private static let mostIDsThatLeft = 500
 
     /// From A to Z.
-    public private(set) var sources: [NewsSource]
-    public var selection = Selection.all
+    private(set) var sources: [NewsSource]
+    var selection = Selection.all
     /// Whether the sheet that adds a source is open. The menu bar opens it too.
-    public var isAdding = false
+    var isAdding = false
 
     private var contents: [NewsSource.ID: Content] = [:]
     private var refreshTask: Task<Void, Never>?
@@ -44,7 +44,10 @@ public final class NewsStore {
     @ObservationIgnored private let client: NewsClient
     @ObservationIgnored private let defaults: UserDefaults
 
-    public init(client: NewsClient, defaults: UserDefaults = .standard) {
+    /// The sources that this Mac has saved.
+    public convenience init() { self.init(client: .live, defaults: .standard) }
+
+    init(client: NewsClient, defaults: UserDefaults) {
         self.client = client
         self.defaults = defaults
         sources = defaults.data(forKey: Key.sources).flatMap { try? JSONDecoder().decode([NewsSource].self, from: $0) } ?? []
@@ -53,21 +56,21 @@ public final class NewsStore {
     // MARK: What shows
 
     /// The items of the selection, the newest first.
-    public var shown: [NewsItem] {
+    var shown: [NewsItem] {
         switch selection {
         case .all: sources.flatMap { contents[$0.id]?.items ?? [] }.newestFirst
         case .source(let id): contents[id]?.items ?? []
         }
     }
 
-    public var isRefreshing: Bool { refreshTask != nil }
+    var isRefreshing: Bool { refreshTask != nil }
 
     /// Why the last reading of the source failed, for the person.
-    public func problem(of id: NewsSource.ID) -> String? { contents[id]?.problem?.message }
+    func problem(of id: NewsSource.ID) -> String? { contents[id]?.problem?.message }
 
-    public func unreadCount(in selection: Selection) -> Int { ids(in: selection).reduce(0) { $0 + (contents[$1]?.unread.count ?? 0) } }
+    func unreadCount(in selection: Selection) -> Int { ids(in: selection).reduce(0) { $0 + (contents[$1]?.unread.count ?? 0) } }
 
-    public func isUnread(_ id: NewsItem.ID) -> Bool { contents[id.feed]?.unread.contains(id.item) == true }
+    func isUnread(_ id: NewsItem.ID) -> Bool { contents[id.feed]?.unread.contains(id.item) == true }
 
     private func ids(in selection: Selection) -> [NewsSource.ID] {
         switch selection {
@@ -79,7 +82,7 @@ public final class NewsStore {
     // MARK: Read and unread
 
     /// Also for an item that left its feed, or that Tug hasn't read yet: a reminder about it can open it.
-    public func setRead(_ isRead: Bool, _ id: NewsItem.ID) {
+    func setRead(_ isRead: Bool, _ id: NewsItem.ID) {
         guard sources.contains(where: { $0.id == id.feed }) else { return }
         let others = readIDs(of: id.feed).filter { $0 != id.item }
         if isRead {
@@ -90,7 +93,7 @@ public final class NewsStore {
         save(isRead ? [id.item] + others : others, of: id.feed)
     }
 
-    public func markAllAsRead(in selection: Selection) {
+    func markAllAsRead(in selection: Selection) {
         for id in ids(in: selection) {
             guard let content = contents[id], !content.unread.isEmpty else { continue }
             contents[id]?.unread = []
@@ -107,12 +110,12 @@ public final class NewsStore {
 
     /// Adds the source at an address: a feed, or a website that announces one. All its items count as read, so that only what comes
     /// later is new. When the task is cancelled, nothing is added.
-    public func add(_ address: String) async -> Added {
+    func add(_ address: String) async -> Added {
         do throws(NewsError) { return add(try await client.find(address)) } catch { return .failed(error.message) }
     }
 
     /// Adds the feed that the person chose from several.
-    public func add(_ feed: FoundFeed) async -> Added {
+    func add(_ feed: FoundFeed) async -> Added {
         do throws(NewsError) {
             guard case .changed(let news, let version) = try await client.read(feed.url) else { throw .notAFeed }
             return add(.source(NewsSource(feed: feed.url, name: news.name), news, version))
@@ -138,7 +141,7 @@ public final class NewsStore {
         }
     }
 
-    public func remove(_ id: NewsSource.ID) {
+    func remove(_ id: NewsSource.ID) {
         sources.removeAll { $0.id == id }
         contents[id] = nil
         defaults.set(nil as Any?, forKey: Key.read(id))
