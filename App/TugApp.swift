@@ -33,7 +33,7 @@ struct TugApp: App {
                 Divider()
             }
             ReminderCommands(dashboard: delegate.dashboard, reminders: delegate.reminders)
-            ActionCommands(dashboard: delegate.dashboard, actions: delegate.actions, runner: delegate.runner)
+            ActionCommands(dashboard: delegate.dashboard, comments: delegate.comments, actions: delegate.actions, runner: delegate.runner)
             NoteCommands(notes: delegate.notes, exporter: delegate.exporter)
             NewsCommands(news: delegate.news, runner: delegate.runner)
             CleanupCommands()

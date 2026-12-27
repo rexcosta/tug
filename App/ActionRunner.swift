@@ -10,19 +10,15 @@ final class ActionRunner {
     var needsClaude = false
     /// Why the last run stopped.
     var failure: String?
-    /// Where the two above show: the window of the action that they are about.
-    private(set) var window = AppWindow.dashboard
+    /// What the two above are about, so that they show in the right window.
+    private(set) var kind: Action.Kind?
 
     @ObservationIgnored private let claude: ClaudeStatus
     @ObservationIgnored private let folders: FolderLinks
-    @ObservationIgnored private let comments: CommentsStore
-    @ObservationIgnored private let jira: JiraStore
 
-    init(claude: ClaudeStatus, folders: FolderLinks, comments: CommentsStore, jira: JiraStore) {
+    init(claude: ClaudeStatus, folders: FolderLinks) {
         self.claude = claude
         self.folders = folders
-        self.comments = comments
-        self.jira = jira
     }
 
     /// Runs at once, with no confirmation: Terminal shows everything, and Claude asks before it
@@ -32,7 +28,7 @@ final class ActionRunner {
 
         await claude.checkIfMissing()
         guard let claudePath = claude.path else {
-            window = target.window
+            kind = target.kind
             needsClaude = true
             return
         }
@@ -41,36 +37,21 @@ final class ActionRunner {
         if folder == nil { folder = await chooseFolder(for: target.folder) }
         guard let folder else { return }
 
-        // Read just before Terminal opens, so the prompt has the latest ones.
-        var prComments: [PRComment] = []
-        if Prompt.uses(.comments, in: action.prompt), let pr = target.pr {
-            do {
-                prComments = try await comments.fresh(pr)
-            } catch {
-                window = target.window
-                failure = "Can’t read the comments of #\(pr.number): \((error as? GitHubError)?.message ?? error.localizedDescription)"
-                return
-            }
+        let values: [Variable: String]
+        do {
+            values = try await target.values(Prompt.variables(in: action.prompt))
+        } catch {
+            kind = target.kind
+            failure = error.localizedDescription
+            return
         }
 
-        var jiraComments: [Tracker.Comment] = []
-        if Prompt.uses(.jiraComments, in: action.prompt), case .jira(let item) = target {
-            do throws(Tracker.Error) {
-                jiraComments = try await jira.freshComments(of: item)
-            } catch {
-                window = target.window
-                failure = "Can’t read the comments of \(item.key): \(error.message)"
-                return
-            }
-        }
-
-        let values = Prompt.values(for: target, comments: prComments, jiraComments: jiraComments)
         let prompt = Prompt.fill(action.prompt, kind: action.kind, values: values)
         do {
             let script = try TerminalScript.write(prompt: prompt, folder: folder, claude: claudePath, in: TerminalScript.parent)
             try await TerminalLauncher.open(script)
         } catch {
-            window = target.window
+            kind = target.kind
             failure = "Can’t open Terminal: \(error.localizedDescription)"
         }
     }

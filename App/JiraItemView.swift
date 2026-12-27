@@ -115,7 +115,7 @@ struct JiraItemView: View {
                 Label("Make a Note", systemImage: "note.text")
             }
             Menu {
-                RunActionItems(target: .jira(item), actions: actions, runner: runner)
+                RunActionItems(target: .jira(item, comments: jira), actions: actions, runner: runner)
             } label: {
                 Label("Run Action", systemImage: "terminal")
             }
@@ -221,7 +221,7 @@ struct JiraItemMenu: View {
             notes.add(text: item.noteText)
             openWindow(id: "notes")
         }
-        Menu("Run Action") { RunActionItems(target: .jira(item), actions: actions, runner: runner) }
+        Menu("Run Action") { RunActionItems(target: .jira(item, comments: jira), actions: actions, runner: runner) }
     }
 }
 

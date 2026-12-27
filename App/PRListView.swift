@@ -47,6 +47,7 @@ struct PRListView: View {
 private struct PRRow: View {
     @Environment(\.openURL) private var openURL
     @Environment(ReminderStore.self) private var reminders
+    @Environment(CommentsStore.self) private var comments
     @Environment(ActionStore.self) private var actions
     @Environment(ActionRunner.self) private var runner
     let pr: PullRequest
@@ -77,7 +78,7 @@ private struct PRRow: View {
         .contextMenu {
             Button("Open in Browser") { openURL(pr.url) }
             RemindMenu(reminders: reminders, subject: ReminderSubject(pr))
-            Menu("Run Action") { RunActionItems(target: .branch(pr), actions: actions, runner: runner) }
+            Menu("Run Action") { RunActionItems(target: .branch(pr, comments: comments), actions: actions, runner: runner) }
         }
     }
 }

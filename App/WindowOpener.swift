@@ -17,8 +17,8 @@ extension ReminderSubject {
     }
 }
 
-extension ActionTarget {
-    /// Where the messages about an action on it show.
+extension Action.Kind {
+    /// Where the messages about an action of this kind show.
     var window: AppWindow {
         switch self {
         case .repository, .branch, .comment: .dashboard

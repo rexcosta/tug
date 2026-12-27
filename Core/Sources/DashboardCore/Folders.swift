@@ -2,16 +2,6 @@ import Foundation
 import GHWrapper
 import Observation
 
-/// What an action needs a folder for.
-public enum ActionFolder: Hashable, Sendable {
-    /// The person's own copy of a repository.
-    case repository(owner: String, name: String, url: URL)
-    /// One for all news items, because they have no repository.
-    case news
-    /// One for each project in Jira, because a project mostly has code of its own.
-    case jira(site: String, project: String)
-}
-
 /// The folders where actions open Terminal: the person's own copy of each repository, one for news, and one for each Jira project.
 @MainActor @Observable
 public final class FolderLinks {

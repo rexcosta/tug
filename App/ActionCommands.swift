@@ -5,6 +5,7 @@ import SwiftUI
 struct ActionCommands: Commands {
     @Environment(\.openWindow) private var openWindow
     let dashboard: DashboardStore
+    let comments: CommentsStore
     let actions: ActionStore
     let runner: ActionRunner
 
@@ -23,7 +24,7 @@ struct ActionCommands: Commands {
             .disabled(dashboard.selectedRepository == nil)
             Menu("Run on This PR") {
                 if let pr = dashboard.selectedPR {
-                    RunActionItems(target: .branch(pr), actions: actions, runner: runner)
+                    RunActionItems(target: .branch(pr, comments: comments), actions: actions, runner: runner)
                 }
             }
             .disabled(dashboard.selectedPR == nil)

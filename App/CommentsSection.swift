@@ -38,6 +38,7 @@ struct CommentsSection: View {
 
 private struct CommentRow: View {
     @Environment(\.openURL) private var openURL
+    @Environment(CommentsStore.self) private var comments
     @Environment(ActionStore.self) private var actions
     @Environment(ActionRunner.self) private var runner
     let comment: PRComment
@@ -57,7 +58,7 @@ private struct CommentRow: View {
 
     /// The stores go in as values, as in every other menu of the app.
     private var menuItems: some View {
-        CommentMenuItems(comment: comment, pr: pr, actions: actions, runner: runner, openURL: openURL)
+        CommentMenuItems(comment: comment, pr: pr, comments: comments, actions: actions, runner: runner, openURL: openURL)
     }
 
     private var header: some View {
@@ -99,12 +100,13 @@ private struct CommentRow: View {
 private struct CommentMenuItems: View {
     let comment: PRComment
     let pr: PullRequest
+    let comments: CommentsStore
     let actions: ActionStore
     let runner: ActionRunner
     let openURL: OpenURLAction
 
     var body: some View {
-        Menu("Run Action") { RunActionItems(target: .comment(comment, on: pr), actions: actions, runner: runner) }
+        Menu("Run Action") { RunActionItems(target: .comment(comment, on: pr, comments: comments), actions: actions, runner: runner) }
         Button("Open in Browser") { openURL(comment.url) }
         Button("Copy Link") {
             NSPasteboard.general.clearContents()

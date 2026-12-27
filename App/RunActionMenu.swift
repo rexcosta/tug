@@ -38,12 +38,12 @@ private struct ActionDialogs: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: Binding(get: { runner.needsClaude && runner.window == window }, set: { runner.needsClaude = $0 })) {
+            .sheet(isPresented: Binding(get: { runner.needsClaude && runner.kind?.window == window }, set: { runner.needsClaude = $0 })) {
                 ClaudeInstallView { runner.needsClaude = false }
             }
             .alert(
                 "Can’t run the action",
-                isPresented: Binding(get: { runner.failure != nil && runner.window == window }, set: { if !$0 { runner.failure = nil } })
+                isPresented: Binding(get: { runner.failure != nil && runner.kind?.window == window }, set: { if !$0 { runner.failure = nil } })
             ) {
                 Button("OK", role: .cancel) {}
             } message: {

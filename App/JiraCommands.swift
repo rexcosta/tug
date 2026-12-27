@@ -17,7 +17,7 @@ struct JiraCommands: Commands {
             // Of the project of the selected work item.
             Button("Choose Folder for Actions…") {
                 guard let item = jira.page?.item else { return }
-                Task { await runner.chooseFolder(for: ActionTarget.jira(item).folder) }
+                Task { await runner.chooseFolder(for: ActionFolder(item)) }
             }
             .disabled(jira.page?.item == nil)
         }
