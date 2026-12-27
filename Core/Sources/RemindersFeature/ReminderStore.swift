@@ -1,9 +1,10 @@
 import Foundation
 import Observation
+import Shared
 
 /// Shows reminders when they are due, also while the app is closed: macOS notifications in
 /// the app, a stub in tests.
-public protocol ReminderScheduler: Sendable {
+protocol ReminderScheduler: Sendable {
     /// Asks the person the first time, and then gives their answer.
     func requestPermission() async -> Bool
     func schedule(_ reminder: Reminder) async throws
@@ -17,17 +18,17 @@ public protocol ReminderScheduler: Sendable {
 /// history of those that went off. Only its time moves a reminder from one to the other.
 @MainActor @Observable
 public final class ReminderStore: Reminding {
-    public enum Problem: Equatable, Sendable { case notAllowed, failed(String) }
+    enum Problem: Equatable, Sendable { case notAllowed, failed(String) }
 
     /// What the person is choosing a time of their own for.
-    public struct Customizing: Identifiable, Sendable {
-        public var subject: ReminderSubject
+    struct Customizing: Identifiable, Sendable {
+        var subject: ReminderSubject
         /// The entry of the history that the new reminder takes the place of.
-        public var replacing: Reminder.ID?
+        var replacing: Reminder.ID?
 
-        public var id: ReminderSubject.ID { subject.id }
+        var id: ReminderSubject.ID { subject.id }
 
-        public init(_ subject: ReminderSubject, replacing: Reminder.ID? = nil) {
+        init(_ subject: ReminderSubject, replacing: Reminder.ID? = nil) {
             self.subject = subject
             self.replacing = replacing
         }
@@ -39,10 +40,10 @@ public final class ReminderStore: Reminding {
     private static let historyLength: TimeInterval = 90 * 24 * 60 * 60
 
     /// Why the last reminder could not be set.
-    public var problem: Problem?
+    var problem: Problem?
     /// What the last reminder was about, so that the window it belongs to shows `problem`.
-    public private(set) var problemSubject: ReminderSubject?
-    public var customizing: Customizing?
+    private(set) var problemSubject: ReminderSubject?
+    var customizing: Customizing?
 
     /// The earliest first.
     private var all: [Reminder]
@@ -56,8 +57,12 @@ public final class ReminderStore: Reminding {
     @ObservationIgnored private var lastArrangement: Task<[Reminder.ID: String], Never>?
     @ObservationIgnored private var nextCheck: Task<Void, Never>?
 
-    /// `showWindow` opens the window of a subject. The sheet and the messages of its reminders show only there.
-    public init(
+    /// With the notifications of macOS. `showWindow` opens the window of a subject. The sheet and the messages of its reminders show only there.
+    public convenience init(showWindow: @escaping (ReminderSubject) -> Void) {
+        self.init(scheduler: NotificationScheduler(), showWindow: showWindow)
+    }
+
+    init(
         scheduler: any ReminderScheduler, defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init,
         showWindow: @escaping (ReminderSubject) -> Void = { _ in }
     ) {
@@ -73,10 +78,10 @@ public final class ReminderStore: Reminding {
     // MARK: What shows
 
     /// The soonest first.
-    public var upcoming: [Reminder] { all.filter { !$0.isDue(at: checkedAt) } }
+    var upcoming: [Reminder] { all.filter { !$0.isDue(at: checkedAt) } }
     /// The newest first.
-    public var history: [Reminder] { all.filter { $0.isDue(at: checkedAt) }.reversed() }
-    public var unreadCount: Int { history.count { !$0.isRead } }
+    var history: [Reminder] { all.filter { $0.isDue(at: checkedAt) }.reversed() }
+    var unreadCount: Int { history.count { !$0.isRead } }
 
     public func upcoming(for id: ReminderSubject.ID) -> Reminder? { upcoming.first { $0.subject.id == id } }
     public func unread(for id: ReminderSubject.ID) -> Reminder? { history.first { $0.subject.id == id && !$0.isRead } }
@@ -85,7 +90,7 @@ public final class ReminderStore: Reminding {
 
     /// Sets the reminder of a PR or repository, in place of the one that is to come. With an entry
     /// of the history, the reminder also takes the place of that entry.
-    public func set(_ subject: ReminderSubject, at date: Date, replacing entry: Reminder.ID? = nil) async {
+    func set(_ subject: ReminderSubject, at date: Date, replacing entry: Reminder.ID? = nil) async {
         problem = nil
         problemSubject = subject
         defer { if problem != nil { showWindow(subject) } }
@@ -149,7 +154,7 @@ public final class ReminderStore: Reminding {
     // MARK: History
 
     /// Marks the whole history as read. Returns what was unread, so the view can still point it out.
-    public func enterHistory() async -> Set<Reminder.ID> {
+    func enterHistory() async -> Set<Reminder.ID> {
         check()
         let new = Set(history.filter { !$0.isRead }.map(\.id))
         await markRead(new)
@@ -164,7 +169,7 @@ public final class ReminderStore: Reminding {
         }
     }
 
-    public func clearHistory() async {
+    func clearHistory() async {
         check()
         let gone = Set(history.map(\.id))
         save(all.filter { !gone.contains($0.id) })

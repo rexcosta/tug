@@ -68,6 +68,9 @@ func writeMovie(to file: URL) async throws {
 
     // MARK: The folder
 
+    /// The captures from before are there.
+    @Test func itsPlaceStays() { #expect(CaptureFolder.usual.path == URL.documentsDirectory.path + "/Tug") }
+
     @Test func lookingMakesNoFolder() async throws {
         #expect(try await folder.captures() == nil)
         #expect(!exists(folder.url))

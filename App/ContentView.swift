@@ -3,18 +3,21 @@ import DashboardCore
 import EmulatorsFeature
 import FirebaseFeature
 import NotesFeature
+import RemindersFeature
 import SwiftUI
 
 struct ContentView: View {
     @Environment(DashboardStore.self) private var store
     @Environment(ReminderStore.self) private var reminders
+    /// Only the app knows what a click on a reminder opens.
+    let remindersButton: RemindersButton
 
     var body: some View {
         Group {
             if let problem = store.setupProblem {
                 SetupView(problem: problem)
             } else if store.account != nil {
-                DashboardView()
+                DashboardView(remindersButton: remindersButton)
             } else if let error = store.refreshError {
                 ContentUnavailableView {
                     Label("Can’t read GitHub", systemImage: "wifi.exclamationmark")
@@ -49,6 +52,7 @@ private struct DashboardView: View {
     @Environment(ActionRunner.self) private var runner
     @Environment(EmulatorStore.self) private var emulators
     @Environment(\.openWindow) private var openWindow
+    let remindersButton: RemindersButton
 
     var body: some View {
         NavigationSplitView {
@@ -109,7 +113,7 @@ private struct DashboardView: View {
                 }
                 .help("Actions (⇧⌘A)")
             }
-            ToolbarItem(placement: .primaryAction) { RemindersButton() }
+            ToolbarItem(placement: .primaryAction) { remindersButton }
             ToolbarItem(placement: .primaryAction) {
                 Button { Task { await store.refresh() } } label: {
                     if store.isRefreshing {

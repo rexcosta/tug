@@ -1,6 +1,5 @@
 import AndroidWrapper
 import Foundation
-import Shared
 import SimulatorWrapper
 
 /// Why Android's tools, or Xcode's, didn't do what Tug asked.

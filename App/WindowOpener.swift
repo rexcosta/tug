@@ -1,4 +1,5 @@
 import DashboardCore
+import RemindersFeature
 import SwiftUI
 
 /// A window that shows the sheets and messages of what belongs to it. The raw value is the ID that opens it.
@@ -24,6 +25,13 @@ extension ActionTarget {
         case .news: .news
         case .jira: .jira
         }
+    }
+}
+
+extension View {
+    /// The sheet and the messages of the reminders that belong to this window.
+    func reminderDialogs(_ reminders: ReminderStore, for window: AppWindow) -> some View {
+        reminderDialogs(reminders) { $0.window == window }
     }
 }
 

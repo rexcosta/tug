@@ -3,6 +3,7 @@ import DashboardCore
 import EmulatorsFeature
 import FirebaseFeature
 import NotesFeature
+import RemindersFeature
 import SwiftUI
 
 @main
@@ -11,16 +12,16 @@ struct TugApp: App {
 
     var body: some Scene {
         Window("Tug", id: "dashboard") {
-            ContentView()
+            ContentView(remindersButton: RemindersButton(
+                reminders: delegate.reminders, noteTitle: { delegate.notes.note($0)?.title }, show: delegate.show
+            ))
                 .environment(delegate.dashboard)
                 .environment(delegate.reminders)
                 .environment(delegate.actions)
                 .environment(delegate.claude)
                 .environment(delegate.runner)
                 .environment(delegate.comments)
-                .environment(delegate.notes)
                 .environment(delegate.news)
-                .environment(delegate.jira)
                 .environment(delegate.emulators)
                 .environment(delegate.windows)
                 .frame(minWidth: 940, minHeight: 480)
@@ -55,7 +56,6 @@ struct TugApp: App {
             NotesWindow(notes: delegate.notes, exporter: delegate.exporter, reminders: delegate.reminders)
                 .reminderDialogs(delegate.reminders, for: .notes)
                 .attachesWindowOpener()
-                .environment(delegate.reminders)
                 .environment(delegate.windows)
                 .frame(minWidth: 640, minHeight: 400)
         }

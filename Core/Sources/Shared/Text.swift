@@ -4,6 +4,11 @@ extension String {
     public var isBlank: Bool { allSatisfy(\.isWhitespace) }
 }
 
+public func oneLine(_ text: String, max: Int = 120) -> String {
+    let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    return line.count > max ? line.prefix(max - 1) + "…" : line
+}
+
 public func ago(_ then: Date, now: Date) -> String {
     let minutes = Int(now.timeIntervalSince(then) / 60)
 

@@ -5,7 +5,7 @@ let package = Package(
     name: "DashboardCore",
     platforms: [.macOS(.v14)],
     products: [.library(name: "DashboardCore", targets: [
-        "DashboardCore", "CleanupFeature", "EmulatorsFeature", "FirebaseFeature", "NotesFeature", "Shared",
+        "DashboardCore", "CleanupFeature", "EmulatorsFeature", "FirebaseFeature", "NotesFeature", "RemindersFeature", "Shared",
     ])],
     dependencies: [
         .package(url: "https://github.com/rexcosta/gh-wrapper.git", from: "1.0.0"),
@@ -25,6 +25,7 @@ let package = Package(
         ]),
         .target(name: "FirebaseFeature", dependencies: ["Shared", .product(name: "FirebaseWrapper", package: "firebase-wrapper")]),
         .target(name: "NotesFeature", dependencies: ["Shared"]),
+        .target(name: "RemindersFeature", dependencies: ["Shared"]),
         .target(name: "DashboardCore", dependencies: [
             "Shared",
             .product(name: "GHWrapper", package: "gh-wrapper"),
@@ -44,6 +45,7 @@ let package = Package(
         ]),
         .testTarget(name: "FirebaseFeatureTests", dependencies: ["FirebaseFeature", "Shared", "TestSupport"]),
         .testTarget(name: "NotesFeatureTests", dependencies: ["NotesFeature", "Shared", "TestSupport"]),
+        .testTarget(name: "RemindersFeatureTests", dependencies: ["RemindersFeature", "Shared", "TestSupport"]),
         .testTarget(name: "DashboardCoreTests", dependencies: ["DashboardCore", "TestSupport"]),
     ]
 )

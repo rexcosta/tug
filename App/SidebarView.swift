@@ -1,4 +1,5 @@
 import DashboardCore
+import RemindersFeature
 import SwiftUI
 
 struct SidebarView: View {

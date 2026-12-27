@@ -161,10 +161,3 @@ extension Snapshot {
         )
     }
 }
-
-// MARK: - Text
-
-public func oneLine(_ text: String, max: Int = 120) -> String {
-    let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-    return line.count > max ? line.prefix(max - 1) + "…" : line
-}

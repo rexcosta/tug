@@ -1,6 +1,7 @@
 import AppKit
 import DashboardCore
 import NotesFeature
+import RemindersFeature
 import SwiftUI
 
 /// The selected work item: what it is about, and its comments.
