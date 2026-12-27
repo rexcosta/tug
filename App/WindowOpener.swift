@@ -1,3 +1,4 @@
+import ActionsFeature
 import DashboardCore
 import RemindersFeature
 import SwiftUI
@@ -17,8 +18,8 @@ extension ReminderSubject {
     }
 }
 
-extension ActionTarget {
-    /// Where the messages about an action on it show.
+extension Action.Kind {
+    /// Where the messages about an action of this kind show.
     var window: AppWindow {
         switch self {
         case .repository, .branch, .comment: .dashboard
@@ -32,6 +33,11 @@ extension View {
     /// The sheet and the messages of the reminders that belong to this window.
     func reminderDialogs(_ reminders: ReminderStore, for window: AppWindow) -> some View {
         reminderDialogs(reminders) { $0.window == window }
+    }
+
+    /// The install message and the failures of the actions that belong to this window.
+    func actionDialogs(_ runner: ActionRunner, for window: AppWindow) -> some View {
+        actionDialogs(runner) { $0.window == window }
     }
 }
 

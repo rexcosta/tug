@@ -1,3 +1,4 @@
+import ActionsFeature
 import AppKit
 import DashboardCore
 import NotesFeature
@@ -9,7 +10,6 @@ struct JiraItemView: View {
     @Environment(JiraStore.self) private var jira
     @Environment(ReminderStore.self) private var reminders
     @Environment(NoteStore.self) private var notes
-    @Environment(ActionStore.self) private var actions
     @Environment(ActionRunner.self) private var runner
     @Environment(\.openWindow) private var openWindow
     let page: JiraStore.Page
@@ -115,7 +115,7 @@ struct JiraItemView: View {
                 Label("Make a Note", systemImage: "note.text")
             }
             Menu {
-                RunActionItems(target: .jira(item), actions: actions, runner: runner)
+                RunActionItems(target: .jira(item, comments: jira), actions: runner)
             } label: {
                 Label("Run Action", systemImage: "terminal")
             }
@@ -202,8 +202,7 @@ struct JiraItemMenu: View {
     let jira: JiraStore
     let reminders: ReminderStore
     let notes: NoteStore
-    let actions: ActionStore
-    let runner: ActionRunner
+    let actions: any ActionRunning
 
     var body: some View {
         Button("Open in Browser") { jira.open(url, item.key) }
@@ -221,7 +220,7 @@ struct JiraItemMenu: View {
             notes.add(text: item.noteText)
             openWindow(id: "notes")
         }
-        Menu("Run Action") { RunActionItems(target: .jira(item), actions: actions, runner: runner) }
+        Menu("Run Action") { RunActionItems(target: .jira(item, comments: jira), actions: actions) }
     }
 }
 

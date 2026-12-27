@@ -1,3 +1,4 @@
+import ActionsFeature
 import AppKit
 import DashboardCore
 import NotesFeature
@@ -164,7 +165,6 @@ private struct NewsRow: View {
     @Environment(NewsStore.self) private var news
     @Environment(ReminderStore.self) private var reminders
     @Environment(NoteStore.self) private var notes
-    @Environment(ActionStore.self) private var actions
     @Environment(ActionRunner.self) private var runner
     @Environment(\.openWindow) private var openWindow
     let item: NewsItem
@@ -212,7 +212,7 @@ private struct NewsRow: View {
             notes.add(text: item.noteText)
             openWindow(id: "notes")
         }
-        Menu("Run Action") { RunActionItems(target: .news(item), actions: actions, runner: runner) }
+        Menu("Run Action") { RunActionItems(target: .news(item), actions: runner) }
     }
 }
 

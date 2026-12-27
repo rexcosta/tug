@@ -1,3 +1,4 @@
+import ActionsFeature
 import DashboardCore
 import RemindersFeature
 import SwiftUI
@@ -5,7 +6,7 @@ import SwiftUI
 struct PRDetailView: View {
     @Environment(\.openURL) private var openURL
     @Environment(ReminderStore.self) private var reminders
-    @Environment(ActionStore.self) private var actionStore
+    @Environment(CommentsStore.self) private var comments
     @Environment(ActionRunner.self) private var runner
     let pr: PullRequest
     let viewer: String
@@ -51,7 +52,7 @@ struct PRDetailView: View {
                 .keyboardShortcut("o")
                 RemindMenu(reminders: reminders, subject: ReminderSubject(pr)).fixedSize()
                 Menu {
-                    RunActionItems(target: .branch(pr), actions: actionStore, runner: runner)
+                    RunActionItems(target: .branch(pr, comments: comments), actions: runner)
                 } label: {
                     Label("Run Action", systemImage: "terminal")
                 }

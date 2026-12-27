@@ -1,3 +1,4 @@
+import ActionsFeature
 import AppKit
 import DashboardCore
 import NotesFeature
@@ -170,7 +171,6 @@ private struct MentionRow: View {
     @Environment(JiraStore.self) private var jira
     @Environment(ReminderStore.self) private var reminders
     @Environment(NoteStore.self) private var notes
-    @Environment(ActionStore.self) private var actions
     @Environment(ActionRunner.self) private var runner
     let mention: JiraMention
     let now: Date
@@ -211,7 +211,7 @@ private struct MentionRow: View {
         .contextMenu {
             JiraItemMenu(
                 item: mention.item, url: mention.url, isNew: jira.person == nil ? isNew : nil,
-                jira: jira, reminders: reminders, notes: notes, actions: actions, runner: runner
+                jira: jira, reminders: reminders, notes: notes, actions: runner
             )
         }
     }
@@ -248,7 +248,6 @@ private struct WorkRow: View {
     @Environment(JiraStore.self) private var jira
     @Environment(ReminderStore.self) private var reminders
     @Environment(NoteStore.self) private var notes
-    @Environment(ActionStore.self) private var actions
     @Environment(ActionRunner.self) private var runner
     let item: Tracker.WorkItem
 
@@ -276,7 +275,7 @@ private struct WorkRow: View {
         .help(item.summary)
         .accessibilityElement(children: .combine)
         .contextMenu {
-            JiraItemMenu(item: item, url: item.url, jira: jira, reminders: reminders, notes: notes, actions: actions, runner: runner)
+            JiraItemMenu(item: item, url: item.url, jira: jira, reminders: reminders, notes: notes, actions: runner)
         }
     }
 }

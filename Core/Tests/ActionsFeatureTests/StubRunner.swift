@@ -1,5 +1,5 @@
 import Foundation
-@testable import DashboardCore
+import GHWrapper
 
 /// Gives the same answer to every command, and records each command it was asked to run.
 final class StubRunner: CommandRunner, @unchecked Sendable {

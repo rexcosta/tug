@@ -5,7 +5,7 @@ import Observation
 /// Finds the `claude` command of Claude Code. An app started from the Finder does not get the
 /// shell's PATH, so the folders that installers use come next, and then the person's login
 /// shell, which also knows the installs that only its setup puts on the PATH, such as nvm's.
-public struct ClaudeLocator: Sendable {
+struct ClaudeLocator: Sendable {
     /// Marks the shell's answer, because an interactive shell can print other text first.
     static let marker = "TUG_CLAUDE="
 
@@ -15,7 +15,7 @@ public struct ClaudeLocator: Sendable {
     private let shell: String?
     private let isExecutable: @Sendable (String) -> Bool
 
-    public init(runner: any CommandRunner, path: String, home: String, shell: String?, isExecutable: @escaping @Sendable (String) -> Bool) {
+    init(runner: any CommandRunner, path: String, home: String, shell: String?, isExecutable: @escaping @Sendable (String) -> Bool) {
         self.runner = runner
         self.path = path
         self.home = home
@@ -24,12 +24,12 @@ public struct ClaudeLocator: Sendable {
     }
 
     /// The `claude` of this Mac.
-    public static let live = ClaudeLocator(
+    static let live = ClaudeLocator(
         runner: ProcessRunner(), path: ProcessInfo.processInfo.environment["PATH"] ?? "", home: NSHomeDirectory(),
         shell: loginShell(), isExecutable: { FileManager.default.isExecutableFile(atPath: $0) }
     )
 
-    public func find() async -> String? {
+    func find() async -> String? {
         let usual = [
             "\(home)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", "\(home)/.claude/local", "\(home)/.npm-global/bin",
             "\(home)/.volta/bin", "\(home)/bin",
@@ -68,28 +68,31 @@ private func loginShell() -> String? {
 /// Whether this Mac has `claude`, as the last check found.
 @MainActor @Observable
 public final class ClaudeStatus {
-    public private(set) var path: String?
-    public private(set) var hasChecked = false
+    private(set) var path: String?
+    private(set) var hasChecked = false
 
     private var checkTask: Task<Void, Never>?
 
     @ObservationIgnored private let locator: ClaudeLocator
 
-    public init(locator: ClaudeLocator) {
+    /// The `claude` of this Mac.
+    public convenience init() { self.init(locator: .live) }
+
+    init(locator: ClaudeLocator) {
         self.locator = locator
     }
 
-    public var isChecking: Bool { checkTask != nil }
+    var isChecking: Bool { checkTask != nil }
     /// A check has run and found nothing.
-    public var isMissing: Bool { hasChecked && path == nil }
+    var isMissing: Bool { hasChecked && path == nil }
 
     /// Looks for `claude` again. A call during a check waits for that check.
-    public func check() async {
+    func check() async {
         await (checkTask ?? startCheck()).value
     }
 
     /// Looks only when no check has run yet, or the last one found nothing.
-    public func checkIfMissing() async {
+    func checkIfMissing() async {
         guard path == nil else { return }
         await check()
     }

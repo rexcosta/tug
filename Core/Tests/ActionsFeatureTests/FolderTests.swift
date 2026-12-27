@@ -1,6 +1,9 @@
 import Foundation
+import GHWrapper
 import Testing
-@testable import DashboardCore
+import Shared
+import TestSupport
+@testable import ActionsFeature
 
 @MainActor @Suite struct FolderLinkTests {
     private final class Disk: @unchecked Sendable {
@@ -46,8 +49,7 @@ import Testing
     }
 
     @Test func eachJiraProjectHasAFolder() {
-        #expect(ActionTarget.jira(workItem("TEAM-431")).folder == .jira(site: "mysite.atlassian.net", project: "TEAM"))
-        makeLinks().link(URL(filePath: "/Users/alice/Developer/app-ios"), for: ActionTarget.jira(workItem("TEAM-431")).folder)
+        makeLinks().link(URL(filePath: "/Users/alice/Developer/app-ios"), for: .jira(site: "mysite.atlassian.net", project: "TEAM"))
         let links = makeLinks()
         #expect(links.folder(for: .jira(site: "mysite.atlassian.net", project: "team"))?.path == "/Users/alice/Developer/app-ios")
         #expect(links.folder(for: .jira(site: "mysite.atlassian.net", project: "OPS")) == nil)

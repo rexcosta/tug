@@ -1,3 +1,4 @@
+import ActionsFeature
 import CleanupFeature
 import DashboardCore
 import EmulatorsFeature
@@ -17,8 +18,6 @@ struct TugApp: App {
             ))
                 .environment(delegate.dashboard)
                 .environment(delegate.reminders)
-                .environment(delegate.actions)
-                .environment(delegate.claude)
                 .environment(delegate.runner)
                 .environment(delegate.comments)
                 .environment(delegate.news)
@@ -33,19 +32,18 @@ struct TugApp: App {
                 Divider()
             }
             ReminderCommands(dashboard: delegate.dashboard, reminders: delegate.reminders)
-            ActionCommands(dashboard: delegate.dashboard, actions: delegate.actions, runner: delegate.runner)
+            ActionCommands(dashboard: delegate.dashboard, comments: delegate.comments, actions: delegate.runner)
             NoteCommands(notes: delegate.notes, exporter: delegate.exporter)
-            NewsCommands(news: delegate.news, runner: delegate.runner)
+            NewsCommands(news: delegate.news, actions: delegate.runner)
             CleanupCommands()
             FirebaseCommands(firebase: delegate.firebase)
-            JiraCommands(jira: delegate.jira, runner: delegate.runner)
+            JiraCommands(jira: delegate.jira, actions: delegate.runner)
             EmulatorCommands()
         }
 
-        Window("Actions", id: "actions") {
-            ActionsWindow()
-                .environment(delegate.actions)
-                .environment(delegate.claude)
+        Window("Actions", id: ActionsWindow.id) {
+            ActionsWindow(actions: delegate.actions, claude: delegate.claude)
+                .attachesWindowOpener()
                 .environment(delegate.windows)
                 // The five kinds of actions need this width, or a name breaks.
                 .frame(minWidth: 740, minHeight: 420)
@@ -66,8 +64,6 @@ struct TugApp: App {
                 .environment(delegate.news)
                 .environment(delegate.reminders)
                 .environment(delegate.notes)
-                .environment(delegate.actions)
-                .environment(delegate.claude)
                 .environment(delegate.runner)
                 .environment(delegate.windows)
                 .frame(minWidth: 640, minHeight: 400)
@@ -95,8 +91,6 @@ struct TugApp: App {
                 .environment(delegate.jira)
                 .environment(delegate.reminders)
                 .environment(delegate.notes)
-                .environment(delegate.actions)
-                .environment(delegate.claude)
                 .environment(delegate.runner)
                 .environment(delegate.windows)
                 .frame(minWidth: 720, minHeight: 440)

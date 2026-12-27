@@ -1,3 +1,4 @@
+import ActionsFeature
 import DashboardCore
 import RemindersFeature
 import SwiftUI
@@ -47,7 +48,7 @@ struct PRListView: View {
 private struct PRRow: View {
     @Environment(\.openURL) private var openURL
     @Environment(ReminderStore.self) private var reminders
-    @Environment(ActionStore.self) private var actions
+    @Environment(CommentsStore.self) private var comments
     @Environment(ActionRunner.self) private var runner
     let pr: PullRequest
     let role: Role?
@@ -77,7 +78,7 @@ private struct PRRow: View {
         .contextMenu {
             Button("Open in Browser") { openURL(pr.url) }
             RemindMenu(reminders: reminders, subject: ReminderSubject(pr))
-            Menu("Run Action") { RunActionItems(target: .branch(pr), actions: actions, runner: runner) }
+            Menu("Run Action") { RunActionItems(target: .branch(pr, comments: comments), actions: runner) }
         }
     }
 }

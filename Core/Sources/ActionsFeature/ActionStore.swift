@@ -1,43 +1,10 @@
 import Foundation
 import Observation
-
-/// A prompt the person writes once, to run with Claude Code on a repository, on the branch of a
-/// PR, on a comment of a PR, on a news item, or on a work item.
-public struct Action: Codable, Hashable, Identifiable, Sendable {
-    /// What an action runs on.
-    public enum Kind: String, Codable, CaseIterable, Sendable {
-        case repository, branch, comment, news, jira
-
-        public var title: String {
-            switch self {
-            case .repository: "Repository"
-            case .branch: "Branch"
-            case .comment: "Comment"
-            case .news: "News"
-            case .jira: "Jira"
-            }
-        }
-    }
-
-    public var id: UUID
-    public var name: String
-    public var kind: Kind
-    public var prompt: String
-
-    public init(id: UUID = UUID(), name: String, kind: Kind, prompt: String) {
-        self.id = id
-        self.name = name
-        self.kind = kind
-        self.prompt = prompt
-    }
-
-    /// What the list and the menus show.
-    public var title: String { name.isBlank ? "Untitled Action" : name }
-}
+import Shared
 
 extension Action {
     /// The actions of a first launch, for the person to change or delete.
-    public static let starters: [Action] = [
+    static let starters: [Action] = [
         Action(
             name: "Explain This Repository", kind: .repository,
             prompt: """
@@ -75,9 +42,9 @@ extension Action {
 public final class ActionStore {
     private static let key = "actions"
 
-    public private(set) var actions: [Action]
+    private(set) var actions: [Action]
     /// The action the Actions window shows.
-    public var selectedID: Action.ID?
+    var selectedID: Action.ID?
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -92,13 +59,13 @@ public final class ActionStore {
         }
     }
 
-    public func actions(of kind: Action.Kind) -> [Action] {
+    func actions(of kind: Action.Kind) -> [Action] {
         actions.filter { $0.kind == kind }
     }
 
     /// Adds an action named "New Action" at the end, and selects it.
     @discardableResult
-    public func add(_ kind: Action.Kind) -> Action {
+    func add(_ kind: Action.Kind) -> Action {
         let action = Action(name: "New Action", kind: kind, prompt: "")
         actions.append(action)
         selectedID = action.id
@@ -106,13 +73,13 @@ public final class ActionStore {
         return action
     }
 
-    public func update(_ action: Action) {
+    func update(_ action: Action) {
         guard let index = actions.firstIndex(where: { $0.id == action.id }) else { return }
         actions[index] = action
         save()
     }
 
-    public func delete(_ id: Action.ID) {
+    func delete(_ id: Action.ID) {
         actions.removeAll { $0.id == id }
         if selectedID == id { selectedID = nil }
         save()
@@ -120,7 +87,7 @@ public final class ActionStore {
 
     /// Puts a copy right after the original.
     @discardableResult
-    public func duplicate(_ id: Action.ID) -> Action? {
+    func duplicate(_ id: Action.ID) -> Action? {
         guard let index = actions.firstIndex(where: { $0.id == id }) else { return nil }
         var copy = actions[index]
         copy.id = UUID()
@@ -131,7 +98,7 @@ public final class ActionStore {
     }
 
     /// As SwiftUI's `onMove`: `destination` is a place in the list before the move.
-    public func move(from offsets: IndexSet, to destination: Int) {
+    func move(from offsets: IndexSet, to destination: Int) {
         let moving = offsets.map { actions[$0] }
         var rest = actions
         for offset in offsets.reversed() { rest.remove(at: offset) }

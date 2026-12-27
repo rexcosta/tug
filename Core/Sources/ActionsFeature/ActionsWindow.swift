@@ -1,12 +1,20 @@
-import DashboardCore
+import Shared
 import SwiftUI
 
 /// The person's actions: a list, and the editor of the selected one. Without Claude Code, it says
 /// how to install it instead.
-struct ActionsWindow: View {
-    @Environment(ClaudeStatus.self) private var claude
+public struct ActionsWindow: View {
+    public static let id = "actions"
 
-    var body: some View {
+    let actions: ActionStore
+    let claude: ClaudeStatus
+
+    public init(actions: ActionStore, claude: ClaudeStatus) {
+        self.actions = actions
+        self.claude = claude
+    }
+
+    public var body: some View {
         Group {
             if claude.isMissing {
                 ClaudeInstallView()
@@ -17,8 +25,9 @@ struct ActionsWindow: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .attachesWindowOpener()
         .task { await claude.check() }
+        .environment(actions)
+        .environment(claude)
     }
 }
 

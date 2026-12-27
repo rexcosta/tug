@@ -1,6 +1,9 @@
 import Foundation
+import GHWrapper
 import Testing
-@testable import DashboardCore
+import Shared
+import TestSupport
+@testable import ActionsFeature
 
 private func output(_ text: String) -> @Sendable () throws -> CommandResult {
     { CommandResult(exitCode: 0, stdout: Data(text.utf8)) }
