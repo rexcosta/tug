@@ -5,7 +5,7 @@ import Observation
 /// Runs an action: finds `claude` and the folder for the action, fills the prompt in, and opens
 /// Terminal on a script that starts Claude Code with it.
 @MainActor @Observable
-final class ActionRunner {
+final class ActionRunner: ActionRunning {
     /// No `claude` was found: the install message shows.
     var needsClaude = false
     /// Why the last run stopped.
@@ -13,12 +13,23 @@ final class ActionRunner {
     /// What the two above are about, so that they show in the right window.
     private(set) var kind: Action.Kind?
 
+    @ObservationIgnored private let actions: ActionStore
     @ObservationIgnored private let claude: ClaudeStatus
     @ObservationIgnored private let folders: FolderLinks
+    @ObservationIgnored private let showWindow: () -> Void
 
-    init(claude: ClaudeStatus, folders: FolderLinks) {
+    init(actions: ActionStore, claude: ClaudeStatus, folders: FolderLinks, showWindow: @escaping () -> Void) {
+        self.actions = actions
         self.claude = claude
         self.folders = folders
+        self.showWindow = showWindow
+    }
+
+    func actions(of kind: Action.Kind) -> [Action] { actions.actions(of: kind) }
+
+    func newAction(of kind: Action.Kind) {
+        actions.add(kind)
+        showWindow()
     }
 
     /// Runs at once, with no confirmation: Terminal shows everything, and Claude asks before it

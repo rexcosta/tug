@@ -6,8 +6,7 @@ struct ActionCommands: Commands {
     @Environment(\.openWindow) private var openWindow
     let dashboard: DashboardStore
     let comments: CommentsStore
-    let actions: ActionStore
-    let runner: ActionRunner
+    let actions: any ActionRunning
 
     var body: some Commands {
         CommandMenu("Actions") {
@@ -17,14 +16,14 @@ struct ActionCommands: Commands {
             Menu("Run on This Repository") {
                 if let repository = dashboard.selectedRepository, let owner = dashboard.snapshot?.owner {
                     RunActionItems(
-                        target: .repository(owner: owner, name: repository.name, url: repository.url), actions: actions, runner: runner
+                        target: .repository(owner: owner, name: repository.name, url: repository.url), actions: actions
                     )
                 }
             }
             .disabled(dashboard.selectedRepository == nil)
             Menu("Run on This PR") {
                 if let pr = dashboard.selectedPR {
-                    RunActionItems(target: .branch(pr, comments: comments), actions: actions, runner: runner)
+                    RunActionItems(target: .branch(pr, comments: comments), actions: actions)
                 }
             }
             .disabled(dashboard.selectedPR == nil)

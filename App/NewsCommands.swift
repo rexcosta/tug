@@ -5,7 +5,7 @@ import SwiftUI
 struct NewsCommands: Commands {
     @Environment(\.openWindow) private var openWindow
     let news: NewsStore
-    let runner: ActionRunner
+    let actions: any ActionRunning
 
     var body: some Commands {
         CommandMenu("News") {
@@ -17,7 +17,7 @@ struct NewsCommands: Commands {
             }
             MarkAllAsReadButton(news: news, selection: news.selection)
             Divider()
-            Button("Choose Folder for Actions…") { Task { await runner.chooseFolder(for: .news) } }
+            Button("Choose Folder for Actions…") { Task { await actions.chooseFolder(for: .news) } }
         }
     }
 }

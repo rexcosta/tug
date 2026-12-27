@@ -6,7 +6,6 @@ struct PRDetailView: View {
     @Environment(\.openURL) private var openURL
     @Environment(ReminderStore.self) private var reminders
     @Environment(CommentsStore.self) private var comments
-    @Environment(ActionStore.self) private var actionStore
     @Environment(ActionRunner.self) private var runner
     let pr: PullRequest
     let viewer: String
@@ -52,7 +51,7 @@ struct PRDetailView: View {
                 .keyboardShortcut("o")
                 RemindMenu(reminders: reminders, subject: ReminderSubject(pr)).fixedSize()
                 Menu {
-                    RunActionItems(target: .branch(pr, comments: comments), actions: actionStore, runner: runner)
+                    RunActionItems(target: .branch(pr, comments: comments), actions: runner)
                 } label: {
                     Label("Run Action", systemImage: "terminal")
                 }

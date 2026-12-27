@@ -74,7 +74,6 @@ private struct SectionHeader: View {
 private struct RepositoryRow: View {
     @Environment(DashboardStore.self) private var store
     @Environment(ReminderStore.self) private var reminders
-    @Environment(ActionStore.self) private var actions
     @Environment(ActionRunner.self) private var runner
     let repository: Repository
     let isHighlighted: Bool
@@ -121,7 +120,7 @@ private struct RepositoryRow: View {
             if let owner = store.snapshot?.owner {
                 let target = ActionTarget.repository(owner: owner, name: repository.name, url: repository.url)
                 Divider()
-                Menu("Run Action") { RunActionItems(target: target, actions: actions, runner: runner) }
+                Menu("Run Action") { RunActionItems(target: target, actions: runner) }
                 Button("Choose Folder for Actions…") { Task { await runner.chooseFolder(for: target.folder) } }
             }
         }
