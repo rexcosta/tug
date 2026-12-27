@@ -1,4 +1,3 @@
-import AppKit
 import Shared
 import SwiftUI
 import Testing
@@ -25,10 +24,9 @@ private final class NoReminders: Reminding {
         try write("x", to: file)
         await store.addAttachments([file], to: note.id)
 
-        let window = NSWindow(contentViewController: NSHostingController(rootView: NotesWindow(notes: store, exporter: NoteExporter(), reminders: reminders)))
-        window.setContentSize(NSSize(width: 860, height: 560))
-        window.layoutIfNeeded()
+        let window = draw(NotesWindow(notes: store, exporter: NoteExporter(), reminders: reminders))
         await until { !reminders.asked.isEmpty }
         #expect(reminders.asked == [ReminderSubject.id(ofNote: note.id)])
+        withExtendedLifetime(window) {}
     }
 }

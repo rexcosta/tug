@@ -100,51 +100,6 @@ private struct CodeEntry: View {
     }
 }
 
-struct StepHeader: View {
-    let symbol: String
-    let title: String
-    let text: String
-
-    var body: some View {
-        Image(systemName: symbol)
-            .font(.system(size: 44))
-            .foregroundStyle(.secondary)
-            .accessibilityHidden(true)
-        VStack(spacing: 6) {
-            Text(title)
-                .font(.title2.bold())
-                .accessibilityAddTraits(.isHeader)
-            Text(text)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-}
-
-struct CommandRow: View {
-    let command: String
-    @State private var isCopied = false
-
-    var body: some View {
-        HStack {
-            Text(command)
-                .monospaced()
-                .textSelection(.enabled)
-            Spacer()
-            Button(isCopied ? "Copied" : "Copy") {
-                copy(command)
-                isCopied = true
-            }
-            .controlSize(.small)
-            .accessibilityLabel("Copy \(command)")
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 8))
-    }
-}
-
 private func copy(_ text: String) {
     NSPasteboard.general.clearContents()
     NSPasteboard.general.setString(text, forType: .string)

@@ -48,11 +48,13 @@ Don't run Tug from a temporary folder such as `/tmp`. macOS refuses its notifica
 
 ## Code
 
-- `App`: the app itself, with its windows, its menus and the Mac notifications. It also has the SwiftUI views of every feature but Notes.
+- `App`: the app itself, with its windows, its menus and the Mac notifications. It also has the SwiftUI views of the features without a module of their own.
 - `Core`: a Swift package in which each feature gets a module of its own, one at a time. So far:
   - `Shared`: what several features use
+  - `CleanupFeature`: the cleanup, with its window and its settings
+  - `FirebaseFeature`: the crashes from Firebase, with their window
   - `NotesFeature`: the notes, with their window
-  - `DashboardCore`: everything that has no module of its own yet. That is the rules, the queries to GitHub, the news, the reminders, the actions, the cleanup, the crashes, the work in Jira, the emulators and the state of the window.
+  - `DashboardCore`: everything that has no module of its own yet. That is the rules, the queries to GitHub, the news, the reminders, the actions, the work in Jira, the emulators and the state of the window.
 - [gh-wrapper](https://github.com/rexcosta/gh-wrapper): the Swift package that runs `gh`. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
 - [feed-readers](https://github.com/rexcosta/feed-readers): the Swift package that reads the news feeds, RSS and Atom. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
 - [dev-sweep](https://github.com/rexcosta/dev-sweep): the Swift package that finds and cleans what dev tools leave behind. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.

@@ -2,41 +2,6 @@ import Foundation
 import Testing
 @testable import DashboardCore
 
-/// Holds the commands that reach it until the test opens it. It gives up after a few
-/// seconds, so that code which waits when it should not fails its test instead of hanging.
-actor Gate {
-    private var isOpen = false
-    private(set) var arrivals = 0
-
-    func pass() async {
-        arrivals += 1
-        await wait { isOpen }
-    }
-
-    func open() { isOpen = true }
-
-    func waitForArrival() async {
-        await wait { arrivals > 0 }
-    }
-
-    private func wait(until isDone: () -> Bool) async {
-        let deadline = ContinuousClock.now + patience
-        while !isDone(), ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(1)) }
-    }
-}
-
-/// Settings that last as long as the test, and leave no file in ~/Library/Preferences.
-final class MemoryDefaults: UserDefaults {
-    private var values: [String: Any] = [:]
-
-    override func set(_ value: Any?, forKey key: String) { values[key] = value }
-    override func data(forKey key: String) -> Data? { values[key] as? Data }
-    override func string(forKey key: String) -> String? { values[key] as? String }
-    override func stringArray(forKey key: String) -> [String]? { values[key] as? [String] }
-    override func dictionary(forKey key: String) -> [String: Any]? { values[key] as? [String: Any] }
-    override func bool(forKey key: String) -> Bool { values[key] as? Bool ?? false }
-}
-
 /// A Mac on which a test can install `gh`.
 private final class Disk: @unchecked Sendable {
     var hasGH = false
