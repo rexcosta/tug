@@ -24,14 +24,16 @@ import TestSupport
         store = ReminderStore(scheduler: scheduler, defaults: MemoryDefaults(), now: { [clock] in clock.now })
     }
 
+    private func goOff() async {
+        clock.now += 2 * 3600
+        await store.sync()
+    }
+
     /// A store that a view misses shows only when it is drawn, and then it ends Tug.
     @Test(arguments: [RemindersPanel.Tab.upcoming, .history])
     func thePanelNeedsOnlyWhatItIsGiven(tab: RemindersPanel.Tab) async {
         for subject in [ReminderSubject.pr(1), .repository, .aNote, .newsItem, .workItem] { await store.set(subject, .in1Hour) }
-        if tab == .history {
-            clock.now += 2 * 3600
-            await store.sync()
-        }
+        if tab == .history { await goOff() }
         let title = Title()
         let window = draw(RemindersPanel(reminders: store, tab: tab, noteTitle: { _ in title.tell() }, show: { _ in }, close: {}))
         #expect(title.told.last == "Release 2.0")
@@ -44,6 +46,21 @@ import TestSupport
         #expect(store.unreadCount == 0)
     }
 
+    /// What opens then is for the app to know.
+    @Test(arguments: [
+        (ReminderSubject.pr(1), "app-ios #1"), (.repository, "app-ios"), (.aNote, "Release 2.0"), (.newsItem, "Item 7"), (.workItem, "TEAM-431"),
+    ], [RemindersPanel.Tab.upcoming, .history])
+    func aClickClosesThePanelAndShowsWhatTheReminderIsAbout(_ reminder: (subject: ReminderSubject, name: String), tab: RemindersPanel.Tab) async {
+        await store.set(reminder.subject, .in1Hour)
+        if tab == .history { await goOff() }
+        var calls: [String] = []
+        let panel = RemindersPanel(
+            reminders: store, tab: tab, noteTitle: { _ in "Release 2.0" }, show: { calls.append($0.id) }, close: { calls.append("close") }
+        )
+        #expect(press(reminder.name, in: draw(panel)))
+        #expect(calls == ["close", reminder.subject.id])
+    }
+
     /// The reminder saved the title of that time.
     @Test func aNoteShowsTheTitleItHasNow() {
         func name(_ title: String?) -> String {
@@ -54,8 +71,7 @@ import TestSupport
 
     @Test func theButtonNeedsOnlyWhatItIsGiven() async {
         await store.set(.pr(1), .in1Hour)
-        clock.now += 2 * 3600
-        await store.sync()
+        await goOff()
         #expect(store.unreadCount == 1)
         _ = draw(RemindersButton(reminders: store, noteTitle: { _ in nil }, show: { _ in }))
     }
