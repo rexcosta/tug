@@ -1,16 +1,16 @@
 import SwiftUI
 
 /// The header of a section, with a number or a word at its end.
-struct SectionTitle: View {
+public struct SectionTitle: View {
     let title: String
     let detail: String?
 
-    init(_ title: String, detail: String?) {
+    public init(_ title: String, detail: String?) {
         self.title = title
         self.detail = detail
     }
 
-    var body: some View {
+    public var body: some View {
         HStack {
             Text(title)
             Spacer()
@@ -21,16 +21,16 @@ struct SectionTitle: View {
 }
 
 /// A line that is no row.
-struct ListNote: View {
+public struct ListNote: View {
     let text: String
     let isProblem: Bool
 
-    init(_ text: String, isProblem: Bool = false) {
+    public init(_ text: String, isProblem: Bool = false) {
         self.text = text
         self.isProblem = isProblem
     }
 
-    var body: some View {
+    public var body: some View {
         Group {
             if isProblem { Label(text, systemImage: "exclamationmark.triangle") } else { Text(text) }
         }
