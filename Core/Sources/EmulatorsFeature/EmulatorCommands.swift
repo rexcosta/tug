@@ -1,13 +1,14 @@
-import DashboardCore
 import SwiftUI
 
 /// The Emulators menu of the menu bar.
-struct EmulatorCommands: Commands {
+public struct EmulatorCommands: Commands {
     @Environment(\.openWindow) private var openWindow
 
-    var body: some Commands {
+    public init() {}
+
+    public var body: some Commands {
         CommandMenu("Emulators") {
-            Button("Show Emulators") { openWindow(id: "emulators") }
+            Button("Show Emulators") { openWindow(id: EmulatorsWindow.id) }
                 .keyboardShortcut("e", modifiers: [.command, .shift])
             Divider()
             SelectedDeviceItems()

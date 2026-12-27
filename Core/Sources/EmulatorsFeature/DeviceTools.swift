@@ -1,7 +1,7 @@
-// Only the two enums: both packages have a `CommandRunner` too, which would clash with the one of GHWrapper.
-import enum AndroidWrapper.Android
+import AndroidWrapper
 import Foundation
-import enum SimulatorWrapper.Simulator
+import Shared
+import SimulatorWrapper
 
 /// Why Android's tools, or Xcode's, didn't do what Tug asked.
 public enum DeviceError: Error, Equatable, Sendable {

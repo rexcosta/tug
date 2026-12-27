@@ -1,5 +1,6 @@
 import CleanupFeature
 import DashboardCore
+import EmulatorsFeature
 import FirebaseFeature
 import NotesFeature
 import SwiftUI
@@ -102,10 +103,9 @@ struct TugApp: App {
         }
         .defaultSize(width: 1040, height: 720)
 
-        Window("Emulators", id: "emulators") {
-            EmulatorsWindow()
-                .environment(delegate.emulators)
-                .environment(delegate.notes)
+        Window("Emulators", id: EmulatorsWindow.id) {
+            EmulatorsWindow(emulators: delegate.emulators, notes: delegate.notes)
+                .attachesWindowOpener()
                 .environment(delegate.windows)
                 .frame(minWidth: 720, minHeight: 440)
         }

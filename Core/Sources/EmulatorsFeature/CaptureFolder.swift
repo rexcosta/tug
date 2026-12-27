@@ -1,4 +1,5 @@
 import AVFoundation
+import Shared
 import UniformTypeIdentifiers
 
 /// A screenshot or a video in the folder.

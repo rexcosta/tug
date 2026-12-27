@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import Shared
 
 /// The Android emulators and iOS simulators of this Mac, and what was captured of them. It reads them while someone can see the window, and
 /// what the person starts goes on when the window closes.
@@ -154,14 +155,15 @@ public final class EmulatorStore {
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let wait: @MainActor (Duration) async -> Void
 
-    /// With the tools on this Mac. `showSimulator` gets the UDID of a simulator, and opens its window.
-    public convenience init(showSimulator: @escaping @MainActor (String) -> Void) {
+    /// With the tools on this Mac.
+    public convenience init() {
         self.init(
             tools: .onThisMac, folder: CaptureFolder(url: CaptureFolder.usual), defaults: .standard, timeZone: .autoupdatingCurrent,
-            showSimulator: showSimulator, plays: Capture.plays, now: Date.init, wait: { try? await Task.sleep(for: $0) }
+            showSimulator: openSimulator, plays: Capture.plays, now: Date.init, wait: { try? await Task.sleep(for: $0) }
         )
     }
 
+    /// `showSimulator` gets the UDID of a simulator, and opens its window.
     init(
         tools: [Device.Platform: any DeviceTools], folder: CaptureFolder, defaults: UserDefaults, timeZone: TimeZone,
         showSimulator: @escaping @MainActor (String) -> Void, plays: @escaping @Sendable (URL) async -> Bool, now: @escaping () -> Date,

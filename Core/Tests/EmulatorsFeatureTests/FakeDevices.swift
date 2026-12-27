@@ -1,7 +1,8 @@
-import enum AndroidWrapper.Android
+import AndroidWrapper
 import Foundation
-import enum SimulatorWrapper.Simulator
-@testable import DashboardCore
+import SimulatorWrapper
+import TestSupport
+@testable import EmulatorsFeature
 
 extension Device {
     static let mediumPhone = Device(

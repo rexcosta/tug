@@ -1,12 +1,20 @@
 import AppKit
-import DashboardCore
+import Shared
 import SwiftUI
 
 /// The Android emulators and iOS simulators of this Mac. It needs no GitHub, so it works while the dashboard shows the setup steps.
-struct EmulatorsWindow: View {
-    @Environment(EmulatorStore.self) private var emulators
+public struct EmulatorsWindow: View {
+    public static let id = "emulators"
 
-    var body: some View {
+    let emulators: EmulatorStore
+    let notes: any NoteTaking
+
+    public init(emulators: EmulatorStore, notes: any NoteTaking) {
+        self.emulators = emulators
+        self.notes = notes
+    }
+
+    public var body: some View {
         Group {
             if emulators.needsSetup {
                 EmulatorSetupView()
@@ -15,14 +23,13 @@ struct EmulatorsWindow: View {
                     DeviceList()
                         .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 420)
                 } detail: {
-                    EmulatorDetail()
+                    EmulatorDetail(notes: notes)
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle("Emulators")
         .navigationSubtitle(subtitle)
-        .attachesWindowOpener()
         // Tells ⌘R and the Emulators menu that this window is in front.
         .focusedSceneValue(emulators)
         .background { WindowWatcher(onVisibility: { emulators.isVisible = $0 }, onFront: { emulators.cameToFront() }) }
@@ -46,6 +53,7 @@ struct EmulatorsWindow: View {
                 .help("Refresh (⌘R). While you can see this window, Tug also looks every 5 seconds.")
             }
         }
+        .environment(emulators)
     }
 
     private var subtitle: String {
@@ -217,13 +225,14 @@ private struct GapNote: View {
 
 private struct EmulatorDetail: View {
     @Environment(EmulatorStore.self) private var emulators
+    let notes: any NoteTaking
 
     var body: some View {
         if emulators.selection == .captures {
-            CapturesView(title: "All Captures", captures: emulators.captures ?? [], showsDevices: true)
+            CapturesView(title: "All Captures", captures: emulators.captures ?? [], showsDevices: true, notes: notes)
                 .padding(20)
         } else if let device = emulators.selectedDevice {
-            DeviceView(device: device)
+            DeviceView(device: device, notes: notes)
                 // Another device starts at its own place.
                 .id(device.id)
         } else if emulators.hasRead {
@@ -238,14 +247,16 @@ private struct EmulatorDetail: View {
 // MARK: - The main window
 
 /// Emulators in the toolbar of the main window. It is red while a device records: that goes on when the Emulators window is closed.
-struct EmulatorsButton: View {
-    @Environment(EmulatorStore.self) private var emulators
+public struct EmulatorsButton: View {
+    let emulators: EmulatorStore
     @Environment(\.openWindow) private var openWindow
 
-    var body: some View {
+    public init(emulators: EmulatorStore) { self.emulators = emulators }
+
+    public var body: some View {
         let isRecording = emulators.isRecording
 
-        Button { openWindow(id: "emulators") } label: {
+        Button { openWindow(id: EmulatorsWindow.id) } label: {
             let label = Label("Emulators", systemImage: "smartphone")
             if isRecording { label.foregroundStyle(.red) } else { label }
         }

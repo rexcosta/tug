@@ -1,6 +1,7 @@
 import AppKit
 import CleanupFeature
 import DashboardCore
+import EmulatorsFeature
 import FirebaseFeature
 import NotesFeature
 import UserNotifications
@@ -89,7 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     let cleanup = CleanupStore()
     let firebase = FirebaseStore()
     let jira = JiraStore()
-    let emulators = EmulatorStore(showSimulator: openSimulator)
+    let emulators = EmulatorStore()
     let windows = WindowOpener()
     let exporter = NoteExporter()
 
@@ -101,7 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             let areSaved = await emulators.finishRecordings()
             sender.reply(toApplicationShouldTerminate: areSaved)
             guard !areSaved else { return }
-            windows.open(AppWindow.emulators.rawValue)
+            windows.open(EmulatorsWindow.id)
             sender.activate()
         }
         return .terminateLater

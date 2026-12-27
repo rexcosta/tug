@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import DashboardCore
+@testable import EmulatorsFeature
 
 @Suite struct DeviceTests {
     @Test func androidComesFirstAndThenTheNewestSystem() {

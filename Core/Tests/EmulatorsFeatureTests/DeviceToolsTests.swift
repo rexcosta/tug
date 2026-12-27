@@ -1,8 +1,9 @@
-import enum AndroidWrapper.Android
+import AndroidWrapper
 import Foundation
-import enum SimulatorWrapper.Simulator
+import SimulatorWrapper
 import Testing
-@testable import DashboardCore
+import TestSupport
+@testable import EmulatorsFeature
 
 @Suite struct SimulatorToolsTests {
     private let fake = FakeSimulator()
