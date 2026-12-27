@@ -85,7 +85,6 @@ private struct DayTitle: View {
 private struct CaptureTile: View {
     @Environment(EmulatorStore.self) private var emulators
     @Environment(NoteStore.self) private var notes
-    @Environment(\.openWindow) private var openWindow
     let capture: Capture
     let showsDevice: Bool
     let isSelected: Bool
@@ -115,7 +114,7 @@ private struct CaptureTile: View {
         .contextMenu {
             Button("Open", action: open)
             Button("Copy", action: copyFile)
-            Button("Make a Note", action: makeNote)
+            Button("Make a Note") { notes.makeNote(text: name, files: [capture.url]) }
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([capture.url]) }
             Divider()
             Button("Move to Trash", role: .destructive) { Task { await emulators.moveToTrash(capture) } }
@@ -135,12 +134,6 @@ private struct CaptureTile: View {
     private func copyFile() {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.writeObjects([capture.pasteboardItem])
-    }
-
-    private func makeNote() {
-        let note = notes.add(text: name)
-        Task { await notes.addAttachments([capture.url], to: note.id) }
-        openWindow(id: AppWindow.notes.rawValue)
     }
 }
 

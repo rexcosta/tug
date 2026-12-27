@@ -1,10 +1,12 @@
 import Foundation
+import Shared
 import Testing
 import TestSupport
 @testable import NotesFeature
 
 private final class Clock { var now = at("2026-12-17T10:00:00Z") }
 private final class Deleted { var ids: Set<Note.ID> = [] }
+private final class Shown { var times = 0 }
 
 @MainActor @Suite struct NoteStoreTests {
     private let folder = try! temporaryFolder()
@@ -259,6 +261,28 @@ private final class Deleted { var ids: Set<Note.ID> = [] }
         await store.addAttachments([sources.appending(path: "gone.txt")], to: note.id)
         store.select([])
         #expect(store.copyFailures[note.id]?.map(\.fileName) == ["gone.txt"])
+    }
+
+    /// As from a capture in the Emulators window.
+    @Test func aNoteForAnotherWindowHasItsFilesAndShows() async throws {
+        let shown = Shown()
+        let store = NoteStore(folder: folder, showWindow: { shown.times += 1 })
+        let notes: any NoteTaking = store
+        notes.makeNote(text: "iPhone 17 (iOS 27.2)", files: [try file("login.png", "12345")])
+        let note = try #require(store.notes.first)
+        #expect(store.selection == [note.id] && shown.times == 1)
+        await until { store.note(note.id)?.attachments.isEmpty == false }
+        let saved = NoteStore(folder: folder).note(note.id)
+        #expect(saved?.text == "iPhone 17 (iOS 27.2)" && saved?.attachments.map(\.fileName) == ["login.png"])
+    }
+
+    /// The person can delete a capture in Finder before they click. The Notes window says so.
+    @Test func aNoteForAnotherWindowSaysWhichFileIsMissing() async throws {
+        let store = NoteStore(folder: folder)
+        store.makeNote(text: "iPhone 17 (iOS 27.2)", files: [sources.appending(path: "gone.png")])
+        let note = try #require(store.notes.first)
+        await until { store.copyFailures[note.id] != nil }
+        #expect(store.copyFailures[note.id]?.map(\.fileName) == ["gone.png"] && store.note(note.id)?.text == "iPhone 17 (iOS 27.2)")
     }
 
     @Test func theCountOfRunningCopiesEndsAtNothing() async throws {

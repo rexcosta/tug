@@ -84,7 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// A deleted note takes its reminders with it.
     lazy var notes = NoteStore(folder: NoteStore.defaultFolder, onDelete: { [reminders] ids in
         Task { await reminders.removeAll(of: Set(ids.map(ReminderSubject.id(ofNote:)))) }
-    })
+    }, showWindow: { [windows] in windows.open(NotesWindow.id) })
     let news = NewsStore(client: .live)
     let cleanup = CleanupStore()
     let firebase = FirebaseStore()
