@@ -33,18 +33,18 @@ public struct NotificationScheduler: ReminderScheduler {
 
     private var center: UNUserNotificationCenter { .current() }
 
-    public func requestPermission() async -> Bool {
+    func requestPermission() async -> Bool {
         (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
     }
 
-    public func schedule(_ reminder: Reminder) async throws { try await center.add(Self.request(for: reminder)) }
+    func schedule(_ reminder: Reminder) async throws { try await center.add(Self.request(for: reminder)) }
 
-    public func cancel(_ ids: Set<Reminder.ID>) async {
+    func cancel(_ ids: Set<Reminder.ID>) async {
         center.removePendingNotificationRequests(withIdentifiers: Array(ids))
         center.removeDeliveredNotifications(withIdentifiers: Array(ids))
     }
 
-    public func pending() async -> Set<Reminder.ID> {
+    func pending() async -> Set<Reminder.ID> {
         Set(await center.pendingNotificationRequests().map(\.identifier))
     }
 
