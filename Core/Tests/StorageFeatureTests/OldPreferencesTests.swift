@@ -86,6 +86,6 @@ import TestSupport
         preferences.set("/a/b", forKey: "lastActionFolder")
         preferences.set(place.url.path, forKey: "dataFolder")
         do { #expect(await DataFolder(preferences: preferences).open() != nil) }
-        #expect(contents(of: place.file("Data")) == ["tug.json"] && preferences.string(forKey: "lastActionFolder") == "/a/b")
+        #expect(contents(of: place.file("Data")) == [".git", "tug.json"] && preferences.string(forKey: "lastActionFolder") == "/a/b")
     }
 }

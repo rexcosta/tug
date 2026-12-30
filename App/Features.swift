@@ -100,7 +100,9 @@ final class Features {
             notes.leave()
             problem = await storage.finish()
         } while notes.hasUnsaved
-        return problem.map(askToQuit) ?? true
+        guard problem.map(askToQuit) ?? true else { return false }
+        await storage.makeLastVersion()
+        return true
     }
 
     private func askToQuit(_ problem: String) -> Bool {

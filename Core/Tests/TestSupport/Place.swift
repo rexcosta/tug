@@ -13,7 +13,11 @@ import StorageFeature
     /// Why the Trash takes nothing.
     public let trashProblem = OSAllocatedUnfairLock<CocoaError.Code?>(initialState: nil)
 
-    public init() throws {
+    private let keepsHistory: Bool
+
+    /// Most tests need no git, and are much faster without it.
+    public init(keepsHistory: Bool = false) throws {
+        self.keepsHistory = keepsHistory
         url = try temporaryFolder().appending(path: "Tug", directoryHint: .isDirectory)
         bin = try temporaryFolder()
     }
@@ -24,7 +28,9 @@ import StorageFeature
             if let code = trashProblem.withLock(\.self) { throw CocoaError(code) }
             try FileManager.default.moveItem(at: item, to: bin.appending(path: uniqueFileName(item.lastPathComponent, taken: Set(contents(of: bin)))))
         }
-        return DataFolder(place: url, oldPreferences: preferences, trash: trash, isOtherTugOpen: { self.isOtherTugOpen })
+        return DataFolder(
+            place: url, oldPreferences: preferences, keepsHistory: keepsHistory, trash: trash, isOtherTugOpen: { self.isOtherTugOpen }
+        )
     }
 
     /// The files of a new start.
@@ -37,6 +43,27 @@ import StorageFeature
 
     public func file(_ path: String) -> URL { url.appending(path: path) }
     public func text(_ path: String) -> String? { try? String(contentsOf: file(path), encoding: .utf8) }
+
+    // MARK: Older versions
+
+    public var history: URL { file("History") }
+    /// What `tug.json` says.
+    public var id: String? { text("Data/tug.json")?.firstMatch(of: /"id" : "([0-9A-F-]{36})"/).map { String($0.1) } }
+
+    /// Asks the history of the folder with the real git, and gives what it prints.
+    public func git(_ arguments: String...) throws -> String {
+        let git = Process(), output = Pipe()
+        git.executableURL = URL(filePath: "/usr/bin/git")
+        git.arguments = ["--git-dir=\(history.appending(path: "\(id ?? "").git").path)"] + arguments
+        (git.standardOutput, git.standardError) = (output, FileHandle.nullDevice)
+        try git.run()
+        let data = try output.fileHandleForReading.readToEnd() ?? Data()
+        git.waitUntilExit()
+        guard git.terminationStatus == 0 else { throw CocoaError(.executableNotLoadable) }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    public var isWithoutVersions: Bool { (try? git("rev-parse", "HEAD")) == nil }
 }
 
 /// The names in a folder, sorted. None when it isn't there.

@@ -136,6 +136,22 @@ public final class FolderStorage: Storage {
         return problem
     }
 
+    /// For when Tug quits, after `finish()`: makes a version of what git doesn't have yet. When git needs longer, Tug can quit all the same: the
+    /// files are safe, and the next start makes the version.
+    public func makeLastVersion(within limit: Duration = .seconds(10)) async {
+        let (ends, end) = AsyncStream.makeStream(of: Void.self)
+        Task { [folder] in
+            await folder.makeVersion()
+            end.finish()
+        }
+        let clock = Task {
+            try? await Task.sleep(for: limit)
+            end.finish()
+        }
+        for await _ in ends {}
+        clock.cancel()
+    }
+
     /// Nil when it worked. Otherwise the reason.
     private func perform(_ step: Step) async -> String? {
         do throws(VersionedFolder.Problem) {
@@ -191,7 +207,10 @@ extension VersionedFolder.Problem {
         case .inUse: "Another Tug uses its folder."
         case .closed: "Its folder is closed."
         case .badPath(let path): "A file here can’t have the name “\(URL(filePath: path).lastPathComponent)”."
-        case .history: "The older versions can’t be used."
+        case .history(.inUse): "Another Tug uses the older versions."
+        case .history(.gitMissing): "git isn’t installed."
+        case .history(.gitTooOld(let version)): "git \(version) is too old for the older versions. They need 2.32 or later."
+        case .history(.failed(let text)): "The older versions can’t be used: \(text)"
         case .failed(let text): text
         }
     }
