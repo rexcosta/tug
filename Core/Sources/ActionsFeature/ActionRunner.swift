@@ -22,9 +22,9 @@ public final class ActionRunner: ActionRunning {
     @ObservationIgnored private let showWindow: () -> Void
 
     /// `showWindow` opens the Actions window, for a new action.
-    public convenience init(actions: ActionStore, claude: ClaudeStatus, showWindow: @escaping () -> Void) {
+    public convenience init(actions: ActionStore, claude: ClaudeStatus, storage: any Storage, showWindow: @escaping () -> Void) {
         self.init(
-            actions: actions, claude: claude, folders: FolderLinks(), scripts: TerminalScript.parent, open: TerminalLauncher.open,
+            actions: actions, claude: claude, folders: FolderLinks(storage: storage), scripts: TerminalScript.parent, open: TerminalLauncher.open,
             showWindow: showWindow
         )
     }

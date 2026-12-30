@@ -24,7 +24,7 @@ private final class FakeApp: Reminding, NoteTaking, ActionRunning {
 @MainActor @Suite struct NewsWindowTests {
     private let web = FakeWeb(), app = FakeApp()
 
-    private func makeStore() -> NewsStore { NewsStore(client: NewsClient(web: web), defaults: MemoryDefaults()) }
+    private func makeStore() -> NewsStore { NewsStore(client: NewsClient(web: web), storage: MemoryStorage()) }
     private func draw(_ news: NewsStore) -> NSWindow {
         TestSupport.draw(NewsWindow(news: news, reminders: app, notes: app, actions: app))
     }

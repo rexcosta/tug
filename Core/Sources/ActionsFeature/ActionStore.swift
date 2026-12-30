@@ -37,22 +37,41 @@ extension Action {
     ]
 }
 
+/// What `actions.json` holds. `ActionStore` and `FolderLinks` each have a part of it.
+struct ActionsFile: Codable {
+    private static let path = "actions.json"
+
+    /// Nil until the first launch has made some.
+    var actions: [Action]?
+    /// Folder paths by "owner/repo" in lower case, because GitHub ignores the case of names, by "news", and by "jira:site/project".
+    var folders: [String: String]?
+    /// The folder linked last.
+    var lastFolder: String?
+
+    @MainActor static func load(from storage: any Storage) -> ActionsFile { storage.load(ActionsFile.self, from: path) ?? ActionsFile() }
+
+    /// Leaves the other part as it is.
+    @MainActor static func change(in storage: any Storage, _ change: (inout ActionsFile) -> Void) {
+        var file = load(from: storage)
+        change(&file)
+        storage.save(file, to: path)
+    }
+}
+
 /// The person's actions, in the order of the Actions window.
 @MainActor @Observable
 public final class ActionStore {
-    private static let key = "actions"
-
     private(set) var actions: [Action]
     /// The action the Actions window shows.
     var selectedID: Action.ID?
 
-    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let storage: any Storage
 
     /// The first launch gets the starter actions. They are saved at once, so an empty list stays empty.
-    public init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-        if let data = defaults.data(forKey: Self.key) {
-            actions = (try? JSONDecoder().decode([Action].self, from: data)) ?? []
+    public init(storage: any Storage) {
+        self.storage = storage
+        if let saved = ActionsFile.load(from: storage).actions {
+            actions = saved
         } else {
             actions = Action.starters
             save()
@@ -108,6 +127,6 @@ public final class ActionStore {
     }
 
     private func save() {
-        defaults.set(try? JSONEncoder().encode(actions), forKey: Self.key)
+        ActionsFile.change(in: storage) { $0.actions = actions }
     }
 }

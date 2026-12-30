@@ -17,28 +17,33 @@ import UserNotifications
 final class Features {
     let storage: FolderStorage
     private let windows: WindowOpener
-    let dashboard = DashboardStore()
+    let dashboard: DashboardStore
     let reminders: ReminderStore
-    let actions = ActionStore()
+    let actions: ActionStore
     let claude = ClaudeStatus()
     let comments = CommentsStore()
     let runner: ActionRunner
     let notes: NoteStore
-    let news = NewsStore()
+    let news: NewsStore
     let cleanup = CleanupStore()
-    let firebase = FirebaseStore()
-    let jira = JiraStore()
+    let firebase: FirebaseStore
+    let jira: JiraStore
     let emulators = EmulatorStore()
     let exporter = NoteExporter()
 
     init(storage: FolderStorage, windows: WindowOpener) {
         self.storage = storage
         self.windows = windows
-        let reminders = ReminderStore { subject in
+        dashboard = DashboardStore(storage: storage)
+        news = NewsStore(storage: storage)
+        firebase = FirebaseStore(storage: storage)
+        jira = JiraStore(storage: storage)
+        let reminders = ReminderStore(storage: storage) { subject in
             if subject.window != .dashboard { windows.open(subject.window.id) }
         }
         self.reminders = reminders
-        runner = ActionRunner(actions: actions, claude: claude, showWindow: { windows.open(ActionsWindow.id) })
+        actions = ActionStore(storage: storage)
+        runner = ActionRunner(actions: actions, claude: claude, storage: storage, showWindow: { windows.open(ActionsWindow.id) })
         // A deleted note takes its reminders with it.
         notes = NoteStore(storage: storage, onDelete: { ids in
             Task { await reminders.removeAll(of: Set(ids.map(ReminderSubject.id(ofNote:)))) }
@@ -89,9 +94,13 @@ final class Features {
             NSApp.activate()
             return false
         }
-        notes.leave()
-        guard let problem = await storage.finish() else { return true }
-        return askToQuit(problem)
+        var problem: String?
+        // The person can still type while the disk is busy.
+        repeat {
+            notes.leave()
+            problem = await storage.finish()
+        } while notes.hasUnsaved
+        return problem.map(askToQuit) ?? true
     }
 
     private func askToQuit(_ problem: String) -> Bool {

@@ -8,11 +8,16 @@ import TestSupport
 
 @MainActor @Suite struct NewsStoreTests {
     private let web = FakeWeb()
-    private let defaults = MemoryDefaults()
+    private let storage = MemoryStorage()
     private let address = "https://example.com/feed"
-    private let key = "newsRead https://example.com/feed"
 
-    private func makeStore() -> NewsStore { NewsStore(client: NewsClient(web: web), defaults: defaults) }
+    private func makeStore() -> NewsStore { NewsStore(client: NewsClient(web: web), storage: storage) }
+
+    /// The read items of that feed, as saved.
+    private var savedIDs: [String]? {
+        let file = storage.read("news-read.json").flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: [String: [String]]]
+        return file?["read"]?[address]
+    }
 
     /// A store that follows https://example.com/feed, which had the items 1 and 2 when it was added.
     private func storeWithASource() async -> NewsStore {
@@ -72,12 +77,12 @@ import TestSupport
     @Test func readAndUnreadAreKept() async {
         let store = await storeWithASource(), one = NewsItem.ID(feed: feedURL, item: "1")
         store.setRead(false, one)
-        #expect(store.isUnread(one) && defaults.stringArray(forKey: key) == ["2"])
+        #expect(store.isUnread(one) && savedIDs == ["2"])
         store.setRead(true, one)
-        #expect(!store.isUnread(one) && Set(defaults.stringArray(forKey: key) ?? []) == ["1", "2"])
+        #expect(!store.isUnread(one) && Set(savedIDs ?? []) == ["1", "2"])
         store.setRead(false, one)
         store.markAllAsRead(in: .all)
-        #expect(store.unreadCount(in: .all) == 0 && defaults.stringArray(forKey: key)?.count == 2)
+        #expect(store.unreadCount(in: .all) == 0 && savedIDs?.count == 2)
     }
 
     @Test func theSameIDInTwoSourcesIsTwoItems() async {
@@ -147,10 +152,18 @@ import TestSupport
         _ = await store.add("example.com/feed")
         web.answer(address) { .init(body: rss([601])) }
         await store.refresh()
-        #expect(defaults.stringArray(forKey: key)?.count == 500)
+        #expect(savedIDs?.count == 500)
         web.answer(address) { .init(body: rss(Array(1...601))) }
         await store.refresh()
         #expect(store.unreadCount(in: .all) == 101)
+    }
+
+    /// Tug refreshes every 30 minutes, and the file can be large.
+    @Test func aRefreshWithoutNewsSavesNothing() async {
+        let store = await storeWithASource()
+        storage.remove("news-read.json")
+        await store.refresh()
+        #expect(store.shown.count == 2 && savedIDs == nil)
     }
 
     @Test func aFeedThatIsThereAlreadyIsOnlySelected() async {
@@ -194,7 +207,7 @@ import TestSupport
         await gate.open()
         await refresh.value
         #expect(store.sources.isEmpty && store.shown.isEmpty && store.selection == .all)
-        #expect(defaults.stringArray(forKey: key) == nil && makeStore().sources.isEmpty)
+        #expect(savedIDs == nil && makeStore().sources.isEmpty)
     }
 
     @Test func aRefreshDuringARefreshWaitsForIt() async {

@@ -23,13 +23,19 @@ public final class FirebaseStore {
         fileprivate let round: Int
     }
 
-    private enum Key {
-        static let project = "firebaseProject"
-        static let apps = "firebaseApps"
-        static let period = "firebasePeriod"
-        static let kind = "firebaseKind"
-        static let allowed = "firebaseAllowedProjects"
+    /// What `firebase.json` holds.
+    private struct File: Codable {
+        var project: Firebase.Project.ID?
+        /// By project.
+        var apps: [Firebase.Project.ID: String]?
+        /// As text, so that one that only a later Tug has doesn't make the whole file unreadable. The same for `kind`.
+        var period: String?
+        var kind: String?
+        /// Those that the person let Tug read.
+        var allowedProjects: [Firebase.Project.ID]?
     }
+
+    private static let path = "firebase.json"
 
     private struct List<Item> {
         let items: [Item]
@@ -61,11 +67,11 @@ public final class FirebaseStore {
         didSet {
             guard selectedProjectID != oldValue else { return }
             openIssue = nil
-            defaults.set(selectedProjectID, forKey: Key.project)
+            save()
         }
     }
     var period: CrashPeriod {
-        didSet { defaults.set(period.rawValue, forKey: Key.period) }
+        didSet { save() }
     }
     /// The issue whose page shows in place of the dashboard.
     var openIssue: CountedIssue?
@@ -92,37 +98,46 @@ public final class FirebaseStore {
     @ObservationIgnored private let projectsClient: any Firebase.ProjectsClient
     @ObservationIgnored private let appsClient: any Firebase.AppsClient
     @ObservationIgnored private let reader: CrashReader
-    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let storage: any Storage
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let calendar: Calendar
 
     /// With the `firebase` on this Mac.
-    public convenience init() {
+    public convenience init(storage: any Storage) {
         let firebase = Firebase()
         self.init(
-            account: firebase.account, projects: firebase.projects, apps: firebase.apps, crashlytics: firebase.crashlytics, defaults: .standard,
+            account: firebase.account, projects: firebase.projects, apps: firebase.apps, crashlytics: firebase.crashlytics, storage: storage,
             now: Date.init, calendar: .autoupdatingCurrent
         )
     }
 
     init(
         account: any Firebase.AccountClient, projects: any Firebase.ProjectsClient, apps: any Firebase.AppsClient,
-        crashlytics: any Firebase.CrashlyticsClient, defaults: UserDefaults, now: @escaping () -> Date, calendar: Calendar
+        crashlytics: any Firebase.CrashlyticsClient, storage: any Storage, now: @escaping () -> Date, calendar: Calendar
     ) {
         self.account = account
         projectsClient = projects
         appsClient = apps
         reader = CrashReader(client: crashlytics)
-        self.defaults = defaults
+        self.storage = storage
         self.now = now
         self.calendar = calendar
-        selectedProjectID = defaults.string(forKey: Key.project)
-        chosenApps = defaults.dictionary(forKey: Key.apps) as? [String: String] ?? [:]
-        period = defaults.string(forKey: Key.period).flatMap(CrashPeriod.init) ?? .week
-        chosenKind = defaults.string(forKey: Key.kind).flatMap(CrashKind.init) ?? .crashes
-        allowedProjects = Set(defaults.stringArray(forKey: Key.allowed) ?? [])
+        let file = storage.load(File.self, from: Self.path) ?? File()
+        selectedProjectID = file.project
+        chosenApps = file.apps ?? [:]
+        period = file.period.flatMap(CrashPeriod.init) ?? .week
+        chosenKind = file.kind.flatMap(CrashKind.init) ?? .crashes
+        allowedProjects = Set(file.allowedProjects ?? [])
         // Known at once, so the window can open on the right screen.
         if !account.isInstalled { setupProblem = .missing }
+    }
+
+    private func save() {
+        let file = File(
+            project: selectedProjectID, apps: chosenApps, period: period.rawValue, kind: chosenKind.rawValue,
+            allowedProjects: allowedProjects.sorted()
+        )
+        storage.save(file, to: Self.path)
     }
 
     // MARK: What shows
@@ -143,7 +158,7 @@ public final class FirebaseStore {
     func select(app: Firebase.AppID) {
         guard let selectedProjectID else { return }
         chosenApps[selectedProjectID] = app.description
-        defaults.set(chosenApps, forKey: Key.apps)
+        save()
         openIssue = nil
     }
 
@@ -156,7 +171,7 @@ public final class FirebaseStore {
         }
         set {
             chosenKind = newValue
-            defaults.set(newValue.rawValue, forKey: Key.kind)
+            save()
         }
     }
 
@@ -185,7 +200,7 @@ public final class FirebaseStore {
     func allowReading() {
         guard let selectedProjectID else { return }
         allowedProjects.insert(selectedProjectID)
-        defaults.set(allowedProjects.sorted(), forKey: Key.allowed)
+        save()
     }
 
     // MARK: Reading

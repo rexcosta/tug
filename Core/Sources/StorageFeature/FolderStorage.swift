@@ -12,17 +12,22 @@ public final class FolderStorage: Storage {
 
     /// Why something couldn't be saved. It is still in memory, and Tug tries again.
     public private(set) var problem: String?
+    /// The files that were set aside, by their new names, until the person has seen that.
+    var unreadable: [String] = []
 
-    private enum Step: Equatable {
-        case write(String), remove(String)
+    /// Writes a file. Without data, it takes away what is at the path.
+    private struct Step {
+        let path: String
+        let data: Data?
 
-        var path: String { switch self { case .write(let path), .remove(let path): path } }
+        /// Whether the file at a path is another one after this, or gone with the folder that it is in.
+        func changes(_ path: String) -> Bool { path == self.path || data == nil && path.hasPrefix(self.path + "/") }
     }
 
     @ObservationIgnored private let folder: VersionedFolder
-    @ObservationIgnored var retryDelay: Duration = .seconds(30)
+    @ObservationIgnored package var retryDelay: Duration = .seconds(30)
     @ObservationIgnored private var contents: Contents
-    /// What the disk doesn't have yet, the oldest first. A step takes the content that is there when its turn comes.
+    /// What the disk doesn't have yet, the oldest first.
     @ObservationIgnored private var waiting: [Step] = []
     /// What the disk didn't take the last time.
     @ObservationIgnored private var failed: [Step] = []
@@ -41,7 +46,7 @@ public final class FolderStorage: Storage {
     public func write(_ data: Data, to path: String) {
         contents.files.insert(path)
         contents.data[path] = data
-        if !waiting.contains(.write(path)) { waiting.append(.write(path)) }
+        waiting.append(Step(path: path, data: data))
         save()
     }
 
@@ -49,10 +54,19 @@ public final class FolderStorage: Storage {
         let gone = contents.files.filter { $0 == path || $0.hasPrefix(path + "/") }
         contents.files.subtract(gone)
         for path in gone { (contents.data[path], contents.places[path]) = (nil, nil) }
-        // If one of them comes back, it has to be written after this.
-        waiting.removeAll { gone.contains($0.path) }
-        waiting.append(.remove(path))
+        waiting.append(Step(path: path, data: nil))
         save()
+    }
+
+    /// Such as "actions (unreadable 2026-12-30 180203).json".
+    public func setAside(_ path: String) {
+        guard let data = contents.data[path] else { return }
+        let style = Date.ISO8601FormatStyle(dateTimeSeparator: .space, timeSeparator: .omitted, timeZone: .current)
+        let time = Date.now.formatted(style.year().month().day().time(includingFractionalSeconds: false)), name = path as NSString
+        let other = "\(name.deletingPathExtension) (unreadable \(time)).\(name.pathExtension)"
+        write(data, to: other)
+        remove(path)
+        unreadable.append(other)
     }
 
     public func names(in folder: String) -> [String] {
@@ -86,10 +100,15 @@ public final class FolderStorage: Storage {
             failed = []
             while !waiting.isEmpty {
                 let step = waiting.removeFirst()
-                guard let reason = isHeldUp(step.path) ? problem : await perform(step) else { continue }
-                problem = reason
-                // It can be waiting again. Then only its later place counts, which can be after a removal.
-                if !waiting.contains(step) { failed.append(step) }
+                // Only the latest content counts. But what goes away has its own on the way to the Trash.
+                if step.data != nil, waiting.first(where: { $0.changes(step.path) })?.data != nil { continue }
+                if let reason = isHeldUp(step.path) ? problem : await perform(step) {
+                    problem = reason
+                    failed.append(step)
+                } else {
+                    // An older content must not come back with the next try.
+                    failed.removeAll { step.changes($0.path) }
+                }
             }
             saving = nil
             if failed.isEmpty { problem = nil } else { saveLater() }
@@ -100,11 +119,7 @@ public final class FolderStorage: Storage {
     /// the same.
     private func isHeldUp(_ path: String) -> Bool {
         let path = path.lowercased()
-        return failed.contains {
-            guard case .remove(let item) = $0 else { return false }
-            let gone = item.lowercased()
-            return path == gone || path.hasPrefix(gone + "/")
-        }
+        return failed.contains { $0.data == nil && Step(path: $0.path.lowercased(), data: nil).changes(path) }
     }
 
     /// Returns when the disk has everything, or doesn't take it.
@@ -124,11 +139,7 @@ public final class FolderStorage: Storage {
     /// Nil when it worked. Otherwise the reason.
     private func perform(_ step: Step) async -> String? {
         do throws(VersionedFolder.Problem) {
-            switch step {
-            // Without content, it was removed meanwhile.
-            case .write(let path): if let data = contents.data[path] { try await folder.write(data, to: path) }
-            case .remove(let path): try await folder.remove(path)
-            }
+            if let data = step.data { try await folder.write(data, to: step.path) } else { try await folder.remove(step.path) }
             return nil
         } catch { return error.text }
     }

@@ -5,6 +5,8 @@ import Shared
 @MainActor public final class MemoryStorage: Storage {
     /// What was written, by path.
     public private(set) var files: [String: Data]
+    /// Those that a feature couldn't understand.
+    public private(set) var setAside: [String] = []
     /// What happens while a file is copied. Always something, because a copy on a disk takes a while too.
     public var whileCopying: () async -> Void = { await Task.yield() }
     private var copies: Set<String> = []
@@ -20,6 +22,11 @@ import Shared
         files = files.filter { isKept($0.key) }
         copies = copies.filter(isKept)
         try? FileManager.default.removeItem(at: url(of: path))
+    }
+
+    public func setAside(_ path: String) {
+        setAside.append(path)
+        files[path] = nil
     }
 
     public func names(in folder: String) -> [String] {

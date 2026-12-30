@@ -38,7 +38,7 @@ import TestSupport
 
     @Test func theBarIsThereOnlyWhileSomethingCanNotBeSaved() async throws {
         let storage = try await place.open()
-        let pressesTryAgain = { press("Try Again", in: draw(Text("content").savingProblem(of: storage))) }
+        let pressesTryAgain = { press("Try Again", in: draw(Text("content").folderProblems(of: storage))) }
         #expect(!pressesTryAgain())
         try setRights(0o500, of: place.file("Data"))
         storage.write(Data("1".utf8), to: "a.json")
@@ -47,5 +47,14 @@ import TestSupport
         #expect(pressesTryAgain())
         await until { storage.problem == nil }
         #expect(!pressesTryAgain() && place.text("Data/a.json") == "1")
+    }
+
+    @Test func theBarOfAFileThatWasSetAsideStaysUntilThePersonHasSeenIt() async throws {
+        try write("{ not json", to: place.file("Data/actions.json"))
+        let storage = try await place.open()
+        let pressesOK = { press("OK", in: draw(Text("content").folderProblems(of: storage))) }
+        #expect(!pressesOK())
+        storage.setAside("actions.json")
+        #expect(pressesOK() && storage.unreadable.isEmpty && !pressesOK())
     }
 }

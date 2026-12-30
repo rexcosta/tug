@@ -11,18 +11,18 @@ import TestSupport
         var scripts: [URL] = [], used: [Set<Variable>] = [], windows = 0
         var terminal: (any Error)?
     }
-    private let mac = Mac(), seen = Seen(), defaults = MemoryDefaults(), parent: URL
+    private let mac = Mac(), seen = Seen(), storage = MemoryStorage(), parent: URL
     private let summary = Action(name: "Sum Up", kind: .news, prompt: "Read {news_title} and {repo}")
 
     init() throws { parent = try temporaryFolder() }
 
     private func makeRunner(linked: Bool = true) -> ActionRunner {
-        let folders = FolderLinks(defaults: defaults, folderExists: { _ in true })
+        let folders = FolderLinks(storage: storage, folderExists: { _ in true })
         if linked { folders.link(URL(filePath: "/Users/alice/News"), for: .news) }
         let claude = ClaudeStatus(locator: ClaudeLocator(
             runner: StubRunner(), path: "/bin", home: "/Users/alice", shell: nil, isExecutable: { [mac] in mac.hasClaude && $0 == "/bin/claude" }
         ))
-        return ActionRunner(actions: ActionStore(defaults: defaults), claude: claude, folders: folders, scripts: parent, open: { [seen] in
+        return ActionRunner(actions: ActionStore(storage: storage), claude: claude, folders: folders, scripts: parent, open: { [seen] in
             if let error = seen.terminal { throw error }
             seen.scripts.append($0)
         }, showWindow: { [seen] in seen.windows += 1 })
@@ -101,30 +101,5 @@ import TestSupport
         #expect(runner.failure == nil)
         runner.needsClaude = true
         #expect(here.needsClaude.wrappedValue && !elsewhere.needsClaude.wrappedValue)
-    }
-}
-
-/// What a Tug from before has saved.
-@MainActor @Suite struct SavedActionTests {
-    private let defaults = MemoryDefaults()
-
-    @Test func savedActionsStillLoad() {
-        let saved = ["repository", "branch", "comment", "news", "jira"].map {
-            #"{"id":"\#(UUID().uuidString)","name":"N","kind":"\#($0)","prompt":"P"}"#
-        }
-        defaults.set(Data("[\(saved.joined(separator: ","))]".utf8), forKey: "actions")
-        let actions = ActionStore(defaults: defaults).actions
-        #expect(actions.map(\.kind) == [.repository, .branch, .comment, .news, .jira])
-        #expect(actions.allSatisfy { $0.name == "N" && $0.prompt == "P" })
-    }
-
-    @Test func savedFoldersStillLoad() {
-        defaults.set(["your-org/app-ios": "/a", "news": "/b", "jira:mysite.atlassian.net/team": "/c"], forKey: "actionFolders")
-        defaults.set("/x/y", forKey: "lastActionFolder")
-        let folders = FolderLinks(defaults: defaults, folderExists: { _ in true })
-        #expect(folders.folder(for: .repository(owner: "Your-Org", name: "App-iOS", url: URL(filePath: "/")))?.path == "/a")
-        #expect(folders.folder(for: .news)?.path == "/b")
-        #expect(folders.folder(for: .jira(site: "mysite.atlassian.net", project: "TEAM"))?.path == "/c")
-        #expect(folders.startFolder?.path == "/x")
     }
 }

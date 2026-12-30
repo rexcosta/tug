@@ -22,6 +22,8 @@ public final class NoteStore: NoteTaking {
         }
     }
 
+    private struct Deleted: LocalizedError { let errorDescription: String? = "The note was deleted." }
+
     /// The note changed last first.
     private(set) var notes: [Note] = []
     private(set) var selection: Set<Note.ID> = []
@@ -130,12 +132,16 @@ public final class NoteStore: NoteTaking {
     /// Deletes notes with their folders, which go to the Trash. Then tells `onDelete`.
     func delete(_ ids: Set<Note.ID>) {
         guard !ids.isEmpty else { return }
+        // So that the last words are in the Trash too.
+        flush()
         notes.removeAll { ids.contains($0.id) }
         selection.subtract(ids)
-        unsaved.subtract(ids)
         for id in ids { storage.remove(Self.folder(of: id)) }
         onDelete(ids)
     }
+
+    /// Whether something was typed since the last save.
+    public var hasUnsaved: Bool { !unsaved.isEmpty }
 
     /// Saves every change that waits.
     func flush() {
@@ -160,9 +166,6 @@ public final class NoteStore: NoteTaking {
     /// `copying` counts the call while it runs.
     @discardableResult
     func addAttachments(_ files: [URL], to id: Note.ID) async -> [CopyFailure] {
-        guard note(id) != nil else {
-            return files.map { CopyFailure(fileName: $0.lastPathComponent, reason: "The note was deleted.") }
-        }
         copying[id, default: 0] += 1
 
         // Every name is taken before the first copy starts. A file that a cut-short copy left in the
@@ -184,12 +187,13 @@ public final class NoteStore: NoteTaking {
         for (source, name) in copies {
             defer { reserved[id]?.remove(name) }
             do {
+                // The person can delete the note while its files are copied.
+                guard note(id) != nil else { throw Deleted() }
                 let size = try await storage.copy(source, to: "\(Self.attachments(of: id))/\(name)")
                 guard let index = notes.firstIndex(where: { $0.id == id }) else {
-                    // Deleted while the file was copied: the copy must not bring its folder back.
+                    // The copy must not bring its folder back.
                     storage.remove(Self.folder(of: id))
-                    failures.append(CopyFailure(fileName: source.lastPathComponent, reason: "The note was deleted."))
-                    continue
+                    throw Deleted()
                 }
                 let time = wholeSeconds(now())
                 notes[index].attachments.append(NoteAttachment(fileName: name, size: size, addedAt: time))
@@ -206,7 +210,8 @@ public final class NoteStore: NoteTaking {
         return failures
     }
 
-    /// Takes an attachment out of the note, saves the note, then removes the copy.
+    /// Takes an attachment out of the note, saves the note, then removes the copy. When nothing is left in the note, all of it goes to the
+    /// Trash, so that it can come back as one. It stays open until the person leaves it.
     func removeAttachment(_ attachmentID: NoteAttachment.ID, from id: Note.ID) {
         guard let index = notes.firstIndex(where: { $0.id == id }),
             let position = notes[index].attachments.firstIndex(where: { $0.id == attachmentID })
@@ -214,9 +219,10 @@ public final class NoteStore: NoteTaking {
 
         let attachment = notes[index].attachments.remove(at: position)
         notes[index].changedAt = wholeSeconds(now())
+        let note = notes[index]
         sort()
-        if let note = note(id) { write(note) }
-        storage.remove("\(Self.attachments(of: id))/\(attachment.fileName)")
+        write(note)
+        storage.remove(note.isEmpty ? Self.folder(of: id) : "\(Self.attachments(of: id))/\(attachment.fileName)")
     }
 
     // MARK: The files

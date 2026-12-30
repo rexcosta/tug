@@ -4,20 +4,25 @@ Tug has no server and no account of its own. What it keeps stays on your Mac, an
 
 ## What Tug keeps on your Mac
 
-Tug keeps these in its preferences, on your Mac only:
+Your data is in the folder `~/Library/Application Support/Tug/Data`, on your Mac only:
 
-- the account you chose, the accounts you added, and your pins
-- your pings of the last 2 days
-- your reminders, and their history of the last 90 days
-- your news sources, and which of their items you have read
-- your actions, and the folders for them
+- `Notes`: your [notes](notes.md) and their attachments. An attachment over 10 MB is in `Large Files` next to `Data`, and a small text file in the note says which one.
+- `actions.json`: your [actions](actions.md), and the folders for them
+- `firebase.json`: what you chose in the [Firebase](firebase.md) window, and the projects whose crashes Tug may read
+- `github.json`: the account you chose, the accounts you added, your pins, and your pings of the last 2 days
+- `jira.json`: for each login of [Jira](jira.md), with its site and email address: when Tug first read it, which comments you read or marked and which work items you opened in the last 30 days, and the last 10 people that you looked up
+- `news.json` and `news-read.json`: your [news](news.md) sources, and which of their items you have read
+- `reminders.json`: your [reminders](reminders.md), and their history of the last 90 days
+
+Only one Tug at a time can use this folder. You can read the files with any app, but change them only while Tug is closed: with its next save, Tug replaces a file that you changed, and yours goes to the Trash. When Tug can't understand one of the `.json` files in this list, it starts without it, tells you, and keeps the file under another name, such as `actions (unreadable 2026-12-30 180203).json`.
+
+Tug keeps these in its preferences:
+
 - the project folders and tools that Tug may [clean](cleanup.md)
-- what you chose in the [Firebase](firebase.md) window, and the projects whose crashes Tug may read
-- for each login of [Jira](jira.md), with its site and email address: when Tug first read it, which comments you read or marked and which work items you opened in the last 30 days, and the last 10 people that you looked up
 - the device that you selected last in [Emulators](emulators.md), and that Tug made the folder for your captures
 - which sections of the sidebar are open
 
-Your [notes](notes.md) and their attachments are files in `~/Library/Application Support/Tug/Data`, not in the preferences. An attachment over 10 MB is in `Large Files` next to it, and a small text file in the note says which one. Only one Tug at a time can use these folders. An [export](notes.md#export-notes) writes a zip file where you choose.
+An [export](notes.md#export-notes) of notes writes a zip file where you choose.
 
 The screenshots and videos that you take in [Emulators](emulators.md#captures) are files in the folder `Tug` in your Documents folder. They stay there until you delete them.
 

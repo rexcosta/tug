@@ -7,8 +7,7 @@ import TestSupport
     /// A store that a view misses shows only when it is drawn, and then it ends Tug.
     @Test func itNeedsOnlyWhatItIsGiven() async throws {
         let setup = FirebaseSetup(), firebase = setup.firebase
-        setup.defaults.set("harbor", forKey: "firebaseProject")
-        setup.defaults.set(["harbor"], forKey: "firebaseAllowedProjects")
+        setup.save(#"{"allowedProjects":["harbor"],"project":"harbor"}"#)
         let frame = Firebase.CrashEvent.Frame(symbol: "Cart.pay()", file: "Cart.swift", line: 128, library: "Harbor", isBlamed: true)
         firebase.crashEvents = [crashEvent("e1", traces: [
             .init(source: .thread, name: "main", title: nil, subtitle: nil, message: nil, isCrashed: true, isBlamed: false, frames: [frame]),
@@ -29,14 +28,13 @@ import TestSupport
     @Test func eachStepNeedsOnlyWhatItIsGiven() async {
         await show { $0.setupProblem == .missing } after: { $0.firebase.failures = ["projects": .notInstalled] }
         await show { $0.projects?.count == 2 && $0.selectedProjectID == nil }
-        await show { $0.needsPermission && $0.apps != nil } after: { $0.defaults.set("harbor", forKey: "firebaseProject") }
+        await show { $0.needsPermission && $0.apps != nil } after: { $0.save(#"{"project":"harbor"}"#) }
         await show { $0.appsProblem != nil } after: {
-            $0.defaults.set("harbor", forKey: "firebaseProject")
+            $0.save(#"{"project":"harbor"}"#)
             $0.firebase.failures = ["apps": .timedOut]
         }
         await show { $0.dashboard?.summary.isSilent == true } after: {
-            $0.defaults.set("harbor", forKey: "firebaseProject")
-            $0.defaults.set(["harbor"], forKey: "firebaseAllowedProjects")
+            $0.save(#"{"allowedProjects":["harbor"],"project":"harbor"}"#)
             $0.firebase.rows = { _ in [] }
         }
     }

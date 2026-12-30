@@ -6,30 +6,24 @@ import Shared
 /// The folders where actions open Terminal: the person's own copy of each repository, one for news, and one for each Jira project.
 @MainActor @Observable
 final class FolderLinks {
-    private enum Key {
-        static let links = "actionFolders"
-        static let last = "lastActionFolder"
-    }
-
-    /// Folder paths by "owner/repo" in lower case, because GitHub ignores the case of names, by "news", and by "jira:site/project".
     private var links: [String: String]
     /// The folder linked last.
     private var last: String?
 
-    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let storage: any Storage
     @ObservationIgnored private let folderExists: (String) -> Bool
 
     init(
-        defaults: UserDefaults = .standard,
+        storage: any Storage,
         folderExists: @escaping (String) -> Bool = { path in
             var isFolder: ObjCBool = false
             return FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) && isFolder.boolValue
         }
     ) {
-        self.defaults = defaults
+        self.storage = storage
         self.folderExists = folderExists
-        links = defaults.dictionary(forKey: Key.links) as? [String: String] ?? [:]
-        last = defaults.string(forKey: Key.last)
+        let file = ActionsFile.load(from: storage)
+        (links, last) = (file.folders ?? [:], file.lastFolder)
     }
 
     /// Nil also when the folder was moved or deleted, so that the person is asked again.
@@ -63,8 +57,7 @@ final class FolderLinks {
     }
 
     private func save() {
-        defaults.set(links, forKey: Key.links)
-        defaults.set(last, forKey: Key.last)
+        ActionsFile.change(in: storage) { ($0.folders, $0.lastFolder) = (links, last) }
     }
 }
 

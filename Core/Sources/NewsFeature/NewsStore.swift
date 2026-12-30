@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import Shared
 
 /// The news sources of the person, the items that their feeds have now, and which items are read. The items stay in memory. The
 /// sources and the IDs of the read items are saved.
@@ -10,10 +11,17 @@ public final class NewsStore {
     /// What came of an address, or of a feed that the person chose from several.
     enum Added: Equatable, Sendable { case source, choices([FoundFeed]), failed(String) }
 
-    private enum Key {
-        static let sources = "newsSources"
-        static func read(_ id: NewsSource.ID) -> String { "newsRead \(id.absoluteString)" }
+    /// What `news.json` holds.
+    private struct SourcesFile: Codable { var sources: [NewsSource] }
+
+    /// What `news-read.json` holds. It changes much more often.
+    private struct ReadFile: Codable {
+        /// The IDs of the read items by the address of their feed: those that the feed has, and then those that left it, the last one first.
+        var read: [String: [String]]
     }
+
+    private static let sourcesPath = "news.json"
+    private static let readPath = "news-read.json"
 
     /// What Tug knows of a source since it started.
     private struct Content {
@@ -40,17 +48,19 @@ public final class NewsStore {
 
     private var contents: [NewsSource.ID: Content] = [:]
     private var refreshTask: Task<Void, Never>?
+    @ObservationIgnored private var read: [String: [String]]
 
     @ObservationIgnored private let client: NewsClient
-    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let storage: any Storage
 
     /// The sources that this Mac has saved.
-    public convenience init() { self.init(client: .live, defaults: .standard) }
+    public convenience init(storage: any Storage) { self.init(client: .live, storage: storage) }
 
-    init(client: NewsClient, defaults: UserDefaults) {
+    init(client: NewsClient, storage: any Storage) {
         self.client = client
-        self.defaults = defaults
-        sources = defaults.data(forKey: Key.sources).flatMap { try? JSONDecoder().decode([NewsSource].self, from: $0) } ?? []
+        self.storage = storage
+        sources = storage.load(SourcesFile.self, from: Self.sourcesPath)?.sources ?? []
+        read = storage.load(ReadFile.self, from: Self.readPath)?.read ?? [:]
     }
 
     // MARK: What shows
@@ -101,10 +111,14 @@ public final class NewsStore {
         }
     }
 
-    /// The IDs of the read items: those that the feed has, and then those that left it, the last one first.
-    private func readIDs(of id: NewsSource.ID) -> [String] { defaults.stringArray(forKey: Key.read(id)) ?? [] }
+    private func readIDs(of id: NewsSource.ID) -> [String] { read[id.absoluteString] ?? [] }
 
-    private func save(_ readIDs: [String], of id: NewsSource.ID) { defaults.set(readIDs, forKey: Key.read(id)) }
+    /// Nil when the source is gone.
+    private func save(_ readIDs: [String]?, of id: NewsSource.ID) {
+        guard readIDs != read[id.absoluteString] else { return }
+        read[id.absoluteString] = readIDs
+        storage.save(ReadFile(read: read), to: Self.readPath)
+    }
 
     // MARK: Sources
 
@@ -144,7 +158,7 @@ public final class NewsStore {
     func remove(_ id: NewsSource.ID) {
         sources.removeAll { $0.id == id }
         contents[id] = nil
-        defaults.set(nil as Any?, forKey: Key.read(id))
+        save(nil, of: id)
         if selection == .source(id) { selection = .all }
         saveSources()
     }
@@ -154,7 +168,7 @@ public final class NewsStore {
             let order = a.name.localizedStandardCompare(b.name)
             return order == .orderedSame ? a.feed.absoluteString < b.feed.absoluteString : order == .orderedAscending
         }
-        defaults.set(try? JSONEncoder().encode(sources), forKey: Key.sources)
+        storage.save(SourcesFile(sources: sources), to: Self.sourcesPath)
     }
 
     // MARK: Refresh

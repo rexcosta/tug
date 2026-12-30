@@ -28,7 +28,7 @@ Tug copies each file into the note, so the note keeps it when you move or delete
 
 - The attachments show in the order you added them, each with a small picture of the file or its icon, and its name and size.
 - Double-click an attachment to open it in its app. Changes that you make there change the note's copy.
-- Right-click an attachment and choose **Open**, or **Remove…** to take it out of the note. Tug asks first, and puts its copy in the Trash.
+- Right-click an attachment and choose **Open**, or **Remove…** to take it out of the note. Tug asks first, and puts its copy in the Trash. When nothing else is in the note, all of the note goes there, in a folder whose name is a long ID.
 
 ## Reminders
 
@@ -47,7 +47,7 @@ You can save some of your notes, or all of them, with their attachments, in one 
 
 In the zip file, each note is a folder named after its title. The folder holds the text of the note in a text file, its attachments in an `attachments` folder, and `note.json`, a copy of the note in Tug's own format.
 
-Tug makes the zip file while you go on working. If it can't, it says why. An export changes nothing in your notes.
+Tug makes the zip file while you go on working. If it can't, it says why. If an attachment is missing on your disk, the zip file has everything else, and Tug tells you which file it is without. An export changes nothing in your notes.
 
 ## Where notes are kept
 

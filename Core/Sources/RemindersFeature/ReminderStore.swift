@@ -34,7 +34,9 @@ public final class ReminderStore: Reminding {
         }
     }
 
-    private static let key = "reminders"
+    /// What `reminders.json` holds.
+    private struct File: Codable { var reminders: [Reminder] }
+    private static let path = "reminders.json"
     /// Apple lets an app have this many at once. macOS drops the rest without an error.
     private static let mostAtOnce = 64
     private static let historyLength: TimeInterval = 90 * 24 * 60 * 60
@@ -51,27 +53,27 @@ public final class ReminderStore: Reminding {
     private var checkedAt: Date
 
     @ObservationIgnored private let scheduler: any ReminderScheduler
-    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let storage: any Storage
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let showWindow: (ReminderSubject) -> Void
     @ObservationIgnored private var lastArrangement: Task<[Reminder.ID: String], Never>?
     @ObservationIgnored private var nextCheck: Task<Void, Never>?
 
     /// With the notifications of macOS. `showWindow` opens the window of a subject. The sheet and the messages of its reminders show only there.
-    public convenience init(showWindow: @escaping (ReminderSubject) -> Void) {
-        self.init(scheduler: NotificationScheduler(), showWindow: showWindow)
+    public convenience init(storage: any Storage, showWindow: @escaping (ReminderSubject) -> Void) {
+        self.init(scheduler: NotificationScheduler(), storage: storage, showWindow: showWindow)
     }
 
     init(
-        scheduler: any ReminderScheduler, defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init,
+        scheduler: any ReminderScheduler, storage: any Storage, now: @escaping () -> Date = Date.init,
         showWindow: @escaping (ReminderSubject) -> Void = { _ in }
     ) {
         self.scheduler = scheduler
-        self.defaults = defaults
+        self.storage = storage
         self.now = now
         self.showWindow = showWindow
         checkedAt = now()
-        all = defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode([Reminder].self, from: $0) } ?? []
+        all = storage.load(File.self, from: Self.path)?.reminders ?? []
         dropOldHistory()
     }
 
@@ -201,7 +203,7 @@ public final class ReminderStore: Reminding {
 
     private func save(_ reminders: [Reminder]) {
         all = reminders.sorted { ($0.dueAt, $0.id) < ($1.dueAt, $1.id) }
-        defaults.set(try? JSONEncoder().encode(all), forKey: Self.key)
+        storage.save(File(reminders: all), to: Self.path)
     }
 
     // MARK: Time

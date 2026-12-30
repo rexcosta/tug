@@ -6,33 +6,38 @@ import VersionedFolder
 @MainActor @Observable
 public final class DataFolder {
     /// Why the folder isn't open.
-    enum Problem: Error, Equatable {
+    package enum Problem: Error, Equatable {
         case inUse
         /// A later Tug wrote it.
         case newer
         case failed(String)
     }
 
-    private(set) var problem: Problem?
+    package private(set) var problem: Problem?
     private(set) var isOpening = false
 
     /// It has the folders `Data` and `Large Files`.
     @ObservationIgnored let place: URL
+    @ObservationIgnored private let oldPreferences: UserDefaults?
     @ObservationIgnored private let trash: @Sendable (URL) throws -> Void
     @ObservationIgnored private let isOtherTugOpen: @MainActor () -> Bool
 
     /// `~/Library/Application Support/Tug`. Named after Tug, not the bundle ID, so that a new bundle ID keeps the data. For a try with other
-    /// data, Tug can be started with `-dataFolder <path>`: macOS puts that in the preferences.
+    /// data, Tug can be started with `-dataFolder <path>`: macOS puts that in the preferences. That folder gets none of the person's data.
     public convenience init(preferences: UserDefaults = .standard) {
-        let other = preferences.string(forKey: "dataFolder").map { URL(filePath: $0, directoryHint: .isDirectory) }
-        self.init(place: other ?? .applicationSupportDirectory.appending(path: "Tug", directoryHint: .isDirectory))
+        if let other = preferences.string(forKey: "dataFolder") {
+            self.init(place: URL(filePath: other, directoryHint: .isDirectory), oldPreferences: nil)
+        } else {
+            self.init(place: .applicationSupportDirectory.appending(path: "Tug", directoryHint: .isDirectory), oldPreferences: preferences)
+        }
     }
 
-    init(
-        place: URL, trash: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) },
+    package init(
+        place: URL, oldPreferences: UserDefaults?,
+        trash: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) },
         isOtherTugOpen: @escaping @MainActor () -> Bool = DataFolder.isOtherTugOpen
     ) {
-        (self.place, self.trash, self.isOtherTugOpen) = (place, trash, isOtherTugOpen)
+        (self.place, self.oldPreferences, self.trash, self.isOtherTugOpen) = (place, oldPreferences, trash, isOtherTugOpen)
     }
 
     /// Opens the folder, and makes it the first time. Nil when that isn't possible: `problem` says why.
@@ -40,16 +45,19 @@ public final class DataFolder {
         guard !isOpening else { return nil }
         isOpening = true
         defer { isOpening = false }
-        let old = OldNotes(folder: place.appending(path: "Notes", directoryHint: .isDirectory), trash: trash)
-        // A Tug from before this folder doesn't lock it, and would go on writing its notes in the old one.
-        if old.areThere, isOtherTugOpen() {
+        let notes = OldNotes(folder: place.appending(path: "Notes", directoryHint: .isDirectory), trash: trash)
+        let preferences = oldPreferences.map(OldPreferences.init)
+        // A Tug from before this folder doesn't lock it, and would go on writing in the old places.
+        if notes.areThere || preferences?.areThere == true, isOtherTugOpen() {
             problem = .inUse
             return nil
         }
         do {
-            let (folder, contents) = try await Self.open(place, moving: old, trash: trash)
+            let (folder, contents) = try await Self.open(place, moving: notes, trash: trash)
+            let storage = FolderStorage(folder, contents)
+            await preferences?.move(to: storage)
             problem = nil
-            return FolderStorage(folder, contents)
+            return storage
         } catch {
             problem = switch error {
             case let problem as Problem: problem
@@ -74,7 +82,7 @@ public final class DataFolder {
         return (folder, try await FolderStorage.Contents(of: folder))
     }
 
-    static func isOtherTugOpen() -> Bool {
+    package static func isOtherTugOpen() -> Bool {
         NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "").contains { $0 != .current }
     }
 }

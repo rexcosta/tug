@@ -2,13 +2,15 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Asks where to save, then exports notes in the background. The Notes window shows `isExporting` and
-/// `failure`.
+/// Asks where to save, then exports notes in the background. The Notes window shows `isExporting`, `failure` and
+/// `leftOut`.
 @MainActor @Observable
 public final class NoteExporter {
     /// Exports that still run.
     private var running = 0
     var failure: String?
+    /// The attachments that an export is without, until the window has shown them.
+    var leftOut: [Note.ID: [NoteStore.CopyFailure]] = [:]
 
     public init() {}
 
@@ -24,15 +26,17 @@ public final class NoteExporter {
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let destination = panel.url else { return }
 
-        running += 1
         let items = notes.map { note in NoteExport.Item(note: note, files: note.attachments.map { store.url(of: $0, in: note.id) }) }
-        Task {
-            do {
-                try await NoteExport.export(items, to: destination)
-            } catch {
-                failure = error.localizedDescription
-            }
-            running -= 1
+        Task { await export(items, to: destination) }
+    }
+
+    func export(_ items: [NoteExport.Item], to destination: URL) async {
+        running += 1
+        defer { running -= 1 }
+        do {
+            leftOut.merge(try await NoteExport.export(items, to: destination)) { $1 }
+        } catch {
+            failure = error.localizedDescription
         }
     }
 }

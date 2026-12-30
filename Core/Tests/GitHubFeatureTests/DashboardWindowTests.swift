@@ -37,7 +37,7 @@ private struct FakeButtons: ToolbarContent {
     init() { github.repos = [("app", [prJSON(1), prJSON(2)]), ("website", [])] }
 
     private func makeStore(client: GitHubClient? = nil) -> DashboardStore {
-        DashboardStore(client: client ?? github.client, defaults: MemoryDefaults())
+        DashboardStore(client: client ?? github.client, storage: MemoryStorage())
     }
     private func draw(_ store: DashboardStore) -> NSWindow {
         let window = DashboardWindow(store: store, comments: CommentsStore(client: github.client), reminders: app, actions: app) {

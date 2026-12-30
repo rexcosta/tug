@@ -11,7 +11,7 @@ import TestSupport
 
     /// A store that a view misses shows only when it is drawn, and then it ends Tug.
     @Test func itNeedsOnlyWhatItIsGiven() async throws {
-        let store = ActionStore(defaults: MemoryDefaults()), claude = makeClaude(isInstalled: true)
+        let store = ActionStore(storage: MemoryStorage()), claude = makeClaude(isInstalled: true)
         store.update({ var action = store.actions[0]; action.prompt = "{reop}"; return action }())
         store.selectedID = store.actions[0].id
         let window = draw(ActionsWindow(actions: store, claude: claude))
@@ -22,7 +22,7 @@ import TestSupport
 
     @Test func withoutClaudeItSaysHowToInstallIt() async {
         let claude = makeClaude(isInstalled: false)
-        let window = draw(ActionsWindow(actions: ActionStore(defaults: MemoryDefaults()), claude: claude))
+        let window = draw(ActionsWindow(actions: ActionStore(storage: MemoryStorage()), claude: claude))
         await until { claude.hasChecked }
         window.layoutIfNeeded()
         // Not Copy: that would change the clipboard of whoever runs the tests.

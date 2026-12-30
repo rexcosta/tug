@@ -35,10 +35,10 @@ let package = Package(
         .target(name: "NotesFeature", dependencies: ["Shared"]),
         .target(name: "RemindersFeature", dependencies: ["Shared"]),
         .target(name: "StorageFeature", dependencies: ["Shared", .product(name: "VersionedFolder", package: "versioned-folder")]),
-        .target(name: "TestSupport", dependencies: ["Shared"], path: "Tests/TestSupport"),
+        .target(name: "TestSupport", dependencies: ["Shared", "StorageFeature"], path: "Tests/TestSupport"),
         .testTarget(name: "SharedTests", dependencies: ["Shared", "TestSupport"]),
         .testTarget(name: "ActionsFeatureTests", dependencies: [
-            "ActionsFeature", "Shared", "TestSupport", .product(name: "GHWrapper", package: "gh-wrapper"),
+            "ActionsFeature", "Shared", "StorageFeature", "TestSupport", .product(name: "GHWrapper", package: "gh-wrapper"),
         ]),
         .testTarget(name: "CleanupFeatureTests", dependencies: [
             "CleanupFeature", "Shared", "TestSupport", .product(name: "DevSweepKit", package: "dev-sweep"),
@@ -48,16 +48,16 @@ let package = Package(
             .product(name: "AndroidWrapper", package: "mobile-emulators"),
             .product(name: "SimulatorWrapper", package: "mobile-emulators"),
         ]),
-        .testTarget(name: "FirebaseFeatureTests", dependencies: ["FirebaseFeature", "Shared", "TestSupport"]),
+        .testTarget(name: "FirebaseFeatureTests", dependencies: ["FirebaseFeature", "Shared", "StorageFeature", "TestSupport"]),
         .testTarget(name: "GitHubFeatureTests", dependencies: [
-            "GitHubFeature", "Shared", "TestSupport", .product(name: "GHWrapper", package: "gh-wrapper"),
+            "GitHubFeature", "Shared", "StorageFeature", "TestSupport", .product(name: "GHWrapper", package: "gh-wrapper"),
         ]),
         .testTarget(name: "JiraFeatureTests", dependencies: [
-            "JiraFeature", "Shared", "TestSupport", .product(name: "JiraWrapper", package: "jira-wrapper"),
+            "JiraFeature", "Shared", "StorageFeature", "TestSupport", .product(name: "JiraWrapper", package: "jira-wrapper"),
         ]),
-        .testTarget(name: "NewsFeatureTests", dependencies: ["NewsFeature", "Shared", "TestSupport"]),
-        .testTarget(name: "NotesFeatureTests", dependencies: ["NotesFeature", "Shared", "TestSupport"]),
-        .testTarget(name: "RemindersFeatureTests", dependencies: ["RemindersFeature", "Shared", "TestSupport"]),
+        .testTarget(name: "NewsFeatureTests", dependencies: ["NewsFeature", "Shared", "StorageFeature", "TestSupport"]),
+        .testTarget(name: "NotesFeatureTests", dependencies: ["NotesFeature", "Shared", "StorageFeature", "TestSupport"]),
+        .testTarget(name: "RemindersFeatureTests", dependencies: ["RemindersFeature", "Shared", "StorageFeature", "TestSupport"]),
         .testTarget(name: "StorageFeatureTests", dependencies: ["StorageFeature", "Shared", "TestSupport"]),
     ]
 )

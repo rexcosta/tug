@@ -55,14 +55,24 @@ import TestSupport
         #expect(try files(in: zip) == ["\(name)/\(name).txt", "\(name)/note.json"])
     }
 
-    @Test func aFailedExportLeavesNoFile() async throws {
-        var note = Note(text: "x", createdAt: at("2026-12-17T10:00:00Z"))
-        note.attachments = [NoteAttachment(fileName: "gone.png", size: 3, addedAt: note.createdAt)]
-        let zip = out.appending(path: "notes.zip")
-        await #expect(throws: (any Error).self) {
-            try await NoteExport.export([.init(note: note, files: [out.appending(path: "gone.png")])], to: zip)
-        }
-        #expect(!FileManager.default.fileExists(atPath: zip.path))
+    @Test func aFailedExportLeavesTheOldFile() async throws {
+        let zip = out.appending(path: "locked/notes.zip")
+        try write("old", to: zip)
+        try setRights(0o500, of: zip.deletingLastPathComponent())
+        await #expect(throws: (any Error).self) { try await NoteExport.export(items(["x"]), to: zip) }
+        #expect(try contents(of: zip.deletingLastPathComponent()) == ["notes.zip"] && String(contentsOf: zip, encoding: .utf8) == "old")
+        try setRights(0o700, of: zip.deletingLastPathComponent())
+    }
+
+    /// Otherwise one would hold up all notes.
+    @Test func anAttachmentThatIsGoneIsLeftOutAndNamed() async throws {
+        var note = Note(text: "Plan", createdAt: at("2026-12-17T10:00:00Z"))
+        note.attachments = ["gone.png", "x.png"].map { NoteAttachment(fileName: $0, size: 3, addedAt: note.createdAt) }
+        try write("png", to: out.appending(path: "x.png"))
+        let zip = out.appending(path: "notes.zip"), exporter = NoteExporter()
+        await exporter.export([.init(note: note, files: note.attachments.map { out.appending(path: $0.fileName) })], to: zip)
+        #expect(exporter.leftOut.keys.map(\.self) == [note.id] && exporter.leftOut[note.id]?.map(\.fileName) == ["gone.png"])
+        #expect(try files(in: zip) == ["Plan/Plan.txt", "Plan/attachments/x.png", "Plan/note.json"] && exporter.failure == nil)
     }
 
     @Test func anExportReplacesAnOldFile() async throws {

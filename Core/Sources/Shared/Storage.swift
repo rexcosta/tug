@@ -10,10 +10,32 @@ import Foundation
     func write(_ data: Data, to path: String)
     /// Takes away a file, or a folder with everything in it.
     func remove(_ path: String)
+    /// Gives a file that can't be understood another name, and tells the person.
+    func setAside(_ path: String)
     /// The names of what is in a folder.
     func names(in folder: String) -> [String]
     /// Copies a file of the person, and gives its size.
     func copy(_ file: URL, to path: String) async throws -> Int64
     /// Where a copied file is, to open it or to show its picture.
     func url(of path: String) -> URL
+}
+
+extension Storage {
+    /// What a file holds. Nil when there is no such file. One that can't be understood is set aside, or the next save would replace it.
+    public func load<Value: Decodable>(_ type: Value.Type, from path: String) -> Value? {
+        guard let data = read(path) else { return nil }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        if let value = try? decoder.decode(type, from: data) { return value }
+        setAside(path)
+        return nil
+    }
+
+    /// Saves a value so that people can read the file too, and so that a change shows only in its own lines.
+    public func save(_ value: some Encodable, to path: String) {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        if let data = try? encoder.encode(value) { write(data, to: path) }
+    }
 }

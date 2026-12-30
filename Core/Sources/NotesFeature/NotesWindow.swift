@@ -30,19 +30,24 @@ public struct NotesWindow: View {
         } message: {
             Text(exporter.failure ?? "")
         }
+        .alert("The export is without some files", isPresented: Binding(get: { !exporter.leftOut.isEmpty }, set: { if !$0 { exporter.leftOut = [:] } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(text(of: exporter.leftOut))
+        }
         // Here and not under a note: the person may have selected another note while the files copied.
         .alert("Can’t attach some files", isPresented: Binding(get: { !notes.copyFailures.isEmpty }, set: { if !$0 { notes.copyFailures = [:] } })) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text(copyFailureText)
+            Text(text(of: notes.copyFailures))
         }
         .environment(notes)
         .environment(exporter)
     }
 
-    /// For each note, its title, then one line for each file: its name and why it could not be attached.
-    private var copyFailureText: String {
-        notes.copyFailures
+    /// For each note, its title, then one line for each file: its name and why it could not be copied.
+    private func text(of failures: [Note.ID: [NoteStore.CopyFailure]]) -> String {
+        failures
             .map { id, failures in
                 let title = notes.note(id).map { "“\($0.title)”" } ?? "A deleted note"
                 return ([title] + failures.map { "\($0.fileName): \($0.reason)" }).joined(separator: "\n")

@@ -69,8 +69,9 @@ private final class Shown { var times = 0 }
         let store = makeStore(saveDelay: .milliseconds(20))
         let note = store.add()
         store.setText("Soon", of: note.id)
+        #expect(store.hasUnsaved)
         await until { (try? saved(note.id))?.text == "Soon" }
-        #expect(try saved(note.id)?.text == "Soon")
+        #expect(try saved(note.id)?.text == "Soon" && !store.hasUnsaved)
     }
 
     @Test func datesAreWholeSeconds() {
@@ -229,14 +230,14 @@ private final class Shown { var times = 0 }
         #expect(await store.addAttachments([sources.appending(path: "gone.txt")], to: note.id).map(\.fileName) == ["gone.txt"])
     }
 
-    @Test func removingAnAttachmentRemovesTheCopy() async throws {
+    @Test func removingAnAttachmentRemovesOnlyItsCopy() async throws {
         let store = NoteStore(storage: storage)
         let note = store.add()
-        await store.addAttachments([try file("a.txt")], to: note.id)
-        let attachment = try #require(store.note(note.id)?.attachments.first)
-        let copy = store.url(of: attachment, in: note.id)
-        store.removeAttachment(attachment.id, from: note.id)
-        #expect(store.note(note.id)?.attachments.isEmpty == true && !FileManager.default.fileExists(atPath: copy.path))
+        await store.addAttachments([try file("a.txt"), try file("b.txt")], to: note.id)
+        store.removeAttachment(try #require(store.note(note.id)?.attachments.first).id, from: note.id)
+        #expect(store.note(note.id)?.attachments.map(\.fileName) == ["b.txt"])
+        #expect(storage.names(in: NoteStore.folder(of: note.id)) == ["attachments", "note.json"])
+        #expect(storage.names(in: NoteStore.attachments(of: note.id)) == ["b.txt"])
     }
 
     @Test func aNoteWithOnlyAnAttachmentIsKeptWhenLeft() async throws {
@@ -263,6 +264,19 @@ private final class Shown { var times = 0 }
         storage.whileCopying = { store.delete([note.id]) }
         #expect(await store.addAttachments([source], to: note.id) == [.init(fileName: "a.txt", reason: "The note was deleted.")])
         #expect(storage.names(in: "Notes").isEmpty)
+    }
+
+    /// Each copy would make another folder in the Trash.
+    @Test func whatWaitsToGoIntoADeletedNoteIsNotCopied() async throws {
+        let store = NoteStore(storage: storage), note = store.add(text: "x")
+        let files = try ["a.txt", "b.txt", "c.txt"].map { try file($0) }
+        var copies = 0
+        storage.whileCopying = {
+            copies += 1
+            store.delete([note.id])
+        }
+        #expect(await store.addAttachments(files, to: note.id).map(\.reason) == Array(repeating: "The note was deleted.", count: 3))
+        #expect(copies == 1)
     }
 
     /// A copy that a quit or a crash cut short leaves a file that note.json doesn't list.
