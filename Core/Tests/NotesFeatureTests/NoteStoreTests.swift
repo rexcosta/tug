@@ -240,6 +240,33 @@ private final class Shown { var times = 0 }
         #expect(storage.names(in: NoteStore.attachments(of: note.id)) == ["b.txt"])
     }
 
+    /// The other one may be in the folder already.
+    @Test func removingTheLastAttachmentKeepsTheFileThatIsBeingCopied() async throws {
+        let store = NoteStore(storage: storage), note = store.add()
+        await store.addAttachments([try file("a.txt")], to: note.id)
+        let last = try #require(store.note(note.id)?.attachments.first)
+        storage.onceCopied = { store.removeAttachment(last.id, from: note.id) }
+        await store.addAttachments([try file("b.txt")], to: note.id)
+        #expect(NoteStore(storage: storage).note(note.id)?.attachments.map(\.fileName) == ["b.txt"])
+        #expect(storage.names(in: NoteStore.attachments(of: note.id)) == ["b.txt"])
+    }
+
+    /// From another disk, a copy can take minutes.
+    @Test(arguments: [true, false]) func aNewNoteStaysWhileItsFirstFileIsCopied(closesWindow: Bool) async throws {
+        let store = NoteStore(storage: storage), note = store.add()
+        storage.whileCopying = { closesWindow ? store.leave() : store.select([]) }
+        #expect(await store.addAttachments([try file("a.mov")], to: note.id).isEmpty)
+        #expect(NoteStore(storage: storage).note(note.id)?.attachments.map(\.fileName) == ["a.mov"])
+    }
+
+    /// Nobody would leave it again. The window still says what failed.
+    @Test(arguments: [true, false]) func aNewNoteWhoseCopyFailsGoesWhenItWasLeft(isLeft: Bool) async {
+        let store = NoteStore(storage: storage), note = store.add()
+        storage.whileCopying = { if isLeft { store.select([]) } }
+        await store.addAttachments([sources.appending(path: "gone.mov")], to: note.id)
+        #expect(store.notes.isEmpty == isLeft && store.copyFailures[note.id]?.map(\.fileName) == ["gone.mov"])
+    }
+
     @Test func aNoteWithOnlyAnAttachmentIsKeptWhenLeft() async throws {
         let store = NoteStore(storage: storage)
         let note = store.add()
