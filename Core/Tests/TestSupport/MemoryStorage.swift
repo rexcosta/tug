@@ -9,6 +9,8 @@ import Shared
     public private(set) var setAside: [String] = []
     /// What happens while a file is copied. Always something, because a copy on a disk takes a while too.
     public var whileCopying: () async -> Void = { await Task.yield() }
+    /// What happens when a copy is in its folder, and the feature doesn't know it yet.
+    public var onceCopied: () -> Void = {}
     private var copies: Set<String> = []
     private let folder = try! temporaryFolder()
 
@@ -40,7 +42,9 @@ import Shared
         try FileManager.default.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: file, to: copy)
         copies.insert(path)
-        return Int64(try copy.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0)
+        let size = Int64(try copy.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0)
+        onceCopied()
+        return size
     }
 
     public func url(of path: String) -> URL { folder.appending(path: path, directoryHint: .notDirectory) }

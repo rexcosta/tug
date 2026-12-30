@@ -152,8 +152,11 @@ public final class NoteStore: NoteTaking {
     }
 
     private func deleteEmpty(_ ids: Set<Note.ID>) {
-        delete(Set(notes.filter { ids.contains($0.id) && $0.isEmpty }.map(\.id)))
+        delete(Set(notes.filter { ids.contains($0.id) && staysEmpty($0) }.map(\.id)))
     }
+
+    /// Nothing is in it, and no file is on its way.
+    private func staysEmpty(_ note: Note) -> Bool { note.isEmpty && copying[note.id] == nil }
 
     // MARK: Attachments
 
@@ -207,11 +210,13 @@ public final class NoteStore: NoteTaking {
 
         copying[id] = copying[id].flatMap { $0 > 1 ? $0 - 1 : nil }
         if !failures.isEmpty { copyFailures[id, default: []] += failures }
+        // The person may have left the note in the meantime, and nothing came into it.
+        if !selection.contains(id) { deleteEmpty([id]) }
         return failures
     }
 
-    /// Takes an attachment out of the note, saves the note, then removes the copy. When nothing is left in the note, all of it goes to the
-    /// Trash, so that it can come back as one. It stays open until the person leaves it.
+    /// Takes an attachment out of the note, saves the note, then removes the copy. When nothing is left in the note, and no file is on its
+    /// way, all of it goes to the Trash, so that it can come back as one. It stays open until the person leaves it.
     func removeAttachment(_ attachmentID: NoteAttachment.ID, from id: Note.ID) {
         guard let index = notes.firstIndex(where: { $0.id == id }),
             let position = notes[index].attachments.firstIndex(where: { $0.id == attachmentID })
@@ -222,7 +227,7 @@ public final class NoteStore: NoteTaking {
         let note = notes[index]
         sort()
         write(note)
-        storage.remove(note.isEmpty ? Self.folder(of: id) : "\(Self.attachments(of: id))/\(attachment.fileName)")
+        storage.remove(staysEmpty(note) ? Self.folder(of: id) : "\(Self.attachments(of: id))/\(attachment.fileName)")
     }
 
     // MARK: The files

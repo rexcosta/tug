@@ -83,6 +83,8 @@ LIVE_EMULATORS=1 swift test --filter LiveEmulatorTests   # lists the emulators a
 
 Change the bundle identifier from `com.example.Tug`, and sign and notarize the app with your Apple Developer account. Tug cannot use the App Sandbox, because it runs `gh`, `firebase`, `acli` and the tools of Android Studio and Xcode, so it cannot go on the Mac App Store.
 
+If you used an older Tug yourself, start this version once before you change the identifier. It moves your reminders, your actions, and what you chose for GitHub, Firebase, Jira and the news, from the preferences to the [data folder](docs/your-data.md). With another identifier, Tug cannot find the old preferences.
+
 ## License
 
 Tug is under the MIT License. See [LICENSE](LICENSE).
