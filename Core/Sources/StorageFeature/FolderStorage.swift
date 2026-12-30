@@ -96,9 +96,15 @@ public final class FolderStorage: Storage {
         }
     }
 
-    /// Whether something here couldn't be removed yet. When that goes, it would take a new file with it.
+    /// Whether something here couldn't be removed yet. When that goes, it would take a new file with it. For the disk, `X.png` and `x.png` are
+    /// the same.
     private func isHeldUp(_ path: String) -> Bool {
-        failed.contains { if case .remove(let gone) = $0 { path == gone || path.hasPrefix(gone + "/") } else { false } }
+        let path = path.lowercased()
+        return failed.contains {
+            guard case .remove(let item) = $0 else { return false }
+            let gone = item.lowercased()
+            return path == gone || path.hasPrefix(gone + "/")
+        }
     }
 
     /// Returns when the disk has everything, or doesn't take it.

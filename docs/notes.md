@@ -18,7 +18,7 @@ The list on the left has your notes, the one you changed last at the top. Each r
 
 Select a note to see it on the right, and type its text. The first line is its title, in the list and in notifications. The text is plain: it has no fonts or styles.
 
-Tug saves each change as you type. A note that you leave empty, with no text and no attachments, is deleted when you select another note or close the window.
+Tug saves each change as you type. A note that you leave empty, with no text and no attachments, is deleted when you select another note, close the window or quit Tug. If it had a text before, it goes to the Trash with that text.
 
 ## Attachments
 
@@ -51,7 +51,7 @@ Tug makes the zip file while you go on working. If it can't, it says why. An exp
 
 ## Where notes are kept
 
-Notes and their attachments stay on your Mac, in a folder that only Tug uses: see [Your data](your-data.md). They leave it only when you [export](#export-notes) them. They never go to GitHub, and nothing goes to iCloud. When you delete a note, it goes to the Trash with its attachments, in a folder whose name is a long ID.
+Notes and their attachments stay on your Mac, in a folder that only Tug uses: see [Your data](your-data.md). They leave it only when you [export](#export-notes) or delete them. They never go to GitHub, and nothing goes to iCloud. When you delete a note, it goes to the Trash with its attachments, in a folder whose name is a long ID.
 
 If Tug can't save, such as on a full disk, every window says so at the bottom. What you wrote stays in Tug, and Tug tries again by itself. When you quit before that, it asks first.
 

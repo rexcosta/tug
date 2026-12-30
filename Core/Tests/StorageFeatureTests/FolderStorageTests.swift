@@ -234,4 +234,20 @@ import TestSupport
         #expect(await storage.finish() == nil)
         #expect(place.text("Data/a/b.json") == "new" && contents(of: place.bin).count == 1)
     }
+
+    /// For the disk, both names are the same. The next try to remove the old file would take the new one away.
+    @Test(arguments: [["X.png", "x.png"], ["x.png", "X.png"]]) func aNameThatDiffersOnlyInItsCapitalsWaitsToo(names: [String]) async throws {
+        let storage = try await place.open(), old = "a/\(names[0])", new = "a/\(names[1])"
+        _ = try await storage.copy(source("old", "old"), to: old)
+        place.trashProblem.withLock { $0 = .fileWriteUnknown }
+        storage.remove(old)
+        #expect(await storage.finish() != nil)
+        await #expect(throws: StorageError.self) { try await storage.copy(source("new", "new"), to: new) }
+
+        place.trashProblem.withLock { $0 = nil }
+        #expect(await storage.finish() == nil)
+        _ = try await storage.copy(source("new", "new"), to: new)
+        #expect(await storage.finish() == nil)
+        #expect(place.text("Data/\(new)") == "new" && contents(of: place.bin) == [names[0]])
+    }
 }

@@ -51,12 +51,29 @@ import TestSupport
 
     /// Someone started an older Tug later, or put the old folder back.
     @Test func laterOnlyNotesThatAreMissingMove() async throws {
-        try write("new", to: place.file("Data/Notes/\(a)/note.json"))
         try write("old", to: place.file("Notes/\(a)/note.json"))
+        try write("new", to: place.file("Data/Notes/\(a)/note.json"))
+        try write("x", to: place.file("Data/Notes/\(a)/attachments/x.png"))
+        // A later attachment doesn't bring the old text back.
+        try write("y", to: place.file("Notes/\(a)/attachments/x.png"))
         try write("later", to: place.file("Notes/\(b.lowercased())/note.json"))
         let storage = try await place.open()
         #expect(storage.names(in: "Notes") == [a, b] && place.text("Data/Notes/\(a)/note.json") == "new")
+        #expect(place.text("Data/Notes/\(a)/attachments/x.png") == "x")
         #expect(place.text("Data/Notes/\(b)/note.json") == "later" && contents(of: place.bin) == ["Notes"])
+    }
+
+    /// The move stopped, or someone put the old folder back, and then went on with an older Tug. An app can also change only an attachment.
+    @Test(arguments: ["note.json", "attachments/x.png"]) func whatWasChangedInTheOldFolderSinceThenCounts(file: String) async throws {
+        try write("Monday", to: place.file("Notes/\(a)/note.json"))
+        try write("Monday", to: place.file("Notes/\(a)/attachments/x.png"))
+        do { _ = try await place.open() }
+        try FileManager.default.moveItem(at: place.bin.appending(path: "Notes"), to: place.file("Notes"))
+        try write("Friday", to: place.file("Notes/\(a)/\(file)"))
+        do { #expect(try await place.open().names(in: "Notes") == [a]) }
+        #expect(place.text("Data/Notes/\(a)/\(file)") == "Friday")
+        // What it had until then isn't lost either.
+        #expect(contents(of: place.bin) == [a, "Notes"])
     }
 
     /// It would go on writing in the old folder.
@@ -85,10 +102,10 @@ import TestSupport
     }
 
     /// Otherwise its files would go to the Trash, and nobody would know.
-    @Test(arguments: ["", "/attachments"]) func aFolderThatCanNotBeReadKeepsTugClosed(locked: String) async throws {
+    @Test(arguments: ["", "/attachments"], [0, 0o400]) func aFolderThatCanNotBeReadKeepsTugClosed(locked: String, rights: Int) async throws {
         try write("note a", to: place.file("Notes/\(a)/note.json"))
         try write("picture", to: place.file("Notes/\(a)/attachments/x.png"))
-        try setRights(0, of: place.file("Notes/\(a)\(locked)"))
+        try setRights(rights, of: place.file("Notes/\(a)\(locked)"))
         let folder = place.folder()
         #expect(await folder.open() == nil)
         #expect(folder.problem != nil && contents(of: place.bin).isEmpty)
