@@ -12,6 +12,8 @@ public final class FolderStorage: Storage {
 
     /// Why something couldn't be saved. It is still in memory, and Tug tries again.
     public private(set) var problem: String?
+    /// The files that were set aside, by their new names, until the person has seen that.
+    var unreadable: [String] = []
 
     /// Writes a file. Without data, it takes away what is at the path.
     private struct Step {
@@ -54,6 +56,17 @@ public final class FolderStorage: Storage {
         for path in gone { (contents.data[path], contents.places[path]) = (nil, nil) }
         waiting.append(Step(path: path, data: nil))
         save()
+    }
+
+    /// Such as "actions (unreadable 2026-12-30 180203).json".
+    public func setAside(_ path: String) {
+        guard let data = contents.data[path] else { return }
+        let style = Date.ISO8601FormatStyle(dateTimeSeparator: .space, timeSeparator: .omitted, timeZone: .current)
+        let time = Date.now.formatted(style.year().month().day().time(includingFractionalSeconds: false)), name = path as NSString
+        let other = "\(name.deletingPathExtension) (unreadable \(time)).\(name.pathExtension)"
+        write(data, to: other)
+        remove(path)
+        unreadable.append(other)
     }
 
     public func names(in folder: String) -> [String] {

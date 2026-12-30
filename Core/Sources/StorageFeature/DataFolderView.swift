@@ -54,26 +54,45 @@ extension DataFolder.Problem {
 }
 
 extension View {
-    /// Says under the content of a window that Tug can't save something. Tug goes on, and has it in memory.
-    public func savingProblem(of storage: FolderStorage) -> some View {
+    /// Says under the content of a window that Tug can't save something, or couldn't understand a file. Tug goes on in both cases.
+    public func folderProblems(of storage: FolderStorage) -> some View {
         // No `safeAreaInset`: a split view would go on under it.
         VStack(spacing: 0) {
             self.frame(maxHeight: .infinity)
             if let problem = storage.problem {
-                Divider()
-                HStack(spacing: 8) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.yellow)
-                        .accessibilityHidden(true)
-                    Text("Tug can’t save your data: \(problem)").lineLimit(2)
-                    Spacer()
+                ProblemBar(text: "Tug can’t save your data: \(problem)") {
                     Button("Try Again") { storage.save() }
                         .help("Tug also tries again by itself.")
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(.bar)
             }
+            ForEach(storage.unreadable, id: \.self) { name in
+                ProblemBar(text: "Tug can’t read “\(name)”, and started without it.") {
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([storage.url(of: name)]) }
+                    Button("OK") { storage.unreadable.removeAll { $0 == name } }
+                }
+            }
+        }
+    }
+}
+
+private struct ProblemBar<Buttons: View>: View {
+    let text: String
+    @ViewBuilder let buttons: Buttons
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Divider()
+            HStack(spacing: 8) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.yellow)
+                    .accessibilityHidden(true)
+                Text(text).lineLimit(2).help(text)
+                Spacer()
+                buttons
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(.bar)
         }
     }
 }

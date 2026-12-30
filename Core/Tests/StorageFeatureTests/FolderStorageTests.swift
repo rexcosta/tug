@@ -135,6 +135,22 @@ import TestSupport
         }
     }
 
+    @Test func aFileThatIsSetAsideStaysInTheFolder() async throws {
+        try write("{ not json", to: place.file("Data/actions.json"))
+        do {
+            let storage = try await place.open()
+            storage.setAside("actions.json")
+            #expect(storage.read("actions.json") == nil && storage.unreadable.count == 1)
+            storage.write(Data("{}".utf8), to: "actions.json")
+            #expect(await storage.finish() == nil)
+        }
+        let names = contents(of: place.file("Data"))
+        #expect(names.count == 3 && names[0].wholeMatch(of: /actions \(unreadable \d{4}-\d\d-\d\d \d{6}\)\.json/) != nil)
+        #expect(place.text("Data/\(names[0])") == "{ not json" && place.text("Data/actions.json") == "{}")
+        // The next start says nothing more about it.
+        #expect(try await place.open().unreadable.isEmpty)
+    }
+
     // MARK: When the disk doesn't take something
 
     @Test func whatCanNotBeSavedStaysInMemoryAndHoldsUpNothingElse() async throws {
