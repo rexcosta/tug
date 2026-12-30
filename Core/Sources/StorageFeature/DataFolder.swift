@@ -6,14 +6,14 @@ import VersionedFolder
 @MainActor @Observable
 public final class DataFolder {
     /// Why the folder isn't open.
-    enum Problem: Error, Equatable {
+    package enum Problem: Error, Equatable {
         case inUse
         /// A later Tug wrote it.
         case newer
         case failed(String)
     }
 
-    private(set) var problem: Problem?
+    package private(set) var problem: Problem?
     private(set) var isOpening = false
 
     /// It has the folders `Data` and `Large Files`.
@@ -28,7 +28,7 @@ public final class DataFolder {
         self.init(place: other ?? .applicationSupportDirectory.appending(path: "Tug", directoryHint: .isDirectory))
     }
 
-    init(
+    package init(
         place: URL, trash: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) },
         isOtherTugOpen: @escaping @MainActor () -> Bool = DataFolder.isOtherTugOpen
     ) {
@@ -74,7 +74,7 @@ public final class DataFolder {
         return (folder, try await FolderStorage.Contents(of: folder))
     }
 
-    static func isOtherTugOpen() -> Bool {
+    package static func isOtherTugOpen() -> Bool {
         NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "").contains { $0 != .current }
     }
 }

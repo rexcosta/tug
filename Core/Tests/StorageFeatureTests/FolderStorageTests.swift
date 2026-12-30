@@ -58,6 +58,18 @@ import TestSupport
         #expect(contents(of: place.bin.appending(path: "a")) == ["attachments", "note.json"])
     }
 
+    /// A note that someone deletes right after typing has their last words there.
+    @Test func whatIsRemovedIsInTheTrashWithItsLatestContent() async throws {
+        let storage = try await place.open()
+        for text in ["1", "2"] { storage.write(Data(text.utf8), to: "Notes/a/note.json") }
+        storage.remove("Notes/a")
+        #expect(storage.read("Notes/a/note.json") == nil && storage.names(in: "Notes").isEmpty)
+        storage.write(Data("3".utf8), to: "Notes/a/note.json")
+        #expect(await storage.finish() == nil)
+        #expect(try String(contentsOf: place.bin.appending(path: "a/note.json"), encoding: .utf8) == "2")
+        #expect(place.text("Data/Notes/a/note.json") == "3")
+    }
+
     @Test func removingWhatIsNotThereDoesNothing() async throws {
         let storage = try await place.open()
         storage.remove("Notes/a")
@@ -199,6 +211,23 @@ import TestSupport
         #expect(place.text("Data/a/b.json") == "2" && place.text("Data/300.json") == "x")
     }
 
+    /// The next try must not bring the old content back.
+    @Test func whatIsWrittenAnewReplacesWhatFailed() async throws {
+        let storage = try await place.open()
+        storage.write(Data("1".utf8), to: "a/b.json")
+        #expect(await storage.finish() == nil)
+        try setRights(0o500, of: place.file("Data/a"))
+        storage.write(Data("2".utf8), to: "a/b.json")
+        // The disk is still busy with these when the folder is open again.
+        for number in 1...300 { storage.write(Data("x".utf8), to: "\(number).json") }
+        await until { storage.problem != nil }
+        try setRights(0o700, of: place.file("Data/a"))
+        storage.write(Data("3".utf8), to: "a/b.json")
+        await until { storage.problem == nil }
+        #expect(await storage.finish() == nil)
+        #expect(place.text("Data/a/b.json") == "3")
+    }
+
     /// Whatever is written last has to be there in the end.
     @Test func theOrderStaysWhileNothingWorks() async throws {
         let storage = try await place.open()
@@ -217,16 +246,16 @@ import TestSupport
 
     /// Otherwise the next try to remove it would take the new one away.
     @Test(arguments: ["a/b.json", "a"]) func whatIsWrittenAgainWaitsForTheRemoval(removed: String) async throws {
-        let storage = try await place.open()
+        let storage = try await place.open(), other = removed + "c"
         storage.write(Data("old".utf8), to: "a/b.json")
         #expect(await storage.finish() == nil)
         place.trashProblem.withLock { $0 = .fileWriteUnknown }
         storage.remove(removed)
         #expect(await storage.finish() != nil)
         storage.write(Data("new".utf8), to: "a/b.json")
-        storage.write(Data("c".utf8), to: "c.json")
+        storage.write(Data("other".utf8), to: other)
         #expect(await storage.finish() != nil)
-        #expect(storage.read("a/b.json") == Data("new".utf8) && place.text("Data/c.json") == "c")
+        #expect(storage.read("a/b.json") == Data("new".utf8) && place.text("Data/\(other)") == "other")
         await #expect(throws: StorageError.self) { try await storage.copy(source("x.png"), to: "a/b.json") }
 
         place.trashProblem.withLock { $0 = nil }

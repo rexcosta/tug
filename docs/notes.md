@@ -47,7 +47,7 @@ You can save some of your notes, or all of them, with their attachments, in one 
 
 In the zip file, each note is a folder named after its title. The folder holds the text of the note in a text file, its attachments in an `attachments` folder, and `note.json`, a copy of the note in Tug's own format.
 
-Tug makes the zip file while you go on working. If it can't, it says why. An export changes nothing in your notes.
+Tug makes the zip file while you go on working. If it can't, it says why. If an attachment is missing on your disk, the zip file has everything else, and Tug tells you which file it is without. An export changes nothing in your notes.
 
 ## Where notes are kept
 

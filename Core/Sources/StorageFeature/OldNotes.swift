@@ -16,7 +16,7 @@ struct OldNotes: Sendable {
             // What is no note goes to the Trash with the old folder.
             guard let id = UUID(uuidString: name) else { continue }
             let note = folder.appending(path: name, directoryHint: .isDirectory), path = "Notes/\(id.uuidString)"
-            let files = try FileManager.default.subpathsOfDirectory(atPath: note.path).filter { isFile(note.appending(path: $0)) }.sorted()
+            let files = try files(of: note)
             guard files.contains("note.json") else { continue }
             // Its `note.json` comes last. So a note that has one is complete.
             if let copy = try await new.url(of: "\(path)/note.json") {
@@ -35,6 +35,16 @@ struct OldNotes: Sendable {
             let other = "Notes (moved \(UUID().uuidString.prefix(8)))"
             try FileManager.default.moveItem(at: folder, to: folder.deletingLastPathComponent().appending(path: other))
         }
+    }
+
+    /// Its folder, and the one of its attachments, can be links: someone moved them to another disk.
+    private func files(of note: URL) throws -> [String] {
+        let attachments = note.appending(path: "attachments").resolvingSymlinksInPath()
+        var paths = Set(try FileManager.default.subpathsOfDirectory(atPath: note.resolvingSymlinksInPath().path))
+        if (try? attachments.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
+            paths.formUnion(try FileManager.default.subpathsOfDirectory(atPath: attachments.path).map { "attachments/\($0)" })
+        }
+        return paths.filter { isFile(note.appending(path: $0)) }.sorted()
     }
 
     /// Not a link that leads to nothing, or to a folder. It stays behind, because it must not keep Tug closed for good.

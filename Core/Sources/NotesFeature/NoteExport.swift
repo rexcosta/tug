@@ -33,8 +33,10 @@ enum NoteExport {
     }
 
     /// Writes the notes into one zip file at `destination`, in the order given. It works in temporary
-    /// folders and puts the zip in place only at the end, so a failure leaves `destination` as it was.
-    static func export(_ items: [Item], to destination: URL) async throws {
+    /// folders and puts the zip in place only at the end, so a failure leaves `destination` as it was. Returns the attachments that it had to
+    /// leave out, with the reason.
+    @discardableResult
+    static func export(_ items: [Item], to destination: URL) async throws -> [Note.ID: [NoteStore.CopyFailure]] {
         let fileManager = FileManager.default
         let work = fileManager.temporaryDirectory.appending(path: "Tug Export \(UUID().uuidString)", directoryHint: .isDirectory)
         // On the disk of the destination, so that the zip can take its place there.
@@ -47,7 +49,7 @@ enum NoteExport {
 
         let content = work.appending(path: "Notes", directoryHint: .isDirectory)
         try fileManager.createDirectory(at: content, withIntermediateDirectories: true)
-        var taken: Set<String> = []
+        var taken: Set<String> = [], leftOut: [Note.ID: [NoteStore.CopyFailure]] = [:]
         for item in items {
             let note = item.note
             let name = uniqueFileName(fileSafeName(note.title), taken: taken)
@@ -61,7 +63,11 @@ enum NoteExport {
             let attachments = folder.appending(path: "attachments", directoryHint: .isDirectory)
             try fileManager.createDirectory(at: attachments, withIntermediateDirectories: true)
             for (attachment, file) in Swift.zip(note.attachments, item.files) {
-                try fileManager.copyItem(at: file, to: attachments.appending(path: attachment.fileName, directoryHint: .notDirectory))
+                do {
+                    try fileManager.copyItem(at: file, to: attachments.appending(path: attachment.fileName, directoryHint: .notDirectory))
+                } catch {
+                    leftOut[note.id, default: []].append(.init(fileName: attachment.fileName, reason: error.localizedDescription))
+                }
             }
         }
 
@@ -72,6 +78,7 @@ enum NoteExport {
         } else {
             try fileManager.moveItem(at: zip, to: destination)
         }
+        return leftOut
     }
 
     /// Runs macOS's `ditto`, which makes the same zip files as the Finder.

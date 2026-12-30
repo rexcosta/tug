@@ -89,9 +89,13 @@ final class Features {
             NSApp.activate()
             return false
         }
-        notes.leave()
-        guard let problem = await storage.finish() else { return true }
-        return askToQuit(problem)
+        var problem: String?
+        // The person can still type while the disk is busy.
+        repeat {
+            notes.leave()
+            problem = await storage.finish()
+        } while notes.hasUnsaved
+        return problem.map(askToQuit) ?? true
     }
 
     private func askToQuit(_ problem: String) -> Bool {
