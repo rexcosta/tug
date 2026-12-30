@@ -18,7 +18,7 @@ private final class NoReminders: Reminding {
 @MainActor @Suite struct NotesWindowTests {
     /// A store that a view misses shows only when it is drawn, and then it ends Tug.
     @Test func itNeedsOnlyWhatItIsGiven() async throws {
-        let store = NoteStore(folder: try temporaryFolder()), reminders = NoReminders()
+        let store = NoteStore(storage: MemoryStorage()), reminders = NoReminders()
         let note = store.add(text: "Release checklist")
         let file = try temporaryFolder().appending(path: "crash.txt")
         try write("x", to: file)

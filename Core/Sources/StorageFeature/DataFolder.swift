@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Observation
 import VersionedFolder
 
@@ -19,6 +19,7 @@ public final class DataFolder {
     /// It has the folders `Data` and `Large Files`.
     @ObservationIgnored let place: URL
     @ObservationIgnored private let trash: @Sendable (URL) throws -> Void
+    @ObservationIgnored private let isOtherTugOpen: @MainActor () -> Bool
 
     /// `~/Library/Application Support/Tug`. Named after Tug, not the bundle ID, so that a new bundle ID keeps the data. For a try with other
     /// data, Tug can be started with `-dataFolder <path>`: macOS puts that in the preferences.
@@ -27,8 +28,11 @@ public final class DataFolder {
         self.init(place: other ?? .applicationSupportDirectory.appending(path: "Tug", directoryHint: .isDirectory))
     }
 
-    init(place: URL, trash: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }) {
-        (self.place, self.trash) = (place, trash)
+    init(
+        place: URL, trash: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) },
+        isOtherTugOpen: @escaping @MainActor () -> Bool = DataFolder.isOtherTugOpen
+    ) {
+        (self.place, self.trash, self.isOtherTugOpen) = (place, trash, isOtherTugOpen)
     }
 
     /// Opens the folder, and makes it the first time. Nil when that isn't possible: `problem` says why.
@@ -36,8 +40,14 @@ public final class DataFolder {
         guard !isOpening else { return nil }
         isOpening = true
         defer { isOpening = false }
+        let old = OldNotes(folder: place.appending(path: "Notes", directoryHint: .isDirectory), trash: trash)
+        // A Tug from before this folder doesn't lock it, and would go on writing its notes in the old one.
+        if old.areThere, isOtherTugOpen() {
+            problem = .inUse
+            return nil
+        }
         do {
-            let (folder, contents) = try await Self.open(place, trash: trash)
+            let (folder, contents) = try await Self.open(place, moving: old, trash: trash)
             problem = nil
             return FolderStorage(folder, contents)
         } catch {
@@ -52,7 +62,7 @@ public final class DataFolder {
     }
 
     private nonisolated static func open(
-        _ place: URL, trash: @escaping @Sendable (URL) throws -> Void
+        _ place: URL, moving old: OldNotes, trash: @escaping @Sendable (URL) throws -> Void
     ) async throws -> (VersionedFolder, FolderStorage.Contents) {
         // There are no older versions yet, so nobody asks for a title.
         var settings = VersionedFolder.Settings(history: nil, author: "Tug") { _, _ in "" }
@@ -60,7 +70,12 @@ public final class DataFolder {
         settings.trash = trash
         let folder = try await VersionedFolder.create(place.appending(path: "Data", directoryHint: .isDirectory), settings: settings)
         try await Marker.mark(folder)
+        try await old.move(to: folder)
         return (folder, try await FolderStorage.Contents(of: folder))
+    }
+
+    static func isOtherTugOpen() -> Bool {
+        NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "").contains { $0 != .current }
     }
 }
 

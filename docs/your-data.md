@@ -17,7 +17,7 @@ Tug keeps these in its preferences, on your Mac only:
 - the device that you selected last in [Emulators](emulators.md), and that Tug made the folder for your captures
 - which sections of the sidebar are open
 
-Your [notes](notes.md) and their attachments are files in `~/Library/Application Support/Tug/Notes`, not in the preferences. Deleting a note deletes its files. An [export](notes.md#export-notes) writes a zip file where you choose, and that is the only way notes leave this folder.
+Your [notes](notes.md) and their attachments are files in `~/Library/Application Support/Tug/Data`, not in the preferences. An attachment over 10 MB is in `Large Files` next to it, and a small text file in the note says which one. Only one Tug at a time can use these folders. An [export](notes.md#export-notes) writes a zip file where you choose.
 
 The screenshots and videos that you take in [Emulators](emulators.md#captures) are files in the folder `Tug` in your Documents folder. They stay there until you delete them.
 
@@ -28,6 +28,8 @@ Tug sends nothing to iCloud, and has no analytics. But if iCloud Drive syncs you
 ## What Tug deletes
 
 Tug deletes files of other tools only in [Cleanup](cleanup.md#delete): what you ticked, after you click **Delete**, and only where you allowed it. They are gone for good, and don't go to the Trash.
+
+A [note](notes.md) that you delete goes to the Trash with its attachments, and so does an attachment that you remove. They are gone for good when you empty the Trash.
 
 Your screenshots and videos go to the Trash when you choose **Move to Trash** in [Emulators](emulators.md#captures), and only then.
 

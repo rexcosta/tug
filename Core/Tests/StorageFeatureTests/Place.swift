@@ -9,6 +9,7 @@ import TestSupport
 @MainActor final class Place {
     let url: URL
     let bin: URL
+    var isOtherTugOpen = false
     /// Why the Trash takes nothing.
     let trashProblem = OSAllocatedUnfairLock<CocoaError.Code?>(initialState: nil)
 
@@ -23,7 +24,7 @@ import TestSupport
             if let code = trashProblem.withLock(\.self) { throw CocoaError(code) }
             try FileManager.default.moveItem(at: item, to: bin.appending(path: uniqueFileName(item.lastPathComponent, taken: Set(contents(of: bin)))))
         }
-        return DataFolder(place: url, trash: trash)
+        return DataFolder(place: url, trash: trash, isOtherTugOpen: { self.isOtherTugOpen })
     }
 
     /// The files of a new start.

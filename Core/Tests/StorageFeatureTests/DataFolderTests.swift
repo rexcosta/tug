@@ -47,9 +47,10 @@ import TestSupport
     @Test func theFolderOfALaterTugStaysAsItIs() async throws {
         let mark = #"{"format":2,"id":7}"#
         try write(mark, to: place.file("Data/tug.json"))
+        try write("old", to: place.file("Notes/x.txt"))
         let folder = place.folder()
         #expect(await folder.open() == nil)
-        #expect(folder.problem == .newer && place.text("Data/tug.json") == mark)
+        #expect(folder.problem == .newer && place.text("Data/tug.json") == mark && place.text("Notes/x.txt") == "old")
         // It isn't in use after that.
         try write(#"{"format":1,"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF"}"#, to: place.file("Data/tug.json"))
         #expect(await folder.open() != nil)

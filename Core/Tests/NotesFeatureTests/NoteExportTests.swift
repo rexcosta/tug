@@ -4,18 +4,10 @@ import TestSupport
 @testable import NotesFeature
 
 @MainActor @Suite struct NoteExportTests {
-    private let folder = try! temporaryFolder()
     private let out = try! temporaryFolder()
 
-    /// Notes with these texts, saved.
-    private func notes(_ texts: [String], in store: NoteStore) throws -> [Note] {
-        let ids = texts.map { text in
-            let note = store.add()
-            store.setText(text, of: note.id)
-            return note.id
-        }
-        store.flush()
-        return try ids.map { try #require(store.note($0)) }
+    private func items(_ texts: [String]) -> [NoteExport.Item] {
+        texts.map { NoteExport.Item(note: Note(text: $0, createdAt: at("2026-12-17T10:00:00Z")), files: []) }
     }
 
     /// The files in a zip file, sorted, without its folders (`zipinfo -1`).
@@ -31,22 +23,14 @@ import TestSupport
         return text.split(separator: "\n").map(String.init).filter { !$0.hasSuffix("/") }.sorted()
     }
 
-    /// Every file under a folder, with its bytes.
-    private func contents(of dir: URL) throws -> [String: Data] {
-        let paths = try FileManager.default.subpathsOfDirectory(atPath: dir.path)
-        return paths.reduce(into: [:]) { result, path in
-            let url = dir.appending(path: path)
-            if !url.hasDirectoryPath, let data = try? Data(contentsOf: url) { result[path] = data }
-        }
-    }
-
     @Test func eachNoteIsAFolderWithItsTextItsFileAndItsAttachments() async throws {
-        let store = NoteStore(folder: folder)
-        let made = try notes(["Release checklist\nShip it", "Bug: login/logout"], in: store)
-        try write("png", to: out.appending(path: "src/crash.png"))
-        await store.addAttachments([out.appending(path: "src/crash.png")], to: made[0].id)
+        var note = Note(text: "Release checklist\nShip it", createdAt: at("2026-12-17T10:00:00Z"))
+        // A large file has another name where Tug keeps it.
+        note.attachments = [NoteAttachment(fileName: "crash.png", size: 3, addedAt: note.createdAt)]
+        let file = out.appending(path: "Large Files/crash 3F09A1.png")
+        try write("png", to: file)
         let zip = out.appending(path: "notes.zip")
-        try await NoteExport.export(made.map { store.note($0.id)! }, from: folder, to: zip)
+        try await NoteExport.export([.init(note: note, files: [file])] + items(["Bug: login/logout"]), to: zip)
         #expect(try files(in: zip) == [
             "Bug- login-logout/Bug- login-logout.txt", "Bug- login-logout/note.json",
             "Release checklist/Release checklist.txt", "Release checklist/attachments/crash.png", "Release checklist/note.json",
@@ -55,41 +39,37 @@ import TestSupport
         let ditto = try Process.run(URL(filePath: "/usr/bin/ditto"), arguments: ["-x", "-k", zip.path, unpacked.path])
         ditto.waitUntilExit()
         #expect(try String(contentsOf: unpacked.appending(path: "Release checklist/Release checklist.txt"), encoding: .utf8) == "Release checklist\nShip it")
+        #expect(try Note.decode(Data(contentsOf: unpacked.appending(path: "Release checklist/note.json"))) == note)
     }
 
     @Test func notesWithTheSameNameGetANumberWithCaseIgnored() async throws {
-        let store = NoteStore(folder: folder)
         let zip = out.appending(path: "notes.zip")
-        try await NoteExport.export(try notes(["Plan", "plan"], in: store), from: folder, to: zip)
+        try await NoteExport.export(items(["Plan", "plan"]), to: zip)
         #expect(try files(in: zip) == ["Plan/Plan.txt", "Plan/note.json", "plan 2/note.json", "plan 2/plan 2.txt"])
     }
 
     @Test func aLongTitleStillGivesAFolder() async throws {
-        let store = NoteStore(folder: folder)
         let zip = out.appending(path: "notes.zip")
-        try await NoteExport.export(try notes([String(repeating: "a", count: 300)], in: store), from: folder, to: zip)
+        try await NoteExport.export(items([String(repeating: "a", count: 300)]), to: zip)
         let name = String(repeating: "a", count: 100)
         #expect(try files(in: zip) == ["\(name)/\(name).txt", "\(name)/note.json"])
     }
 
     @Test func aFailedExportLeavesNoFile() async throws {
-        let store = NoteStore(folder: folder)
-        let made = try notes(["x"], in: store)
-        try FileManager.default.removeItem(at: NoteStore.noteFile(of: made[0].id, in: folder))
+        var note = Note(text: "x", createdAt: at("2026-12-17T10:00:00Z"))
+        note.attachments = [NoteAttachment(fileName: "gone.png", size: 3, addedAt: note.createdAt)]
         let zip = out.appending(path: "notes.zip")
-        await #expect(throws: (any Error).self) { try await NoteExport.export(made, from: folder, to: zip) }
+        await #expect(throws: (any Error).self) {
+            try await NoteExport.export([.init(note: note, files: [out.appending(path: "gone.png")])], to: zip)
+        }
         #expect(!FileManager.default.fileExists(atPath: zip.path))
     }
 
-    @Test func anExportReplacesAnOldFileAndChangesNoNote() async throws {
-        let store = NoteStore(folder: folder)
-        let made = try notes(["one", "two"], in: store)
+    @Test func anExportReplacesAnOldFile() async throws {
         let zip = out.appending(path: "notes.zip")
         try write("old", to: zip)
-        let before = try contents(of: folder)
-        try await NoteExport.export(made, from: folder, to: zip)
+        try await NoteExport.export(items(["one", "two"]), to: zip)
         #expect(try files(in: zip).count == 4)
-        #expect(try contents(of: folder) == before)
     }
 
     @Test func theSuggestedNameIsTheTitleOrTheDate() {

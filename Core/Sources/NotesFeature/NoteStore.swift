@@ -6,21 +6,10 @@ import Shared
 /// attachments. Typing is saved a moment after it stops; everything else at once.
 @MainActor @Observable
 public final class NoteStore: NoteTaking {
-    /// `~/Library/Application Support/Tug/Notes`. Named after Tug, not the bundle ID, so that a new bundle
-    /// ID keeps the notes.
-    public nonisolated static var defaultFolder: URL {
-        URL.applicationSupportDirectory.appending(path: "Tug/Notes", directoryHint: .isDirectory)
-    }
-
-    nonisolated static func noteFile(of id: Note.ID, in folder: URL) -> URL {
-        folder.appending(path: id.uuidString, directoryHint: .isDirectory).appending(path: "note.json", directoryHint: .notDirectory)
-    }
-
-    nonisolated static func attachmentFile(_ fileName: String, of id: Note.ID, in folder: URL) -> URL {
-        folder.appending(path: id.uuidString, directoryHint: .isDirectory)
-            .appending(path: "attachments", directoryHint: .isDirectory)
-            .appending(path: fileName, directoryHint: .notDirectory)
-    }
+    private static let folder = "Notes"
+    static func folder(of id: Note.ID) -> String { "\(folder)/\(id.uuidString)" }
+    static func file(of id: Note.ID) -> String { "\(folder(of: id))/note.json" }
+    static func attachments(of id: Note.ID) -> String { "\(folder(of: id))/attachments" }
 
     /// A file that could not be attached, named as the person knows it, and why.
     struct CopyFailure: Equatable, Sendable {
@@ -33,15 +22,12 @@ public final class NoteStore: NoteTaking {
         }
     }
 
-    let folder: URL
     /// The note changed last first.
     private(set) var notes: [Note] = []
     private(set) var selection: Set<Note.ID> = []
     var search = ""
     /// Notes whose `note.json` could not be read. Their folders stay as they are, and Tug never writes them.
     private(set) var unreadableCount = 0
-    /// Why the last save or delete failed.
-    var saveError: String?
     /// The name of a note that a reminder asked for, and that is gone.
     var notFound: String?
     /// How many groups of files are still being copied into each note. The store keeps it, and not the
@@ -50,6 +36,7 @@ public final class NoteStore: NoteTaking {
     /// The files that could not be attached to each note, until the window has shown them.
     var copyFailures: [Note.ID: [CopyFailure]] = [:]
 
+    @ObservationIgnored private let storage: any Storage
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let saveDelay: Duration
     @ObservationIgnored private let onDelete: (Set<Note.ID>) -> Void
@@ -62,10 +49,10 @@ public final class NoteStore: NoteTaking {
 
     /// `onDelete` gets the IDs of deleted notes, so that the app can take back their reminders. `showWindow` opens the Notes window.
     public init(
-        folder: URL, now: @escaping () -> Date = Date.init, saveDelay: Duration = .seconds(1),
+        storage: any Storage, now: @escaping () -> Date = Date.init, saveDelay: Duration = .seconds(1),
         onDelete: @escaping (Set<Note.ID>) -> Void = { _ in }, showWindow: @escaping () -> Void = {}
     ) {
-        self.folder = folder
+        self.storage = storage
         self.now = now
         self.saveDelay = saveDelay
         self.onDelete = onDelete
@@ -82,7 +69,7 @@ public final class NoteStore: NoteTaking {
 
     // MARK: Changes
 
-    /// Makes a note, writes it at once, and selects it. A note with text clears the search, which could hide it.
+    /// Makes a note and selects it. One with text is saved at once, and clears the search, which could hide it.
     @discardableResult
     public func add(text: String = "") -> Note {
         let note = Note(text: text, createdAt: wholeSeconds(now()))
@@ -134,35 +121,28 @@ public final class NoteStore: NoteTaking {
         deleteEmpty(left)
     }
 
-    /// For when the window closes: saves, and deletes the selected notes that are empty.
-    func leave() {
+    /// For when the window closes, or Tug: saves, and deletes the selected notes that are empty.
+    public func leave() {
         flush()
         deleteEmpty(selection)
     }
 
-    /// Deletes notes and their folders, then tells `onDelete`.
+    /// Deletes notes with their folders, which go to the Trash. Then tells `onDelete`.
     func delete(_ ids: Set<Note.ID>) {
         guard !ids.isEmpty else { return }
         notes.removeAll { ids.contains($0.id) }
         selection.subtract(ids)
         unsaved.subtract(ids)
-        for id in ids {
-            do {
-                try FileManager.default.removeItem(at: noteFolder(id))
-            } catch CocoaError.fileNoSuchFile {
-                // Gone already.
-            } catch {
-                saveError = error.localizedDescription
-            }
-        }
+        for id in ids { storage.remove(Self.folder(of: id)) }
         onDelete(ids)
     }
 
-    /// Writes every change that waits. A note that could not be written waits for the next try.
-    public func flush() {
+    /// Saves every change that waits.
+    func flush() {
         saveTimer?.cancel()
         saveTimer = nil
-        unsaved = unsaved.filter { id in note(id).map { !write($0) } ?? false }
+        for note in notes where unsaved.contains(note.id) { write(note) }
+        unsaved = []
     }
 
     private func deleteEmpty(_ ids: Set<Note.ID>) {
@@ -172,12 +152,12 @@ public final class NoteStore: NoteTaking {
     // MARK: Attachments
 
     func url(of attachment: NoteAttachment, in id: Note.ID) -> URL {
-        Self.attachmentFile(attachment.fileName, of: id, in: folder)
+        storage.url(of: "\(Self.attachments(of: id))/\(attachment.fileName)")
     }
 
-    /// Copies files into the note, off the main thread and in the order given, and saves the note after
-    /// each copy. Folders are refused. Returns the files that could not be added, with the reason, and
-    /// keeps them in `copyFailures` too. `copying` counts the call while it runs.
+    /// Copies files into the note, in the order given, and saves the note after each copy. Folders are refused.
+    /// Returns the files that could not be added, with the reason, and keeps them in `copyFailures` too.
+    /// `copying` counts the call while it runs.
     @discardableResult
     func addAttachments(_ files: [URL], to id: Note.ID) async -> [CopyFailure] {
         guard note(id) != nil else {
@@ -187,7 +167,7 @@ public final class NoteStore: NoteTaking {
 
         // Every name is taken before the first copy starts. A file that a cut-short copy left in the
         // folder, which note.json doesn't list, holds its name too.
-        let leftInFolder = (try? FileManager.default.contentsOfDirectory(atPath: attachmentsFolder(id).path)) ?? []
+        let leftInFolder = storage.names(in: Self.attachments(of: id))
         var failures: [CopyFailure] = []
         var copies: [(source: URL, name: String)] = []
         for file in files {
@@ -202,23 +182,12 @@ public final class NoteStore: NoteTaking {
         }
 
         for (source, name) in copies {
-            let destination = Self.attachmentFile(name, of: id, in: folder)
-            let copied = await Task.detached { () -> Result<Int64, any Error> in
-                do {
-                    try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-                    try FileManager.default.copyItem(at: source, to: destination)
-                    return .success(Int64(try destination.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0))
-                } catch {
-                    return .failure(error)
-                }
-            }.value
-            reserved[id]?.remove(name)
-
-            switch copied {
-            case .success(let size):
+            defer { reserved[id]?.remove(name) }
+            do {
+                let size = try await storage.copy(source, to: "\(Self.attachments(of: id))/\(name)")
                 guard let index = notes.firstIndex(where: { $0.id == id }) else {
                     // Deleted while the file was copied: the copy must not bring its folder back.
-                    try? FileManager.default.removeItem(at: noteFolder(id))
+                    storage.remove(Self.folder(of: id))
                     failures.append(CopyFailure(fileName: source.lastPathComponent, reason: "The note was deleted."))
                     continue
                 }
@@ -227,7 +196,7 @@ public final class NoteStore: NoteTaking {
                 notes[index].changedAt = time
                 sort()
                 if let note = note(id) { write(note) }
-            case .failure(let error):
+            } catch {
                 failures.append(CopyFailure(fileName: source.lastPathComponent, reason: error.localizedDescription))
             }
         }
@@ -237,7 +206,7 @@ public final class NoteStore: NoteTaking {
         return failures
     }
 
-    /// Takes an attachment out of the note, saves the note, then deletes the copy.
+    /// Takes an attachment out of the note, saves the note, then removes the copy.
     func removeAttachment(_ attachmentID: NoteAttachment.ID, from id: Note.ID) {
         guard let index = notes.firstIndex(where: { $0.id == id }),
             let position = notes[index].attachments.firstIndex(where: { $0.id == attachmentID })
@@ -247,54 +216,28 @@ public final class NoteStore: NoteTaking {
         notes[index].changedAt = wholeSeconds(now())
         sort()
         if let note = note(id) { write(note) }
-        do {
-            try FileManager.default.removeItem(at: url(of: attachment, in: id))
-        } catch CocoaError.fileNoSuchFile {
-            // Gone already.
-        } catch {
-            saveError = error.localizedDescription
-        }
+        storage.remove("\(Self.attachments(of: id))/\(attachment.fileName)")
     }
 
-    // MARK: The folder
+    // MARK: The files
 
-    private func noteFolder(_ id: Note.ID) -> URL {
-        folder.appending(path: id.uuidString, directoryHint: .isDirectory)
+    /// An empty note isn't saved, so none is left behind, not even in the Trash. One that had something keeps that until the person leaves it.
+    private func write(_ note: Note) {
+        guard !note.isEmpty, let data = try? note.encoded() else { return }
+        storage.write(data, to: Self.file(of: note.id))
     }
 
-    private func attachmentsFolder(_ id: Note.ID) -> URL {
-        noteFolder(id).appending(path: "attachments", directoryHint: .isDirectory)
-    }
-
-    @discardableResult
-    private func write(_ note: Note) -> Bool {
-        do {
-            try FileManager.default.createDirectory(at: noteFolder(note.id), withIntermediateDirectories: true)
-            try note.encoded().write(to: Self.noteFile(of: note.id, in: folder), options: .atomic)
-            return true
-        } catch {
-            saveError = error.localizedDescription
-            return false
-        }
-    }
-
-    /// Reads the folder of each note. A missing `folder` means no notes yet.
     private func load() {
-        let fileManager = FileManager.default
-        guard let entries = try? fileManager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return }
-
-        for entry in entries {
-            guard let id = UUID(uuidString: entry.lastPathComponent) else { continue }
-            let file = Self.noteFile(of: id, in: folder)
-            guard fileManager.fileExists(atPath: file.path) else { continue }
+        for name in storage.names(in: Self.folder) {
+            guard let id = UUID(uuidString: name), let data = storage.read(Self.file(of: id)) else { continue }
             do {
-                notes.append(try Note.decode(Data(contentsOf: file)))
+                notes.append(try Note.decode(data))
             } catch {
                 unreadableCount += 1
             }
         }
         sort()
-        // Left empty when Tug last quit.
+        // An older Tug saved these too.
         delete(Set(notes.filter(\.isEmpty).map(\.id)))
     }
 

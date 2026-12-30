@@ -9,31 +9,41 @@ private final class Deleted { var ids: Set<Note.ID> = [] }
 private final class Shown { var times = 0 }
 
 @MainActor @Suite struct NoteStoreTests {
-    private let folder = try! temporaryFolder()
+    private let storage = MemoryStorage()
     private let clock = Clock()
     private let deleted = Deleted()
 
     private func makeStore(saveDelay: Duration = .seconds(60)) -> NoteStore {
-        NoteStore(folder: folder, now: { [clock] in clock.now }, saveDelay: saveDelay, onDelete: { [deleted] in deleted.ids.formUnion($0) })
+        NoteStore(storage: storage, now: { [clock] in clock.now }, saveDelay: saveDelay, onDelete: { [deleted] in deleted.ids.formUnion($0) })
     }
 
-    private func saved(_ id: Note.ID) throws -> Note {
-        try Note.decode(Data(contentsOf: NoteStore.noteFile(of: id, in: folder)))
+    private func saved(_ id: Note.ID) throws -> Note? {
+        try storage.read("Notes/\(id.uuidString)/note.json").map(Note.decode)
     }
 
-    @Test func theFirstStartHasNoNotesAndTheFirstNoteMakesTheFolder() {
-        let missing = folder.appending(path: "Tug/Notes")
-        let store = NoteStore(folder: missing)
-        #expect(store.notes.isEmpty && store.unreadableCount == 0 && store.saveError == nil)
-        let note = store.add()
-        #expect(FileManager.default.fileExists(atPath: NoteStore.noteFile(of: note.id, in: missing).path))
+    @Test func theFirstStartHasNoNotes() {
+        let store = makeStore()
+        #expect(store.notes.isEmpty && store.unreadableCount == 0 && storage.files.isEmpty)
     }
 
-    @Test func aNewNoteIsSelectedAndWrittenAtOnce() throws {
+    /// Otherwise each one that the person makes and leaves would end up in the Trash.
+    @Test func anEmptyNoteIsSelectedAndHasNoFile() {
         let store = makeStore()
         let note = store.add()
-        #expect(store.selection == [note.id])
-        #expect(try saved(note.id) == note)
+        store.setText("  \n", of: note.id)
+        store.flush()
+        #expect(store.selection == [note.id] && storage.files.isEmpty)
+    }
+
+    /// It is in the Trash then, with what was in it.
+    @Test func aNoteWithoutTextKeepsItsLastTextUntilItIsLeft() throws {
+        let store = makeStore()
+        let note = store.add(text: "Release checklist")
+        store.setText("", of: note.id)
+        store.flush()
+        #expect(try saved(note.id)?.text == "Release checklist")
+        store.leave()
+        #expect(storage.files.isEmpty && store.notes.isEmpty && deleted.ids == [note.id])
     }
 
     /// As one that is made from a news item.
@@ -42,16 +52,16 @@ private final class Shown { var times = 0 }
         store.search = "something else"
         let note = store.add(text: "Item 7\nhttps://example.com/7")
         #expect(store.search == "" && store.shown.map(\.id) == [note.id] && store.selection == [note.id])
-        #expect(try saved(note.id).text == "Item 7\nhttps://example.com/7")
+        #expect(try saved(note.id)?.text == "Item 7\nhttps://example.com/7")
     }
 
     @Test func textWaitsForTheDelayOrAFlush() throws {
         let store = makeStore()
         let note = store.add()
         store.setText("Release checklist", of: note.id)
-        #expect(try saved(note.id).text == "")
+        #expect(try saved(note.id) == nil)
         store.flush()
-        #expect(try saved(note.id).text == "Release checklist")
+        #expect(try saved(note.id)?.text == "Release checklist")
         #expect(makeStore().note(note.id)?.text == "Release checklist")
     }
 
@@ -59,8 +69,8 @@ private final class Shown { var times = 0 }
         let store = makeStore(saveDelay: .milliseconds(20))
         let note = store.add()
         store.setText("Soon", of: note.id)
-        await until { (try? saved(note.id).text) == "Soon" }
-        #expect(try saved(note.id).text == "Soon")
+        await until { (try? saved(note.id))?.text == "Soon" }
+        #expect(try saved(note.id)?.text == "Soon")
     }
 
     @Test func datesAreWholeSeconds() {
@@ -95,7 +105,6 @@ private final class Shown { var times = 0 }
         let empty = store.add()
         let other = store.add()
         #expect(store.note(empty.id) == nil && store.selection == [other.id])
-        #expect(!FileManager.default.fileExists(atPath: folder.appending(path: empty.id.uuidString).path))
         #expect(deleted.ids == [empty.id])
     }
 
@@ -107,10 +116,10 @@ private final class Shown { var times = 0 }
         store.select([kept.id, empty.id])
         store.leave()
         #expect(store.notes.map(\.id) == [kept.id] && store.selection == [kept.id])
-        #expect(try saved(kept.id).text == "keep")
+        #expect(try saved(kept.id)?.text == "keep")
     }
 
-    @Test func deletingNotesRemovesTheirFoldersAndTellsTheApp() throws {
+    @Test func deletingNotesRemovesTheirFoldersAndTellsTheApp() {
         let store = makeStore()
         let a = store.add()
         store.setText("a", of: a.id)
@@ -118,7 +127,7 @@ private final class Shown { var times = 0 }
         store.setText("b", of: b.id)
         store.delete([a.id, b.id])
         #expect(store.notes.isEmpty && store.selection.isEmpty && deleted.ids == [a.id, b.id])
-        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+        #expect(storage.names(in: "Notes").isEmpty)
     }
 
     @Test func aNoteThatCantBeReadIsLeftOutAndLeftAlone() throws {
@@ -126,21 +135,23 @@ private final class Shown { var times = 0 }
         let good = store.add()
         store.setText("good", of: good.id)
         store.flush()
-        let broken = folder.appending(path: "\(UUID().uuidString)/note.json")
-        let newer = folder.appending(path: "\(UUID().uuidString)/note.json")
-        try write("{ not json", to: broken)
-        try write(#"{"format":2}"#, to: newer)
-        try FileManager.default.createDirectory(at: folder.appending(path: UUID().uuidString), withIntermediateDirectories: true)
+        let broken = "Notes/\(UUID().uuidString)/note.json", newer = "Notes/\(UUID().uuidString)/note.json"
+        storage.write(Data("{ not json".utf8), to: broken)
+        storage.write(Data(#"{"format":2}"#.utf8), to: newer)
+        // An attachment whose note was never saved, and what someone else put here.
+        storage.write(Data(), to: "Notes/\(UUID().uuidString)/attachments/x.png")
+        storage.write(Data(), to: "Notes/other.txt")
+        let files = storage.files
 
         let next = makeStore()
-        #expect(next.notes.map(\.id) == [good.id] && next.unreadableCount == 2)
-        #expect(try String(contentsOf: broken, encoding: .utf8) == "{ not json")
-        #expect(try String(contentsOf: newer, encoding: .utf8) == #"{"format":2}"#)
+        #expect(next.notes.map(\.id) == [good.id] && next.unreadableCount == 2 && storage.files == files)
     }
 
-    @Test func anEmptyNoteFoundAtStartIsDeleted() {
-        let empty = makeStore().add()
-        #expect(makeStore().note(empty.id) == nil && deleted.ids == [empty.id])
+    /// An older Tug saved those too.
+    @Test func anEmptyNoteFoundAtStartIsDeleted() throws {
+        let empty = Note(createdAt: clock.now)
+        storage.write(try empty.encoded(), to: "Notes/\(empty.id.uuidString)/note.json")
+        #expect(makeStore().notes.isEmpty && storage.files.isEmpty && deleted.ids == [empty.id])
     }
 
     @Test func revealingANoteClearsTheSearchAndSelectsIt() {
@@ -161,7 +172,7 @@ private final class Shown { var times = 0 }
 }
 
 @MainActor @Suite struct NoteAttachmentTests {
-    private let folder = try! temporaryFolder()
+    private let storage = MemoryStorage()
     private let sources = try! temporaryFolder()
 
     private func file(_ path: String, _ text: String = "data") throws -> URL {
@@ -171,7 +182,7 @@ private final class Shown { var times = 0 }
     }
 
     @Test func aFileIsCopiedWithItsNameAndSizeAndSavedAtOnce() async throws {
-        let store = NoteStore(folder: folder)
+        let store = NoteStore(storage: storage)
         let note = store.add()
         let source = try file("crash.png", "12345")
         #expect(await store.addAttachments([source], to: note.id).isEmpty)
@@ -179,11 +190,11 @@ private final class Shown { var times = 0 }
         #expect(attachment.fileName == "crash.png" && attachment.size == 5)
         #expect(try String(contentsOf: store.url(of: attachment, in: note.id), encoding: .utf8) == "12345")
         #expect(FileManager.default.fileExists(atPath: source.path))
-        #expect(NoteStore(folder: folder).note(note.id)?.attachments == [attachment])
+        #expect(NoteStore(storage: storage).note(note.id)?.attachments == [attachment])
     }
 
     @Test func aTakenNameGetsANumberWithCaseIgnored() async throws {
-        let store = NoteStore(folder: folder)
+        let store = NoteStore(storage: storage)
         let note = store.add()
         await store.addAttachments([try file("a/crash.png")], to: note.id)
         await store.addAttachments([try file("b/Crash.png")], to: note.id)
@@ -191,19 +202,19 @@ private final class Shown { var times = 0 }
     }
 
     @Test func filesDroppedTwiceAtOnceEachGetTheirOwnName() async throws {
-        let store = NoteStore(folder: folder)
+        let store = NoteStore(storage: storage)
         let note = store.add()
         async let first = store.addAttachments([try file("a/log.txt", "a")], to: note.id)
         async let second = store.addAttachments([try file("b/log.txt", "b")], to: note.id)
         _ = try await (first, second)
         let names = Set(store.note(note.id)?.attachments.map(\.fileName) ?? [])
         #expect(names == ["log.txt", "log 2.txt"])
-        let texts = try names.map { try String(contentsOf: NoteStore.attachmentFile($0, of: note.id, in: folder), encoding: .utf8) }
+        let texts = try names.map { try String(contentsOf: storage.url(of: "Notes/\(note.id.uuidString)/attachments/\($0)"), encoding: .utf8) }
         #expect(Set(texts) == ["a", "b"])
     }
 
     @Test func aFolderIsRefusedAndTheOtherFilesAreKept() async throws {
-        let store = NoteStore(folder: folder)
+        let store = NoteStore(storage: storage)
         let note = store.add()
         let logs = sources.appending(path: "logs")
         try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
@@ -213,13 +224,13 @@ private final class Shown { var times = 0 }
     }
 
     @Test func aMissingFileIsReportedByItsName() async {
-        let store = NoteStore(folder: folder)
+        let store = NoteStore(storage: storage)
         let note = store.add()
         #expect(await store.addAttachments([sources.appending(path: "gone.txt")], to: note.id).map(\.fileName) == ["gone.txt"])
     }
 
-    @Test func removingAnAttachmentDeletesTheCopy() async throws {
-        let store = NoteStore(folder: folder)
+    @Test func removingAnAttachmentRemovesTheCopy() async throws {
+        let store = NoteStore(storage: storage)
         let note = store.add()
         await store.addAttachments([try file("a.txt")], to: note.id)
         let attachment = try #require(store.note(note.id)?.attachments.first)
@@ -229,33 +240,43 @@ private final class Shown { var times = 0 }
     }
 
     @Test func aNoteWithOnlyAnAttachmentIsKeptWhenLeft() async throws {
-        let store = NoteStore(folder: folder)
+        let store = NoteStore(storage: storage)
         let note = store.add()
         await store.addAttachments([try file("a.txt")], to: note.id)
         store.select([])
         #expect(store.note(note.id) != nil)
     }
 
-    @Test func deletingANoteDeletesItsAttachments() async throws {
-        let store = NoteStore(folder: folder)
+    @Test func deletingANoteRemovesItsAttachments() async throws {
+        let store = NoteStore(storage: storage)
         let note = store.add()
         await store.addAttachments([try file("a.txt")], to: note.id)
         store.delete([note.id])
-        #expect(!FileManager.default.fileExists(atPath: folder.appending(path: note.id.uuidString).path))
+        #expect(storage.names(in: "Notes").isEmpty)
+    }
+
+    /// The copy must not bring the folder of the note back.
+    @Test func aCopyIntoADeletedNoteGoesToo() async throws {
+        let store = NoteStore(storage: storage)
+        let note = store.add(text: "x")
+        let source = try file("a.txt")
+        storage.whileCopying = { store.delete([note.id]) }
+        #expect(await store.addAttachments([source], to: note.id) == [.init(fileName: "a.txt", reason: "The note was deleted.")])
+        #expect(storage.names(in: "Notes").isEmpty)
     }
 
     /// A copy that a quit or a crash cut short leaves a file that note.json doesn't list.
     @Test func aFileLeftInTheFolderKeepsItsName() async throws {
-        let store = NoteStore(folder: folder)
+        let store = NoteStore(storage: storage)
         let note = store.add()
-        try write("partial", to: NoteStore.attachmentFile("crash.png", of: note.id, in: folder))
+        storage.write(Data("partial".utf8), to: "Notes/\(note.id.uuidString)/attachments/crash.png")
         #expect(await store.addAttachments([try file("crash.png", "whole")], to: note.id).isEmpty)
         #expect(store.note(note.id)?.attachments.map(\.fileName) == ["crash 2.png"])
     }
 
     /// The person may select another note while large files copy: the window must still say what failed.
     @Test func copyFailuresStayAfterThePersonLeavesTheNote() async throws {
-        let store = NoteStore(folder: folder)
+        let store = NoteStore(storage: storage)
         let note = store.add()
         store.setText("keep", of: note.id)
         await store.addAttachments([sources.appending(path: "gone.txt")], to: note.id)
@@ -266,19 +287,19 @@ private final class Shown { var times = 0 }
     /// As from a capture in the Emulators window.
     @Test func aNoteForAnotherWindowHasItsFilesAndShows() async throws {
         let shown = Shown()
-        let store = NoteStore(folder: folder, showWindow: { shown.times += 1 })
+        let store = NoteStore(storage: storage, showWindow: { shown.times += 1 })
         let notes: any NoteTaking = store
         notes.makeNote(text: "iPhone 17 (iOS 27.2)", files: [try file("login.png", "12345")])
         let note = try #require(store.notes.first)
         #expect(store.selection == [note.id] && shown.times == 1)
         await until { store.note(note.id)?.attachments.isEmpty == false }
-        let saved = NoteStore(folder: folder).note(note.id)
+        let saved = NoteStore(storage: storage).note(note.id)
         #expect(saved?.text == "iPhone 17 (iOS 27.2)" && saved?.attachments.map(\.fileName) == ["login.png"])
     }
 
     /// The person can delete a capture in Finder before they click. The Notes window says so.
     @Test func aNoteForAnotherWindowSaysWhichFileIsMissing() async throws {
-        let store = NoteStore(folder: folder)
+        let store = NoteStore(storage: storage)
         store.makeNote(text: "iPhone 17 (iOS 27.2)", files: [sources.appending(path: "gone.png")])
         let note = try #require(store.notes.first)
         await until { store.copyFailures[note.id] != nil }
@@ -286,7 +307,7 @@ private final class Shown { var times = 0 }
     }
 
     @Test func theCountOfRunningCopiesEndsAtNothing() async throws {
-        let store = NoteStore(folder: folder)
+        let store = NoteStore(storage: storage)
         let note = store.add()
         await store.addAttachments([try file("a.txt")], to: note.id)
         #expect(store.copying[note.id] == nil && store.copyFailures.isEmpty)

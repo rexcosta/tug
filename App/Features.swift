@@ -40,7 +40,7 @@ final class Features {
         self.reminders = reminders
         runner = ActionRunner(actions: actions, claude: claude, showWindow: { windows.open(ActionsWindow.id) })
         // A deleted note takes its reminders with it.
-        notes = NoteStore(folder: NoteStore.defaultFolder, onDelete: { ids in
+        notes = NoteStore(storage: storage, onDelete: { ids in
             Task { await reminders.removeAll(of: Set(ids.map(ReminderSubject.id(ofNote:)))) }
         }, showWindow: { windows.open(NotesWindow.id) })
     }
@@ -89,7 +89,7 @@ final class Features {
             NSApp.activate()
             return false
         }
-        notes.flush()
+        notes.leave()
         guard let problem = await storage.finish() else { return true }
         return askToQuit(problem)
     }
