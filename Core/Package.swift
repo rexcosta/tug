@@ -38,7 +38,7 @@ let package = Package(
         .target(name: "TestSupport", dependencies: ["Shared", "StorageFeature"], path: "Tests/TestSupport"),
         .testTarget(name: "SharedTests", dependencies: ["Shared", "TestSupport"]),
         .testTarget(name: "ActionsFeatureTests", dependencies: [
-            "ActionsFeature", "Shared", "TestSupport", .product(name: "GHWrapper", package: "gh-wrapper"),
+            "ActionsFeature", "Shared", "StorageFeature", "TestSupport", .product(name: "GHWrapper", package: "gh-wrapper"),
         ]),
         .testTarget(name: "CleanupFeatureTests", dependencies: [
             "CleanupFeature", "Shared", "TestSupport", .product(name: "DevSweepKit", package: "dev-sweep"),
@@ -57,7 +57,7 @@ let package = Package(
         ]),
         .testTarget(name: "NewsFeatureTests", dependencies: ["NewsFeature", "Shared", "TestSupport"]),
         .testTarget(name: "NotesFeatureTests", dependencies: ["NotesFeature", "Shared", "StorageFeature", "TestSupport"]),
-        .testTarget(name: "RemindersFeatureTests", dependencies: ["RemindersFeature", "Shared", "TestSupport"]),
+        .testTarget(name: "RemindersFeatureTests", dependencies: ["RemindersFeature", "Shared", "StorageFeature", "TestSupport"]),
         .testTarget(name: "StorageFeatureTests", dependencies: ["StorageFeature", "Shared", "TestSupport"]),
     ]
 )

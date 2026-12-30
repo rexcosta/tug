@@ -10,11 +10,11 @@ import TestSupport
         var folders: Set<String> = ["/Users/alice/Developer/app-ios", "/Users/alice/Developer/app-android", "/Users/alice/Old/app-ios"]
     }
 
-    private let defaults = MemoryDefaults()
+    private let storage = MemoryStorage()
     private let disk = Disk()
 
     private func makeLinks() -> FolderLinks {
-        FolderLinks(defaults: defaults, folderExists: { [disk] in disk.folders.contains($0) })
+        FolderLinks(storage: storage, folderExists: { [disk] in disk.folders.contains($0) })
     }
 
     private func place(_ owner: String = "your-org", _ name: String = "app-ios") -> ActionFolder {

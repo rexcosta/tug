@@ -21,7 +21,7 @@ import TestSupport
     private let store: ReminderStore
 
     init() {
-        store = ReminderStore(scheduler: scheduler, defaults: MemoryDefaults(), now: { [clock] in clock.now })
+        store = ReminderStore(scheduler: scheduler, storage: MemoryStorage(), now: { [clock] in clock.now })
     }
 
     private func goOff() async {

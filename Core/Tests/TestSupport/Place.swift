@@ -7,6 +7,8 @@ import StorageFeature
 @MainActor public final class Place {
     public let url: URL
     public let bin: URL
+    /// Those of an older Tug, which move into the folder.
+    public let preferences = MemoryDefaults()
     public var isOtherTugOpen = false
     /// Why the Trash takes nothing.
     public let trashProblem = OSAllocatedUnfairLock<CocoaError.Code?>(initialState: nil)
@@ -22,7 +24,7 @@ import StorageFeature
             if let code = trashProblem.withLock(\.self) { throw CocoaError(code) }
             try FileManager.default.moveItem(at: item, to: bin.appending(path: uniqueFileName(item.lastPathComponent, taken: Set(contents(of: bin)))))
         }
-        return DataFolder(place: url, trash: trash, isOtherTugOpen: { self.isOtherTugOpen })
+        return DataFolder(place: url, oldPreferences: preferences, trash: trash, isOtherTugOpen: { self.isOtherTugOpen })
     }
 
     /// The files of a new start.

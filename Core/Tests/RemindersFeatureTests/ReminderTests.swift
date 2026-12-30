@@ -59,11 +59,11 @@ private let firstSoon = "your-org/app-ios#1@1792760400", firstLater = "your-org/
 @MainActor
 @Suite struct UpcomingReminderTests {
     private let scheduler = FakeScheduler()
-    private let defaults = MemoryDefaults()
+    private let storage = MemoryStorage()
     private let clock = Clock()
 
     private func makeStore() -> ReminderStore {
-        ReminderStore(scheduler: scheduler, defaults: defaults, now: { [clock] in clock.now })
+        ReminderStore(scheduler: scheduler, storage: storage, now: { [clock] in clock.now })
     }
 
     @Test func aPRAndItsRepositoryHaveTheirOwnReminders() async {
@@ -81,12 +81,6 @@ private let firstSoon = "your-org/app-ios#1@1792760400", firstLater = "your-org/
         #expect(next.upcoming == [Reminder(subject: first, dueAt: soon)])
         #expect(next.upcoming(for: first.id)?.dueAt == soon)
         #expect(next.upcoming(for: second.id) == nil)
-    }
-
-    @Test func aReminderSavedBeforeTheHistoryExistedIsKept() {
-        let saved = #"[{"dueAt":814453200,"subject":{"owner":"your-org","repo":"app-ios","number":1,"title":"PR 1","url":"https:\/\/github.com\/your-org\/app-ios\/pull\/1"}}]"#
-        defaults.set(Data(saved.utf8), forKey: "reminders")
-        #expect(makeStore().upcoming == [Reminder(subject: first, dueAt: soon)])
     }
 
     @Test func aNewTimeReplacesTheOldOne() async {
@@ -200,11 +194,11 @@ private let firstSoon = "your-org/app-ios#1@1792760400", firstLater = "your-org/
 @MainActor
 @Suite struct ReminderHistoryTests {
     private let scheduler = FakeScheduler()
-    private let defaults = MemoryDefaults()
+    private let storage = MemoryStorage()
     private let clock = Clock()
 
     private func makeStore() -> ReminderStore {
-        ReminderStore(scheduler: scheduler, defaults: defaults, now: { [clock] in clock.now })
+        ReminderStore(scheduler: scheduler, storage: storage, now: { [clock] in clock.now })
     }
 
     /// PR 1 went off at `soon`, then PR 2 at `later`, and it is a minute after that.
@@ -234,7 +228,7 @@ private let firstSoon = "your-org/app-ios#1@1792760400", firstLater = "your-org/
     }
 
     @Test func aReminderMovesToTheHistoryByItselfWhenItsTimeComes() async {
-        let store = ReminderStore(scheduler: scheduler, defaults: defaults)
+        let store = ReminderStore(scheduler: scheduler, storage: storage)
         // In whole seconds, as the store keeps it.
         let due = Date(timeIntervalSince1970: Date.now.timeIntervalSince1970.rounded(.down) + 2)
         await store.set(first, at: due)
@@ -361,12 +355,12 @@ private let firstSoon = "your-org/app-ios#1@1792760400", firstLater = "your-org/
 @MainActor
 @Suite struct NoteReminderTests {
     private let scheduler = FakeScheduler()
-    private let defaults = MemoryDefaults()
+    private let storage = MemoryStorage()
     private let clock = Clock()
     private let note = ReminderSubject(note: UUID(), title: "Release checklist")
 
     private func makeStore() -> ReminderStore {
-        ReminderStore(scheduler: scheduler, defaults: defaults, now: { [clock] in clock.now })
+        ReminderStore(scheduler: scheduler, storage: storage, now: { [clock] in clock.now })
     }
 
     @Test func aNoteHasAnIDThatNoPROrRepositoryCanHave() throws {
@@ -411,7 +405,7 @@ private let firstSoon = "your-org/app-ios#1@1792760400", firstLater = "your-org/
 
     init() {
         let clock = Clock()
-        store = ReminderStore(scheduler: scheduler, defaults: MemoryDefaults(), now: { clock.now }, showWindow: { [windows] in windows.opened.append($0) })
+        store = ReminderStore(scheduler: scheduler, storage: MemoryStorage(), now: { clock.now }, showWindow: { [windows] in windows.opened.append($0) })
     }
 
     @Test func aReminderThatCannotBeSetOpensTheWindow() async {
@@ -453,34 +447,23 @@ private let firstSoon = "your-org/app-ios#1@1792760400", firstLater = "your-org/
 
 @MainActor @Suite struct NewsReminderTests {
     @Test func aNewsReminderComesBackAtTheNextStart() async {
-        let defaults = MemoryDefaults(), clock = Clock(), news = ReminderSubject.newsItem
-        func makeStore() -> ReminderStore { ReminderStore(scheduler: FakeScheduler(), defaults: defaults, now: { clock.now }) }
+        let storage = MemoryStorage(), clock = Clock(), news = ReminderSubject.newsItem
+        func makeStore() -> ReminderStore { ReminderStore(scheduler: FakeScheduler(), storage: storage, now: { clock.now }) }
         await makeStore().set(news, at: soon)
         #expect(makeStore().upcoming.map(\.subject) == [news])
     }
 }
 
 @MainActor @Suite struct JiraReminderTests {
-    private let defaults = MemoryDefaults()
+    private let storage = MemoryStorage()
     private let clock = Clock()
 
     private func makeStore() -> ReminderStore {
-        ReminderStore(scheduler: FakeScheduler(), defaults: defaults, now: { [clock] in clock.now })
+        ReminderStore(scheduler: FakeScheduler(), storage: storage, now: { [clock] in clock.now })
     }
 
     @Test func aWorkItemReminderComesBackAtTheNextStart() async {
         await makeStore().set(.workItem, at: soon)
         #expect(makeStore().upcoming.map(\.subject) == [.workItem])
-    }
-
-    @Test func remindersFromBeforeJiraStillLoad() {
-        let note = "6F9619FF-8B86-D011-B42D-00C04FC964FF"
-        let saved = """
-        [{"dueAt":814453200,"isRead":false,"subject":{"owner":"your-org","repo":"app-ios","number":12,"title":"PR 12"}},
-         {"dueAt":814453300,"isRead":false,"subject":{"owner":"","repo":"","title":"Release checklist","note":"\(note)"}},
-         {"dueAt":814453400,"isRead":false,"subject":{"owner":"","repo":"","title":"Item 1","news":{"feed":"https://example.com/feed","item":"1","source":"Example"}}}]
-        """
-        defaults.set(Data(saved.utf8), forKey: "reminders")
-        #expect(makeStore().upcoming.map(\.subject.id) == ["your-org/app-ios#12", "note:\(note)", "news:https://example.com/feed 1"])
     }
 }

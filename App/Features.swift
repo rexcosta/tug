@@ -19,7 +19,7 @@ final class Features {
     private let windows: WindowOpener
     let dashboard = DashboardStore()
     let reminders: ReminderStore
-    let actions = ActionStore()
+    let actions: ActionStore
     let claude = ClaudeStatus()
     let comments = CommentsStore()
     let runner: ActionRunner
@@ -34,11 +34,12 @@ final class Features {
     init(storage: FolderStorage, windows: WindowOpener) {
         self.storage = storage
         self.windows = windows
-        let reminders = ReminderStore { subject in
+        let reminders = ReminderStore(storage: storage) { subject in
             if subject.window != .dashboard { windows.open(subject.window.id) }
         }
         self.reminders = reminders
-        runner = ActionRunner(actions: actions, claude: claude, showWindow: { windows.open(ActionsWindow.id) })
+        actions = ActionStore(storage: storage)
+        runner = ActionRunner(actions: actions, claude: claude, storage: storage, showWindow: { windows.open(ActionsWindow.id) })
         // A deleted note takes its reminders with it.
         notes = NoteStore(storage: storage, onDelete: { ids in
             Task { await reminders.removeAll(of: Set(ids.map(ReminderSubject.id(ofNote:)))) }
