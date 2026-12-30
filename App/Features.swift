@@ -1,0 +1,106 @@
+import ActionsFeature
+import AppKit
+import CleanupFeature
+import EmulatorsFeature
+import FirebaseFeature
+import GitHubFeature
+import JiraFeature
+import NewsFeature
+import NotesFeature
+import RemindersFeature
+import Shared
+import StorageFeature
+import UserNotifications
+
+/// The stores of all features, and what connects them.
+@MainActor
+final class Features {
+    let storage: FolderStorage
+    private let windows: WindowOpener
+    let dashboard = DashboardStore()
+    let reminders: ReminderStore
+    let actions = ActionStore()
+    let claude = ClaudeStatus()
+    let comments = CommentsStore()
+    let runner: ActionRunner
+    let notes: NoteStore
+    let news = NewsStore()
+    let cleanup = CleanupStore()
+    let firebase = FirebaseStore()
+    let jira = JiraStore()
+    let emulators = EmulatorStore()
+    let exporter = NoteExporter()
+
+    init(storage: FolderStorage, windows: WindowOpener) {
+        self.storage = storage
+        self.windows = windows
+        let reminders = ReminderStore { subject in
+            if subject.window != .dashboard { windows.open(subject.window.id) }
+        }
+        self.reminders = reminders
+        runner = ActionRunner(actions: actions, claude: claude, showWindow: { windows.open(ActionsWindow.id) })
+        // A deleted note takes its reminders with it.
+        notes = NoteStore(folder: NoteStore.defaultFolder, onDelete: { ids in
+            Task { await reminders.removeAll(of: Set(ids.map(ReminderSubject.id(ofNote:)))) }
+        }, showWindow: { windows.open(NotesWindow.id) })
+    }
+
+    /// For a click on a button of a notification, or on the notification itself.
+    func answer(_ action: String, _ id: Reminder.ID, _ subject: ReminderSubject?) async {
+        switch action {
+        case NotificationScheduler.snooze:
+            await reminders.snooze(id)
+        case NotificationScheduler.openInBrowser:
+            if let url = subject?.url { NSWorkspace.shared.open(url) }
+            if let item = subject?.jira { jira.markAsOpened(item) }
+            await reminders.setRead(true, id)
+        case UNNotificationDefaultActionIdentifier:
+            if let subject { show(subject) }
+            await reminders.setRead(true, id)
+        default:
+            break
+        }
+    }
+
+    /// For a click on a reminder, in the panel or on its notification. A PR or a repository shows in the main window, a note and a work item
+    /// in a window of their own, and the page of a news item in the browser.
+    func show(_ subject: ReminderSubject) {
+        switch subject.kind {
+        case .repository, .pullRequest:
+            dashboard.show(subject)
+        case .note(let note):
+            notes.reveal(note, name: subject.name)
+            windows.open(NotesWindow.id)
+        case .news(let item):
+            if let page = subject.url { news.open(page, of: item) }
+        case .jira:
+            jira.show(subject)
+            windows.open(JiraWindow.id)
+        }
+    }
+
+    // MARK: Quitting
+
+    /// Saves what would be lost. False when Tug has to stay.
+    func finish() async -> Bool {
+        // A video ends with Tug. When one can't be saved in time, Tug stays and says why, and the next time it quits.
+        if emulators.holdsQuit, await !emulators.finishRecordings() {
+            windows.open(EmulatorsWindow.id)
+            NSApp.activate()
+            return false
+        }
+        notes.flush()
+        guard let problem = await storage.finish() else { return true }
+        return askToQuit(problem)
+    }
+
+    private func askToQuit(_ problem: String) -> Bool {
+        NSApp.activate()
+        let alert = NSAlert()
+        alert.messageText = "Tug can’t save your data"
+        alert.informativeText = "\(problem)\n\nIf you quit now, what isn’t saved is lost."
+        alert.addButton(withTitle: "Don’t Quit")
+        alert.addButton(withTitle: "Quit Anyway").hasDestructiveAction = true
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+}
