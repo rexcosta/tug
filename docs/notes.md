@@ -18,7 +18,7 @@ The list on the left has your notes, the one you changed last at the top. Each r
 
 Select a note to see it on the right, and type its text. The first line is its title, in the list and in notifications. The text is plain: it has no fonts or styles.
 
-Tug saves each change as you type. A note that you leave empty, with no text and no attachments, is deleted when you select another note, close the window or quit Tug. If it had a text before, it goes to the Trash with that text.
+Tug saves each change as you type. A note that you leave empty, with no text and no attachments, is deleted when you select another note, close the window or quit Tug. While Tug still copies a file into it, it stays, unless you quit. If it had a text before, it goes to the Trash with that text.
 
 ## Attachments
 

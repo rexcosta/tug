@@ -23,6 +23,7 @@ public struct NotesWindow: View {
         } detail: {
             NoteDetail(reminders: reminders)
         }
+        .onAppear { notes.enter() }
         .onDisappear { notes.leave() }
         .noteNotFoundAlert(notes)
         .alert("Can’t export the notes", isPresented: Binding(get: { exporter.failure != nil }, set: { if !$0 { exporter.failure = nil } })) {

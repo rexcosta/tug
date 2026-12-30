@@ -46,6 +46,8 @@ public final class NoteStore: NoteTaking {
     /// The notes with changes that wait for the timer.
     @ObservationIgnored private var unsaved: Set<Note.ID> = []
     @ObservationIgnored private var saveTimer: Task<Void, Never>?
+    /// Whether the window closed. It keeps its selection for the next time.
+    @ObservationIgnored private var isLeft = false
     /// The names that copies still running hold, for each note, so that two drops never pick one name.
     @ObservationIgnored private var reserved: [Note.ID: Set<String>] = [:]
 
@@ -117,6 +119,7 @@ public final class NoteStore: NoteTaking {
 
     /// Selects these notes, and saves. The empty notes that lose the selection are deleted.
     func select(_ ids: Set<Note.ID>) {
+        isLeft = false
         let left = selection.subtracting(ids)
         selection = ids
         flush()
@@ -125,9 +128,13 @@ public final class NoteStore: NoteTaking {
 
     /// For when the window closes, or Tug: saves, and deletes the selected notes that are empty.
     public func leave() {
+        isLeft = true
         flush()
         deleteEmpty(selection)
     }
+
+    /// For when the window opens again.
+    func enter() { isLeft = false }
 
     /// Deletes notes with their folders, which go to the Trash. Then tells `onDelete`.
     func delete(_ ids: Set<Note.ID>) {
@@ -211,7 +218,7 @@ public final class NoteStore: NoteTaking {
         copying[id] = copying[id].flatMap { $0 > 1 ? $0 - 1 : nil }
         if !failures.isEmpty { copyFailures[id, default: []] += failures }
         // The person may have left the note in the meantime, and nothing came into it.
-        if !selection.contains(id) { deleteEmpty([id]) }
+        if isLeft || !selection.contains(id) { deleteEmpty([id]) }
         return failures
     }
 
@@ -226,7 +233,8 @@ public final class NoteStore: NoteTaking {
         notes[index].changedAt = wholeSeconds(now())
         let note = notes[index]
         sort()
-        write(note)
+        // Also when nothing else is in it: the next start takes an empty note away, and must not find one that lists a file that is gone.
+        if note.isEmpty, !staysEmpty(note), let data = try? note.encoded() { storage.write(data, to: Self.file(of: id)) } else { write(note) }
         storage.remove(staysEmpty(note) ? Self.folder(of: id) : "\(Self.attachments(of: id))/\(attachment.fileName)")
     }
 
