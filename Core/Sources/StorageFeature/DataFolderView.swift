@@ -1,33 +1,48 @@
 import Shared
 import SwiftUI
 
-/// What a window shows until Tug's folder is open.
+/// What a window shows until Tug's folder is open: the question where it is, or what is wrong with it.
 public struct DataFolderView: View {
+    /// Something that can open the folder.
+    public typealias Step = @MainActor (DataFolder) async -> FolderStorage?
+
     let folder: DataFolder
-    let open: () -> Void
-    let use: () -> Void
+    let chooseFolder: () -> URL?
+    let take: (@escaping Step) -> Void
     /// Normally it takes a moment too short to see. Something that only flashes would look like a mistake.
     @State private var isSlow = false
+    @Environment(\.openURL) private var openURL
 
-    public init(folder: DataFolder, open: @escaping () -> Void, use: @escaping () -> Void) {
-        (self.folder, self.open, self.use) = (folder, open, use)
+    public init(folder: DataFolder, take: @escaping (@escaping Step) -> Void) {
+        self.init(folder: folder, chooseFolder: Self.askForFolder, take: take)
+    }
+
+    init(folder: DataFolder, chooseFolder: @escaping () -> URL?, take: @escaping (@escaping Step) -> Void) {
+        (self.folder, self.chooseFolder, self.take) = (folder, chooseFolder, take)
     }
 
     public var body: some View {
         // No `Group`: while it is empty, SwiftUI wouldn't start the task.
         ZStack {
-            if let problem = folder.problem {
+            if folder.isMoving {
+                ProgressView("Moving your data…")
+            } else if let screen = FolderScreen(of: folder) {
                 ContentUnavailableView {
-                    Label(problem.title, systemImage: "externaldrive.badge.exclamationmark")
+                    Label(screen.title, systemImage: screen.symbol)
                 } description: {
-                    Text(problem.text(of: folder.place ?? folder.home))
+                    Text(screen.text)
                 } actions: {
-                    Button("Try Again", action: open)
-                        .buttonStyle(.borderedProminent)
-                        .disabled(folder.isOpening)
+                    HStack {
+                        ForEach(screen.buttons, id: \.self) { button in
+                            if button == screen.buttons.last {
+                                Button(button.title) { press(button) }.buttonStyle(.borderedProminent)
+                            } else {
+                                Button(button.title) { press(button) }
+                            }
+                        }
+                    }
+                    .disabled(folder.isOpening)
                 }
-            } else if folder.question != nil {
-                Button("Use This Folder", action: use).disabled(folder.isOpening)
             } else if isSlow {
                 ProgressView("Opening your data…")
             }
@@ -38,28 +53,26 @@ public struct DataFolderView: View {
             isSlow = true
         }
     }
-}
 
-extension DataFolder.Problem {
-    var title: String {
-        switch self {
-        case .inUse: "Another Tug Is Open"
-        case .newer: "Your Data Needs a Newer Tug"
-        case .notFound: "Tug Can’t Find Your Data"
-        case .noAccess: "Tug Can’t Use Your Folder"
-        case .failed: "Can’t Open Your Data"
+    private func press(_ button: FolderScreen.Button) {
+        switch button {
+        case .choose:
+            // Here, and not in a step: Tug would hang when a panel opens from a task.
+            if let chosen = chooseFolder() { take { await $0.use(chosen) } }
+        case .useUsual: take { await $0.use() }
+        case .useData(let place), .startEmpty(let place): take { await $0.use(place, isSure: true) }
+        case .openSettings: openURL(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders")!)
+        case .tryAgain: take { await $0.tryAgain() }
         }
     }
 
-    func text(of place: URL) -> String {
-        let place = (place.path as NSString).abbreviatingWithTildeInPath
-        return switch self {
-        case .inUse: "Only one can use your data at a time. Quit the other one, then try again."
-        case .newer: "A newer version of Tug has changed it. This one leaves it as it is."
-        case .notFound: "It isn’t in \(place). The folder was moved or deleted, or its disk isn’t connected."
-        case .noAccess: "macOS doesn’t let Tug use \(place)."
-        case .failed(let reason): "\(reason)\nTug keeps your data in \(place)."
-        }
+    private static func askForFolder() -> URL? {
+        let panel = NSOpenPanel()
+        (panel.canChooseFiles, panel.canChooseDirectories, panel.canCreateDirectories) = (false, true, true)
+        panel.prompt = "Choose"
+        panel.message = "Tug makes a folder of its own in it, unless it is empty or has data of Tug already."
+        panel.directoryURL = .homeDirectory
+        return panel.runModal() == .OK ? panel.url : nil
     }
 }
 

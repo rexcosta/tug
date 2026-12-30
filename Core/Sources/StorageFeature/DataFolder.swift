@@ -52,6 +52,9 @@ public final class DataFolder {
     /// While the data is copied to its new place, which can take a while.
     private(set) var isMoving = false
 
+    /// The folder that the person chose last, when it couldn't be opened, and whether they were sure.
+    private(set) var tried: (place: URL, isSure: Bool)?
+
     /// Where Tug kept everything before the person could choose: `~/Library/Application Support/Tug`. The older versions are still there.
     @ObservationIgnored let home: URL
     /// What Tug proposes: `~/Documents/Tug`. Nil when the data is in `home`, and Tug asks nothing.
@@ -99,19 +102,26 @@ public final class DataFolder {
             (problem, question) = (nil, .place)
             return nil
         }
-        return await opening { try await openKnown() }
+        return await opening(nil) { try await openKnown() }
     }
 
     /// Uses the folder that the person chose, or the usual one, and moves the data of this Mac there. Nil also when there is a question first.
     /// `isSure`: the person has answered it.
     public func use(_ chosen: URL? = nil, isSure: Bool = false) async -> FolderStorage? {
         guard let usual else { return nil }
-        return await opening { try await openChosen(chosen ?? usual, usual: usual, isSure: isSure) }
+        let place = chosen ?? usual
+        return await opening((place, isSure)) { try await openChosen(place, usual: usual, isSure: isSure) }
     }
 
-    private func opening(_ body: () async throws -> FolderStorage?) async -> FolderStorage? {
+    /// The same once more: with the folder that the person chose, or with the one that Tug knows.
+    public func tryAgain() async -> FolderStorage? {
+        guard let tried else { return await open() }
+        return await use(tried.place, isSure: tried.isSure)
+    }
+
+    private func opening(_ tried: (place: URL, isSure: Bool)?, _ body: () async throws -> FolderStorage?) async -> FolderStorage? {
         guard !isOpening else { return nil }
-        isOpening = true
+        (isOpening, self.tried) = (true, tried)
         defer { (isOpening, isMoving) = (false, false) }
         do {
             let storage = try await body()

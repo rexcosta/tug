@@ -13,7 +13,7 @@ final class Start {
     @ObservationIgnored private var waiting: [CheckedContinuation<Features, Never>] = []
 
     /// Opens the folder, or takes another step to it. Does nothing once the folder is open.
-    func open(with step: (DataFolder) async -> FolderStorage? = { await $0.open() }) async {
+    func open(with step: DataFolderView.Step = { await $0.open() }) async {
         guard features == nil, let storage = await step(folder) else { return }
         let features = Features(storage: storage, windows: windows)
         self.features = features
