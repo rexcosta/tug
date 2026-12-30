@@ -9,7 +9,7 @@ import TestSupport
     private let jira = FakeJira()
 
     private func target(_ item: Tracker.WorkItem = workItem()) -> ActionTarget {
-        let store = JiraStore(account: jira, workItems: jira, comments: jira, defaults: MemoryDefaults(), now: { jira.now })
+        let store = JiraStore(account: jira, workItems: jira, comments: jira, storage: MemoryStorage(), now: { jira.now })
         return .jira(item, comments: store, timeZone: .gmt)
     }
 

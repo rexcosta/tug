@@ -53,9 +53,9 @@ let package = Package(
             "GitHubFeature", "Shared", "StorageFeature", "TestSupport", .product(name: "GHWrapper", package: "gh-wrapper"),
         ]),
         .testTarget(name: "JiraFeatureTests", dependencies: [
-            "JiraFeature", "Shared", "TestSupport", .product(name: "JiraWrapper", package: "jira-wrapper"),
+            "JiraFeature", "Shared", "StorageFeature", "TestSupport", .product(name: "JiraWrapper", package: "jira-wrapper"),
         ]),
-        .testTarget(name: "NewsFeatureTests", dependencies: ["NewsFeature", "Shared", "TestSupport"]),
+        .testTarget(name: "NewsFeatureTests", dependencies: ["NewsFeature", "Shared", "StorageFeature", "TestSupport"]),
         .testTarget(name: "NotesFeatureTests", dependencies: ["NotesFeature", "Shared", "StorageFeature", "TestSupport"]),
         .testTarget(name: "RemindersFeatureTests", dependencies: ["RemindersFeature", "Shared", "StorageFeature", "TestSupport"]),
         .testTarget(name: "StorageFeatureTests", dependencies: ["StorageFeature", "Shared", "TestSupport"]),

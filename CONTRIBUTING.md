@@ -18,7 +18,7 @@ cd ..
 xcodebuild -project Tug.xcodeproj -scheme Tug -configuration Debug -derivedDataPath build build
 ```
 
-To try a build without your own notes, give it another folder for them. All else is in the preferences, which every build of Tug shares.
+To try a build without your own data, give it another folder. All builds share the preferences, such as what Cleanup may delete, and the notifications. A build with another folder doesn't know your own reminders, so it removes their notifications. Your own Tug puts them back when it starts, or within 5 minutes.
 
 ```sh
 open -n build/Build/Products/Debug/Tug.app --args -dataFolder /tmp/tug-test
@@ -32,7 +32,7 @@ If `swift test` or `xcodebuild` says that it requires Xcode, the active develope
 
 - A feature imports `Shared` and the packages it wraps, never another feature. `Core/Package.swift` lists nothing else for it. An import that isn't in that list can still build, with only a warning. So a test, `ModuleTests`, fails when a feature imports another one.
 - What a feature needs from another one is a protocol in `Shared`, such as `Reminding` for reminders, `NoteTaking` for notes and `ActionRunning` for actions. The app passes in what implements it.
-- A feature that keeps files gets a `Storage`, and never writes to the disk itself. So far, only the notes have one. The others keep their data in the preferences.
+- A feature that keeps data gets a `Storage`, and never writes to the disk itself. One type says what a file of it holds. The preferences are only for what belongs to this Mac, such as what Cleanup may delete.
 - `Shared` has the plain values, the protocols, the views and the helpers that several modules use. It imports no other module of Tug, and none of the packages. Something moves there only when two modules use it.
 - Only `App` knows several features. It makes their stores, connects them, and has the windows and the menu bar.
 - Only what the app needs of a feature is `public`: its window, its menu, its toolbar button and its stores.

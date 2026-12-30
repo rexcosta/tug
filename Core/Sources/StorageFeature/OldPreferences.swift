@@ -26,6 +26,11 @@ import Shared
             File(path: "github.json", keys: ["selectedOwner", "addedOwners", "pins", "pings"]) {
                 try GitHub(owner: value("selectedOwner"), addedOwners: value("addedOwners"), pins: value("pins"), pings: decoded("pings"))
             },
+            File(path: "jira.json", keys: keys(after: "jira ")) { ["logins": try byName(after: "jira ") { try decoded($0) as Jira? }] },
+            File(path: "news-read.json", keys: keys(after: "newsRead ")) {
+                ["read": try byName(after: "newsRead ") { try value($0) as [String]? }]
+            },
+            File(path: "news.json", keys: ["newsSources"]) { ["sources": try decoded("newsSources") as [NewsSource]?] },
             File(path: "reminders.json", keys: ["reminders"]) { ["reminders": try decoded("reminders") as [Reminder]?] },
         ].filter { $0.keys.contains { preferences.object(forKey: $0) != nil } }
     }
@@ -56,6 +61,32 @@ import Shared
         let pings: [String: Ping]?
     }
 
+    /// For one login.
+    private struct Jira: Codable {
+        struct Person: Codable {
+            let id: String
+            let name: String
+        }
+        struct Marks: Codable {
+            struct Mark: Codable {
+                let at: Date
+                let isRead: Bool
+            }
+
+            let since: Date
+            let marks: [String: Mark]
+            let openedAt: [String: Date]
+        }
+
+        let chosen: [Person]
+        let marks: Marks
+    }
+
+    private struct NewsSource: Codable {
+        let feed: String
+        let name: String
+    }
+
     var areThere: Bool { !files.isEmpty }
 
     /// A file that is there counts more: an older Tug finds nothing in its preferences after the move, and starts anew there.
@@ -68,6 +99,15 @@ import Shared
         }
         guard !moved.isEmpty, await storage.finish() == nil else { return }
         moved.forEach(preferences.removeObject)
+    }
+
+    /// The keys that have a name after this, such as that of a login.
+    private func keys(after prefix: String) -> [String] { preferences.dictionaryRepresentation().keys.filter { $0.hasPrefix(prefix) } }
+
+    private func byName<Value>(after prefix: String, _ value: (String) throws -> Value?) rethrows -> [String: Value] {
+        var values: [String: Value] = [:]
+        for key in keys(after: prefix) { values[String(key.dropFirst(prefix.count))] = try value(key) }
+        return values
     }
 
     /// Nil when there is none. It throws for one that no Tug saved like this, so that it stays where it is.

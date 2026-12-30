@@ -60,7 +60,7 @@ Don't run Tug from a temporary folder such as `/tmp`. macOS refuses its notifica
   - `NewsFeature`: the news from RSS and Atom feeds, with their window
   - `NotesFeature`: the notes, with their window
   - `RemindersFeature`: the reminders, with their panel and the Mac notifications
-  - `StorageFeature`: the folder with the files of the features, so far those of the notes, and what the windows show when Tug can't use it
+  - `StorageFeature`: the folder with the files of the features, and what the windows show when Tug can't use it
 - [gh-wrapper](https://github.com/rexcosta/gh-wrapper): the Swift package that runs `gh`. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
 - [feed-readers](https://github.com/rexcosta/feed-readers): the Swift package that reads the news feeds, RSS and Atom. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
 - [dev-sweep](https://github.com/rexcosta/dev-sweep): the Swift package that finds and cleans what dev tools leave behind. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.

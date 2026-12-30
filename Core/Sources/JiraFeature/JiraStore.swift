@@ -100,12 +100,19 @@ public final class JiraStore {
         var checkedAt: Date
     }
 
-    /// What the preferences keep for each login.
+    /// What `jira.json` holds.
+    private struct File: Codable {
+        /// By their ID, such as "mysite.atlassian.net/ann@example.com".
+        var logins: [Tracker.Login.ID: Saved]
+    }
+
     private struct Saved: Codable {
         var marks: MentionMarks
         /// The last one that the person chose is at the end.
         var chosen: [JiraPerson] = []
     }
+
+    private static let path = "jira.json"
 
     private static let mostWorkItems = 100
     /// Jira doesn't send more.
@@ -139,6 +146,8 @@ public final class JiraStore {
 
     private var login: Tracker.Login?
     private var saved: Saved?
+    /// What was saved for all logins, also those that aren't in use.
+    @ObservationIgnored private var logins: [Tracker.Login.ID: Saved]
     /// By account ID. Nil: me, because my work can be read before anyone knows who I am.
     private var allLists: [Tracker.User.ID?: Lists] = [:]
     /// For everyone's mentions: the same work item can mention several people.
@@ -160,24 +169,25 @@ public final class JiraStore {
     @ObservationIgnored private let account: any Tracker.AccountClient
     @ObservationIgnored private let workItems: any Tracker.WorkItemsClient
     @ObservationIgnored private let comments: any Tracker.CommentsClient
-    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let storage: any Storage
     @ObservationIgnored private let now: () -> Date
 
     /// With the `acli` on this Mac.
-    public convenience init(defaults: UserDefaults = .standard) {
+    public convenience init(storage: any Storage) {
         let jira = Jira()
-        self.init(account: jira.account, workItems: jira.workItems, comments: jira.comments, defaults: defaults, now: Date.init)
+        self.init(account: jira.account, workItems: jira.workItems, comments: jira.comments, storage: storage, now: Date.init)
     }
 
     init(
         account: any Tracker.AccountClient, workItems: any Tracker.WorkItemsClient, comments: any Tracker.CommentsClient,
-        defaults: UserDefaults, now: @escaping () -> Date
+        storage: any Storage, now: @escaping () -> Date
     ) {
         self.account = account
         self.workItems = workItems
         self.comments = comments
-        self.defaults = defaults
+        self.storage = storage
         self.now = now
+        logins = storage.load(File.self, from: Self.path)?.logins ?? [:]
         // Known at once, so the window can open on the right screen.
         if !account.isInstalled { setupProblem = .missing }
     }
@@ -504,17 +514,15 @@ public final class JiraStore {
         case .reminder: break
         case .mention, .work, nil: selection = nil
         }
-        let data = defaults.data(forKey: Self.key(of: login))
-        saved = data.flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved(marks: MentionMarks(since: now()))
+        saved = logins[login.id] ?? Saved(marks: MentionMarks(since: now()))
         saveOpened()
     }
-
-    private static func key(of login: Tracker.Login) -> String { "jira \(login.id)" }
 
     private func save() {
         guard let login else { return }
         saved?.marks.forget(before: cutoff)
-        defaults.set(try? JSONEncoder().encode(saved), forKey: Self.key(of: login))
+        logins[login.id] = saved
+        storage.save(File(logins: logins), to: Self.path)
     }
 
     private func search(_ query: String) async throws(Tracker.Error) -> [Tracker.WorkItem] {

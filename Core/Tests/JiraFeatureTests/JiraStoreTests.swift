@@ -8,15 +8,15 @@ import TestSupport
 /// A store with a small made-up Jira, whose clock it uses, and settings that last as long as the test.
 @MainActor struct JiraSetup {
     let jira = FakeJira()
-    let defaults = MemoryDefaults()
+    let storage = MemoryStorage()
 
-    func makeStore() -> JiraStore {
-        JiraStore(account: jira, workItems: jira, comments: jira, defaults: defaults, now: { [jira] in jira.now })
+    func makeStore(_ other: (any Storage)? = nil) -> JiraStore {
+        JiraStore(account: jira, workItems: jira, comments: jira, storage: other ?? storage, now: { [jira] in jira.now })
     }
 
     /// One that has read what shows.
-    func openStore() async -> JiraStore {
-        let store = makeStore()
+    func openStore(_ other: (any Storage)? = nil) async -> JiraStore {
+        let store = makeStore(other)
         await store.read()
         return store
     }
@@ -571,9 +571,9 @@ import TestSupport
     @Test func marksGoWithTheirMentions() async throws {
         let store = await setup.openStore()
         store.setRead(false, "OPS-77")
-        /// How many marks the preferences keep.
+        /// How many marks the file has.
         func saved() throws -> Int {
-            let data = try #require(setup.defaults.data(forKey: "jira mysite.atlassian.net/sam@example.com"))
+            let data = try #require(setup.storage.files["jira.json"])
             return String(decoding: data, as: UTF8.self).matches(of: /"isRead"/).count
         }
         #expect(try saved() == 2)
@@ -890,7 +890,7 @@ import TestSupport
     nonisolated static let isOn = ProcessInfo.processInfo.environment["LIVE_JIRA"] != nil
 
     @Test(.enabled(if: isOn)) func myJiraFillsTheWindow() async throws {
-        let store = JiraStore(defaults: MemoryDefaults())
+        let store = JiraStore(storage: MemoryStorage())
         let time = await ContinuousClock().measure { await store.read() }
         let (isSetUp, canReadWork) = (store.setupProblem == nil, store.workProblem == nil)
         let (canReadMentions, person) = (store.mentionsProblem == nil && store.unreadable == nil, store.me)

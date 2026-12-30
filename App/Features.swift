@@ -24,10 +24,10 @@ final class Features {
     let comments = CommentsStore()
     let runner: ActionRunner
     let notes: NoteStore
-    let news = NewsStore()
+    let news: NewsStore
     let cleanup = CleanupStore()
     let firebase: FirebaseStore
-    let jira = JiraStore()
+    let jira: JiraStore
     let emulators = EmulatorStore()
     let exporter = NoteExporter()
 
@@ -35,7 +35,9 @@ final class Features {
         self.storage = storage
         self.windows = windows
         dashboard = DashboardStore(storage: storage)
+        news = NewsStore(storage: storage)
         firebase = FirebaseStore(storage: storage)
+        jira = JiraStore(storage: storage)
         let reminders = ReminderStore(storage: storage) { subject in
             if subject.window != .dashboard { windows.open(subject.window.id) }
         }
