@@ -12,9 +12,9 @@ final class Start {
     /// What came before that, such as a click on a notification that started Tug.
     @ObservationIgnored private var waiting: [CheckedContinuation<Features, Never>] = []
 
-    /// Also tries again. Does nothing once the folder is open.
-    func open() async {
-        guard features == nil, let storage = await folder.open() else { return }
+    /// Opens the folder, or takes another step to it. Does nothing once the folder is open.
+    func open(with step: (DataFolder) async -> FolderStorage? = { await $0.open() }) async {
+        guard features == nil, let storage = await step(folder) else { return }
         let features = Features(storage: storage, windows: windows)
         self.features = features
         for waiting in waiting { waiting.resume(returning: features) }

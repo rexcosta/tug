@@ -5,10 +5,13 @@ import SwiftUI
 public struct DataFolderView: View {
     let folder: DataFolder
     let open: () -> Void
+    let use: () -> Void
     /// Normally it takes a moment too short to see. Something that only flashes would look like a mistake.
     @State private var isSlow = false
 
-    public init(folder: DataFolder, open: @escaping () -> Void) { (self.folder, self.open) = (folder, open) }
+    public init(folder: DataFolder, open: @escaping () -> Void, use: @escaping () -> Void) {
+        (self.folder, self.open, self.use) = (folder, open, use)
+    }
 
     public var body: some View {
         // No `Group`: while it is empty, SwiftUI wouldn't start the task.
@@ -17,12 +20,14 @@ public struct DataFolderView: View {
                 ContentUnavailableView {
                     Label(problem.title, systemImage: "externaldrive.badge.exclamationmark")
                 } description: {
-                    Text(problem.text(of: folder.place))
+                    Text(problem.text(of: folder.place ?? folder.home))
                 } actions: {
                     Button("Try Again", action: open)
                         .buttonStyle(.borderedProminent)
                         .disabled(folder.isOpening)
                 }
+            } else if folder.question != nil {
+                Button("Use This Folder", action: use).disabled(folder.isOpening)
             } else if isSlow {
                 ProgressView("Opening your data…")
             }
@@ -40,15 +45,20 @@ extension DataFolder.Problem {
         switch self {
         case .inUse: "Another Tug Is Open"
         case .newer: "Your Data Needs a Newer Tug"
+        case .notFound: "Tug Can’t Find Your Data"
+        case .noAccess: "Tug Can’t Use Your Folder"
         case .failed: "Can’t Open Your Data"
         }
     }
 
     func text(of place: URL) -> String {
-        switch self {
+        let place = (place.path as NSString).abbreviatingWithTildeInPath
+        return switch self {
         case .inUse: "Only one can use your data at a time. Quit the other one, then try again."
         case .newer: "A newer version of Tug has changed it. This one leaves it as it is."
-        case .failed(let reason): "\(reason)\nTug keeps your data in \((place.path as NSString).abbreviatingWithTildeInPath)."
+        case .notFound: "It isn’t in \(place). The folder was moved or deleted, or its disk isn’t connected."
+        case .noAccess: "macOS doesn’t let Tug use \(place)."
+        case .failed(let reason): "\(reason)\nTug keeps your data in \(place)."
         }
     }
 }

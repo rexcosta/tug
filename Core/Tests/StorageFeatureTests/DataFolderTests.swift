@@ -6,11 +6,13 @@ import TestSupport
 @MainActor @Suite struct DataFolderTests {
     private let place = try! Place()
 
-    @Test func itIsInApplicationSupportOrWhereALaunchArgumentSays() {
-        let preferences = MemoryDefaults()
-        #expect(DataFolder(preferences: preferences).place == .applicationSupportDirectory.appending(path: "Tug", directoryHint: .isDirectory))
+    @Test func itAsksUnlessALaunchArgumentSaysWhere() async {
+        let preferences = MemoryDefaults(), folder = DataFolder(preferences: preferences)
+        #expect(folder.usual == .documentsDirectory.appending(path: "Tug", directoryHint: .isDirectory) && folder.place == nil)
+        #expect(folder.home == .applicationSupportDirectory.appending(path: "Tug", directoryHint: .isDirectory))
+        #expect(await folder.open() == nil && folder.question == .place)
         preferences.set("/tmp/other", forKey: "dataFolder")
-        #expect(DataFolder(preferences: preferences).place.path == "/tmp/other")
+        #expect(DataFolder(preferences: preferences).place?.path == "/tmp/other" && DataFolder(preferences: preferences).usual == nil)
     }
 
     @Test func theFirstStartMakesTheFolderAndMarksIt() async throws {
@@ -79,7 +81,7 @@ import TestSupport
         try setRights(0, of: place.file("Data"))
         let folder = place.folder()
         #expect(await folder.open() == nil)
-        #expect(folder.problem == .failed("macOS doesn’t let Tug use its folder."))
+        #expect(folder.problem == .noAccess)
         try setRights(0o700, of: place.file("Data"))
     }
 }

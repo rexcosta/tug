@@ -11,7 +11,11 @@ struct FolderWindow<Content: View>: View {
             if let features = start.features {
                 content(features).folderProblems(of: features.storage)
             } else {
-                DataFolderView(folder: start.folder) { Task { await start.open() } }
+                DataFolderView(folder: start.folder) {
+                    Task { await start.open() }
+                } use: {
+                    Task { await start.open { await $0.use(isSure: true) } }
+                }
             }
         }
         // Here, so that it also works while the folder isn't open.
