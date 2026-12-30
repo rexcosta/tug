@@ -15,107 +15,104 @@ struct TugApp: App {
 
     var body: some Scene {
         Window("Tug", id: DashboardStore.windowID) {
-            DashboardWindow(
-                store: delegate.dashboard, comments: delegate.comments, reminders: delegate.reminders, actions: delegate.runner
-            ) {
-                DashboardButtons(news: delegate.news, emulators: delegate.emulators, reminders: RemindersButton(
-                    reminders: delegate.reminders, noteTitle: { delegate.notes.note($0)?.title }, show: delegate.show
-                ))
-            }
-                .reminderDialogs(delegate.reminders, for: .dashboard)
-                .actionDialogs(delegate.runner, for: .dashboard)
-                // The reminders are in sync while this window is open.
-                .task { await delegate.reminders.keepSynced() }
-                .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-                    Task { await delegate.reminders.sync() }
+            FolderWindow(start: delegate.start) { features in
+                DashboardWindow(
+                    store: features.dashboard, comments: features.comments, reminders: features.reminders, actions: features.runner
+                ) {
+                    DashboardButtons(news: features.news, emulators: features.emulators, reminders: RemindersButton(
+                        reminders: features.reminders, noteTitle: { features.notes.note($0)?.title }, show: features.show
+                    ))
                 }
-                .attachesWindowOpener()
-                .environment(delegate.windows)
-                .frame(minWidth: 940, minHeight: 480)
+                    .reminderDialogs(features.reminders, for: .dashboard)
+                    .actionDialogs(features.runner, for: .dashboard)
+                    // The reminders are in sync while this window is open.
+                    .task { await features.reminders.keepSynced() }
+                    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                        Task { await features.reminders.sync() }
+                    }
+            }
+            .frame(minWidth: 940, minHeight: 480)
         }
         .defaultSize(width: 1180, height: 720)
         .commands {
-            CommandGroup(before: .sidebar) {
-                RefreshCommand(dashboard: delegate.dashboard)
-                Divider()
+            // None of these can do anything before the folder is open.
+            if let features = delegate.start.features {
+                CommandGroup(before: .sidebar) {
+                    RefreshCommand(dashboard: features.dashboard)
+                    Divider()
+                }
+                ReminderCommands(dashboard: features.dashboard, reminders: features.reminders)
+                ActionCommands(dashboard: features.dashboard, comments: features.comments, actions: features.runner)
+                NoteCommands(notes: features.notes, exporter: features.exporter)
+                NewsCommands(news: features.news, actions: features.runner)
+                CleanupCommands()
+                FirebaseCommands(firebase: features.firebase)
+                JiraCommands(jira: features.jira, actions: features.runner)
+                EmulatorCommands()
             }
-            ReminderCommands(dashboard: delegate.dashboard, reminders: delegate.reminders)
-            ActionCommands(dashboard: delegate.dashboard, comments: delegate.comments, actions: delegate.runner)
-            NoteCommands(notes: delegate.notes, exporter: delegate.exporter)
-            NewsCommands(news: delegate.news, actions: delegate.runner)
-            CleanupCommands()
-            FirebaseCommands(firebase: delegate.firebase)
-            JiraCommands(jira: delegate.jira, actions: delegate.runner)
-            EmulatorCommands()
         }
 
         Window("Actions", id: ActionsWindow.id) {
-            ActionsWindow(actions: delegate.actions, claude: delegate.claude)
-                .attachesWindowOpener()
-                .environment(delegate.windows)
+            FolderWindow(start: delegate.start) { ActionsWindow(actions: $0.actions, claude: $0.claude) }
                 // The five kinds of actions need this width, or a name breaks.
                 .frame(minWidth: 740, minHeight: 420)
         }
         .defaultSize(width: 860, height: 560)
 
         Window("Notes", id: NotesWindow.id) {
-            NotesWindow(notes: delegate.notes, exporter: delegate.exporter, reminders: delegate.reminders)
-                .reminderDialogs(delegate.reminders, for: .notes)
-                .attachesWindowOpener()
-                .environment(delegate.windows)
-                .frame(minWidth: 640, minHeight: 400)
+            FolderWindow(start: delegate.start) { features in
+                NotesWindow(notes: features.notes, exporter: features.exporter, reminders: features.reminders)
+                    .reminderDialogs(features.reminders, for: .notes)
+            }
+            .frame(minWidth: 640, minHeight: 400)
         }
         .defaultSize(width: 860, height: 560)
 
         Window("News", id: NewsWindow.id) {
-            NewsWindow(news: delegate.news, reminders: delegate.reminders, notes: delegate.notes, actions: delegate.runner)
-                .reminderDialogs(delegate.reminders, for: .news)
-                .actionDialogs(delegate.runner, for: .news)
-                .attachesWindowOpener()
-                .environment(delegate.windows)
-                .frame(minWidth: 640, minHeight: 400)
+            FolderWindow(start: delegate.start) { features in
+                NewsWindow(news: features.news, reminders: features.reminders, notes: features.notes, actions: features.runner)
+                    .reminderDialogs(features.reminders, for: .news)
+                    .actionDialogs(features.runner, for: .news)
+            }
+            .frame(minWidth: 640, minHeight: 400)
         }
         .defaultSize(width: 860, height: 560)
 
         Window("Cleanup", id: CleanupWindow.id) {
-            CleanupWindow(cleanup: delegate.cleanup)
-                .attachesWindowOpener()
-                .environment(delegate.windows)
+            FolderWindow(start: delegate.start) { CleanupWindow(cleanup: $0.cleanup) }
                 .frame(minWidth: 640, minHeight: 400)
         }
         .defaultSize(width: 860, height: 560)
 
         Window("Firebase", id: FirebaseWindow.id) {
-            FirebaseWindow(firebase: delegate.firebase)
-                .attachesWindowOpener()
-                .environment(delegate.windows)
+            FolderWindow(start: delegate.start) { FirebaseWindow(firebase: $0.firebase) }
                 .frame(minWidth: 720, minHeight: 440)
         }
         .defaultSize(width: 1040, height: 720)
 
         Window("Jira", id: JiraWindow.id) {
-            JiraWindow(jira: delegate.jira, reminders: delegate.reminders, notes: delegate.notes, actions: delegate.runner)
-                .reminderDialogs(delegate.reminders, for: .jira)
-                .actionDialogs(delegate.runner, for: .jira)
-                .attachesWindowOpener()
-                .environment(delegate.windows)
-                .frame(minWidth: 720, minHeight: 440)
+            FolderWindow(start: delegate.start) { features in
+                JiraWindow(jira: features.jira, reminders: features.reminders, notes: features.notes, actions: features.runner)
+                    .reminderDialogs(features.reminders, for: .jira)
+                    .actionDialogs(features.runner, for: .jira)
+            }
+            .frame(minWidth: 720, minHeight: 440)
         }
         .defaultSize(width: 1040, height: 720)
 
         Window("Emulators", id: EmulatorsWindow.id) {
-            EmulatorsWindow(emulators: delegate.emulators, notes: delegate.notes)
-                .attachesWindowOpener()
-                .environment(delegate.windows)
+            FolderWindow(start: delegate.start) { EmulatorsWindow(emulators: $0.emulators, notes: $0.notes) }
                 .frame(minWidth: 720, minHeight: 440)
         }
         .defaultSize(width: 1040, height: 720)
 
         Settings {
-            // So far, only Cleanup has any.
-            TabView {
-                CleanupSettings(cleanup: delegate.cleanup)
-                    .tabItem { Label("Cleanup", systemImage: "internaldrive") }
+            FolderWindow(start: delegate.start) { features in
+                // So far, only Cleanup has any.
+                TabView {
+                    CleanupSettings(cleanup: features.cleanup)
+                        .tabItem { Label("Cleanup", systemImage: "internaldrive") }
+                }
             }
             .frame(width: 560, height: 600)
         }

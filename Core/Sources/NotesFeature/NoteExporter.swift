@@ -17,8 +17,6 @@ public final class NoteExporter {
     /// The notes go in the order given, which is the order of the list.
     func export(_ notes: [Note], from store: NoteStore) {
         guard !notes.isEmpty else { return }
-        // The export copies each note.json from the disk.
-        store.flush()
 
         let panel = NSSavePanel()
         panel.nameFieldStringValue = NoteExport.suggestedName(for: notes, on: .now)
@@ -27,10 +25,10 @@ public final class NoteExporter {
         guard panel.runModal() == .OK, let destination = panel.url else { return }
 
         running += 1
-        let folder = store.folder
+        let items = notes.map { note in NoteExport.Item(note: note, files: note.attachments.map { store.url(of: $0, in: note.id) }) }
         Task {
             do {
-                try await NoteExport.export(notes, from: folder, to: destination)
+                try await NoteExport.export(items, to: destination)
             } catch {
                 failure = error.localizedDescription
             }

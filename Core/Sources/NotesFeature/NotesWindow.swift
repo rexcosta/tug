@@ -25,11 +25,6 @@ public struct NotesWindow: View {
         }
         .onDisappear { notes.leave() }
         .noteNotFoundAlert(notes)
-        .alert("Can’t save the note", isPresented: Binding(get: { notes.saveError != nil }, set: { if !$0 { notes.saveError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(notes.saveError ?? "")
-        }
         .alert("Can’t export the notes", isPresented: Binding(get: { exporter.failure != nil }, set: { if !$0 { exporter.failure = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -114,7 +109,11 @@ private struct NoteList: View {
             Button("Delete", role: .destructive) { notes.delete(deleting) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(deleting.count == 1 ? "Its attachments and its reminder are deleted too." : "Their attachments and reminders are deleted too.")
+            Text(
+                deleting.count == 1
+                    ? "It goes to the Trash with its attachments. Its reminder is deleted."
+                    : "They go to the Trash with their attachments. Their reminders are deleted."
+            )
         }
     }
 

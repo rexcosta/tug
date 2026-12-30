@@ -96,7 +96,12 @@ public final class ActionRunner: ActionRunning {
             panel.message = question(for: place)
             panel.prompt = "Choose"
             panel.directoryURL = folders.startFolder
-            guard panel.runModal() == .OK, let url = panel.url else { return nil }
+            // From the run loop, and not from this task, which would hold up all others. Tug couldn't save then when the Mac shuts down: an
+            // open panel doesn't stop that.
+            let answer = await withCheckedContinuation { done in
+                RunLoop.main.perform { MainActor.assumeIsolated { done.resume(returning: panel.runModal()) } }
+            }
+            guard answer == .OK, let url = panel.url else { return nil }
 
             guard case .repository(let owner, let name, let repositoryURL) = place, await !isCopy(url, of: repositoryURL) else {
                 folders.link(url, for: place)

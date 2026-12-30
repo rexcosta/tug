@@ -1,12 +1,5 @@
 import ActionsFeature
 import AppKit
-import CleanupFeature
-import EmulatorsFeature
-import FirebaseFeature
-import GitHubFeature
-import JiraFeature
-import NewsFeature
-import NotesFeature
 import RemindersFeature
 import Shared
 import UserNotifications
@@ -14,43 +7,13 @@ import UserNotifications
 /// Owns the state of the app, because a click on a notification can arrive before there is a window.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
-    let dashboard = DashboardStore()
-    lazy var reminders = ReminderStore { [windows] subject in
-        if subject.window != .dashboard { windows.open(subject.window.id) }
-    }
-    let actions = ActionStore()
-    let claude = ClaudeStatus()
-    let comments = CommentsStore()
-    lazy var runner = ActionRunner(actions: actions, claude: claude, showWindow: { [windows] in windows.open(ActionsWindow.id) })
-    /// A deleted note takes its reminders with it.
-    lazy var notes = NoteStore(folder: NoteStore.defaultFolder, onDelete: { [reminders] ids in
-        Task { await reminders.removeAll(of: Set(ids.map(ReminderSubject.id(ofNote:)))) }
-    }, showWindow: { [windows] in windows.open(NotesWindow.id) })
-    let news = NewsStore()
-    let cleanup = CleanupStore()
-    let firebase = FirebaseStore()
-    let jira = JiraStore()
-    let emulators = EmulatorStore()
-    let windows = WindowOpener()
-    let exporter = NoteExporter()
+    let start = Start()
 
-    /// A video ends with Tug, so it is saved first. macOS waits, also at logout. When one can't be saved in time, Tug stays and says why,
-    /// and the next time it quits.
+    /// macOS waits until everything is saved, also at logout.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard emulators.holdsQuit else { return .terminateNow }
-        Task {
-            let areSaved = await emulators.finishRecordings()
-            sender.reply(toApplicationShouldTerminate: areSaved)
-            guard !areSaved else { return }
-            windows.open(EmulatorsWindow.id)
-            sender.activate()
-        }
+        guard let features = start.features else { return .terminateNow }
+        Task { sender.reply(toApplicationShouldTerminate: await features.finish()) }
         return .terminateLater
-    }
-
-    /// What was typed in the last second of a note.
-    func applicationWillTerminate(_ notification: Notification) {
-        notes.flush()
     }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
@@ -59,44 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let center = UNUserNotificationCenter.current()
         center.delegate = self
         center.setNotificationCategories(NotificationScheduler.categories)
-    }
-
-    /// Here and not in a window, because Tug reads the news also while no window is open.
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        Task { await news.keepFresh() }
-    }
-
-    private func answer(_ action: String, _ id: Reminder.ID, _ subject: ReminderSubject?) async {
-        switch action {
-        case NotificationScheduler.snooze:
-            await reminders.snooze(id)
-        case NotificationScheduler.openInBrowser:
-            if let url = subject?.url { NSWorkspace.shared.open(url) }
-            if let item = subject?.jira { jira.markAsOpened(item) }
-            await reminders.setRead(true, id)
-        case UNNotificationDefaultActionIdentifier:
-            if let subject { show(subject) }
-            await reminders.setRead(true, id)
-        default:
-            break
-        }
-    }
-
-    /// For a click on a reminder, in the panel or on its notification. A PR or a repository shows in the main window, a note and a work item
-    /// in a window of their own, and the page of a news item in the browser.
-    func show(_ subject: ReminderSubject) {
-        switch subject.kind {
-        case .repository, .pullRequest:
-            dashboard.show(subject)
-        case .note(let note):
-            notes.reveal(note, name: subject.name)
-            windows.open(NotesWindow.id)
-        case .news(let item):
-            if let page = subject.url { news.open(page, of: item) }
-        case .jira:
-            jira.show(subject)
-            windows.open(JiraWindow.id)
-        }
+        Task { await start.open() }
     }
 
     // A notification would not show while the app is in front.
@@ -117,7 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         nonisolated(unsafe) let finish = completionHandler
 
         Task { @MainActor in
-            await answer(action, id, subject)
+            await start.whenOpen().answer(action, id, subject)
             finish()
         }
     }

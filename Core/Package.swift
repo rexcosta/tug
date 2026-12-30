@@ -6,7 +6,7 @@ let package = Package(
     platforms: [.macOS(.v14)],
     products: [.library(name: "TugCore", targets: [
         "ActionsFeature", "CleanupFeature", "EmulatorsFeature", "FirebaseFeature", "GitHubFeature", "JiraFeature", "NewsFeature",
-        "NotesFeature", "RemindersFeature", "Shared",
+        "NotesFeature", "RemindersFeature", "Shared", "StorageFeature",
     ])],
     dependencies: [
         .package(url: "https://github.com/rexcosta/gh-wrapper.git", from: "1.0.0"),
@@ -15,6 +15,7 @@ let package = Package(
         .package(url: "https://github.com/rexcosta/firebase-wrapper.git", from: "1.0.0"),
         .package(url: "https://github.com/rexcosta/jira-wrapper.git", from: "1.1.0"),
         .package(url: "https://github.com/rexcosta/mobile-emulators.git", from: "1.0.1"),
+        .package(url: "https://github.com/rexcosta/versioned-folder.git", from: "1.0.0"),
     ],
     targets: [
         .target(name: "Shared"),
@@ -33,7 +34,8 @@ let package = Package(
         ]),
         .target(name: "NotesFeature", dependencies: ["Shared"]),
         .target(name: "RemindersFeature", dependencies: ["Shared"]),
-        .target(name: "TestSupport", path: "Tests/TestSupport"),
+        .target(name: "StorageFeature", dependencies: ["Shared", .product(name: "VersionedFolder", package: "versioned-folder")]),
+        .target(name: "TestSupport", dependencies: ["Shared"], path: "Tests/TestSupport"),
         .testTarget(name: "SharedTests", dependencies: ["Shared", "TestSupport"]),
         .testTarget(name: "ActionsFeatureTests", dependencies: [
             "ActionsFeature", "Shared", "TestSupport", .product(name: "GHWrapper", package: "gh-wrapper"),
@@ -56,5 +58,6 @@ let package = Package(
         .testTarget(name: "NewsFeatureTests", dependencies: ["NewsFeature", "Shared", "TestSupport"]),
         .testTarget(name: "NotesFeatureTests", dependencies: ["NotesFeature", "Shared", "TestSupport"]),
         .testTarget(name: "RemindersFeatureTests", dependencies: ["RemindersFeature", "Shared", "TestSupport"]),
+        .testTarget(name: "StorageFeatureTests", dependencies: ["StorageFeature", "Shared", "TestSupport"]),
     ]
 )

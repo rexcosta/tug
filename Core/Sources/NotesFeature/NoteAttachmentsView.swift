@@ -48,7 +48,7 @@ struct NoteAttachmentsView: View {
             Button("Remove", role: .destructive) { notes.removeAttachment(attachment.id, from: note.id) }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
-            Text("Tug deletes its copy in the note.")
+            Text("Tug puts its copy in the Trash.")
         }
     }
 
