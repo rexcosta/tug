@@ -60,4 +60,15 @@ import TestSupport
         await storage.makeLastVersion(within: patience)
         #expect(!place.isWithoutVersions)
     }
+
+    /// A change waits for git, and Tug must not quit before it is on the disk.
+    @Test func whatIsTypedDuringTheLastVersionIsStillToSave() async throws {
+        let storage = try await place.open()
+        try makeFile(place.file("Data/large.bin"), bytes: 90_000_000)
+        await storage.makeLastVersion(within: .milliseconds(1))
+        storage.write(Data("typed".utf8), to: "a.json")
+        #expect(storage.isSaving)
+        #expect(await storage.finish(within: .milliseconds(1)) == "The disk or git needs longer than usual.")
+        #expect(await storage.finish() == nil && !storage.isSaving && place.text("Data/a.json") == "typed")
+    }
 }

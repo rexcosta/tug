@@ -13,30 +13,40 @@ enum FolderChoice: Equatable, Sendable {
     /// Tug gets one of its own, so that its files don't mix with those of the person.
     static func look(at chosen: URL, usual: URL, home: URL) throws -> FolderChoice {
         var chosen = chosen
-        if "\(path(of: chosen))/".hasPrefix("\(path(of: home))/") {
-            throw DataFolder.Problem.failed("Tug needs this folder for itself. Choose another one.")
-        }
         if chosen.lastPathComponent == "Data", try Marker.id(in: chosen) != nil { chosen.deleteLastPathComponent() }
+        try check(chosen, home: home)
         if let found = try data(in: chosen) { return found }
         if try path(of: chosen) == path(of: usual) || names(in: chosen).isEmpty { return try state(of: chosen) }
 
         for number in 1... {
             let own = chosen.appending(path: number == 1 ? "Tug" : "Tug \(number)", directoryHint: .isDirectory)
+            // Such as in Application Support.
+            try check(own, home: home)
             if let found = try data(in: own) { return found }
             if path(of: own) == path(of: usual) { return try state(of: own) }
             // For macOS, a folder named "tug" is the same, such as one with the code of Tug.
             if !FileManager.default.fileExists(atPath: own.path) { return .free(own) }
-            if isFolder(own), try names(in: own).isEmpty { return .free(own) }
+            if FolderMove.isFolder(own), try names(in: own).isEmpty { return .free(own) }
         }
         fatalError("There is always a next number.")
     }
 
-    /// Whether Tug, or anyone, has files in a folder. macOS's own, git's pointer and what a stopped move left don't count.
-    static func names(in folder: URL) throws -> [String] {
-        let ours = [".DS_Store", ".localized", ".git"] + FolderMove.names.map(FolderMove.unfinished)
-        do { return try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { !ours.contains($0) } } catch CocoaError.fileReadNoSuchFile {
-            return []
+    /// What is in a folder, without what a stopped move left.
+    private static func names(in folder: URL) throws -> [String] {
+        let left = FolderMove.names.map(FolderMove.unfinished)
+        return try FolderMove.names(in: folder).filter { !left.contains($0) }
+    }
+
+    /// `home` isn't for the person, and neither is what Tug has inside its folder.
+    private static func check(_ folder: URL, home: URL) throws {
+        var isTugs = "\(path(of: folder))/".hasPrefix("\(path(of: home))/")
+        var part = folder.standardizedFileURL
+        while !isTugs, part.pathComponents.count > 1 {
+            let above = part.deletingLastPathComponent()
+            if FolderMove.names.contains(part.lastPathComponent) { isTugs = try Marker.id(in: above.appending(path: "Data")) != nil }
+            part = above
         }
+        if isTugs { throw DataFolder.Problem.failed("Tug needs this folder for itself. Choose another one.") }
     }
 
     private static func data(in folder: URL) throws -> FolderChoice? {
@@ -48,7 +58,7 @@ enum FolderChoice: Equatable, Sendable {
         for name in FolderMove.names {
             let item = folder.appending(path: name)
             if FileManager.default.fileExists(atPath: item.path) {
-                guard isFolder(item), try names(in: item).isEmpty else { return .taken(folder) }
+                guard try FolderMove.isEmpty(item) else { return .taken(folder) }
             }
         }
         return .free(folder)
@@ -65,11 +75,10 @@ enum FolderChoice: Equatable, Sendable {
         return last
     }
 
-    private static func isFolder(_ item: URL) -> Bool {
-        var isFolder: ObjCBool = false
-        return FileManager.default.fileExists(atPath: item.path, isDirectory: &isFolder) && isFolder.boolValue
+    /// To compare. Most disks don't tell capitals from small letters. A folder that isn't there yet can be in one that a link leads to.
+    private static func path(of url: URL) -> String {
+        let url = url.standardizedFileURL
+        guard url.pathComponents.count > 1, !FileManager.default.fileExists(atPath: url.path) else { return url.resolvingSymlinksInPath().path.lowercased() }
+        return (path(of: url.deletingLastPathComponent()) as NSString).appendingPathComponent(url.lastPathComponent.lowercased())
     }
-
-    /// To compare. Most disks don't tell capitals from small letters.
-    private static func path(of url: URL) -> String { url.standardizedFileURL.resolvingSymlinksInPath().path.lowercased() }
 }

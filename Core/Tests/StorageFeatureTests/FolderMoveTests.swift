@@ -3,6 +3,7 @@ import os
 import Shared
 import Testing
 import TestSupport
+import VersionedFolder
 @testable import StorageFeature
 
 @MainActor @Suite struct FolderMoveTests {
@@ -88,10 +89,11 @@ import TestSupport
     init() { place = try! Place() }
 
     /// Tug ended while it copied, or between the two names.
-    @Test(arguments: [["Data (moving)"], ["Data", "Large Files (moving)"]]) func whatACrashLeftIsMadeAnew(left: [String]) async throws {
+    @Test(arguments: ["Large Files (moving)", "Data (moving)", "Data"]) func whatACrashLeftIsCompleted(last: String) async throws {
         try makeOldData()
-        try write(#"{"format":1,"id":"11111111-8B86-D011-B42D-00C04FC964FF"}"#, to: place.file("\(left[0])/tug.json"))
-        if left.count > 1 { try write("half", to: place.file("\(left[1])/video 3F09A1.mov")) }
+        try FileManager.default.createDirectory(at: place.url, withIntermediateDirectories: true)
+        if last == "Data" { try FileManager.default.copyItem(at: place.home("Data"), to: place.file("Data")) } else { try write("half", to: place.file("\(last)/x")) }
+        if last != "Large Files (moving)" { try FileManager.default.copyItem(at: place.home("Large Files"), to: place.file("Large Files")) }
         do { #expect(await place.choosing().use()?.names(in: "Notes").count == 1) }
         #expect(isWhole(place.url) && contents(of: place.url) == ["Data", "Large Files"] && place.text("Large Files/video 3F09A1.mov") == "large")
     }
@@ -106,6 +108,108 @@ import TestSupport
         }
         do { #expect(await place.choosing().use()?.names(in: "Notes").count == 1) }
         #expect(isWhole(place.url) && contents(of: place.home).isEmpty)
+    }
+
+    /// With a Trash that failed and lost preferences, on a second Mac, or after Time Machine.
+    @Test func aFolderInUseWithTheSameIDIsNoCopy() async throws {
+        try makeOldData()
+        try FileManager.default.createDirectory(at: place.url, withIntermediateDirectories: true)
+        for name in ["Data", "Large Files"] { try FileManager.default.copyItem(at: place.home(name), to: place.file(name)) }
+        try write("weeks of work", to: place.file("Data/\(note)/note.json"))
+        let folder = place.choosing()
+        #expect(await folder.use() == nil)
+        guard case .hasData(_, _, oldStays: true) = folder.question else {
+            Issue.record("\(String(describing: folder.question))")
+            return
+        }
+        #expect(await folder.use(isSure: true)?.read("\(note)/note.json") == Data("weeks of work".utf8))
+        #expect(contents(of: place.bin).isEmpty && isWhole(place.home("")))
+    }
+
+    /// The large files are in the Trash already, and Tug doesn't remember the place.
+    @Test func aPowerCutBeforeThePreferencesLosesNothing() async throws {
+        try makeOldData()
+        try FileManager.default.createDirectory(at: place.url, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: place.home("Data"), to: place.file("Data"))
+        try FileManager.default.moveItem(at: place.home("Large Files"), to: place.file("Large Files"))
+        do { #expect(await place.choosing().use() != nil) }
+        #expect(isWhole(place.url) && contents(of: place.home).isEmpty)
+    }
+
+    @Test func whatAnOlderTugWroteAfterAFailedTrashStays() async throws {
+        try makeOldData()
+        place.trashProblem.withLock { $0 = .fileWriteNoPermission }
+        do { #expect(await place.choosing().use() != nil) }
+        place.trashProblem.withLock { $0 = nil }
+        try write("later", to: place.home("Data/b.json"))
+        do { #expect(await place.choosing().open() != nil) }
+        #expect(isWhole(place.home("")) && isWhole(place.url) && contents(of: place.bin).isEmpty)
+    }
+
+    @Test func afterAFailedTrashTheNextStartTriesAgain() async throws {
+        try makeOldData()
+        place.trashProblem.withLock { $0 = .fileWriteNoPermission }
+        do { #expect(await place.choosing().use() != nil) }
+        place.trashProblem.withLock { $0 = nil }
+        #expect(isWhole(place.home("")))
+        let other = try await VersionedFolder.open(place.home("Data"), settings: .init(history: nil, author: "Tug") { _, _ in "" })
+        do { #expect(await place.choosing().open() != nil) }
+        #expect(isWhole(place.home("")))
+        await other.close()
+        do { #expect(await place.choosing().open() != nil) }
+        #expect(contents(of: place.home).isEmpty && isWhole(place.url))
+    }
+
+    @Test func aLinkToTheOldPlaceIsNoNewPlace() async throws {
+        try makeOldData()
+        try FileManager.default.createDirectory(at: place.url, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: place.file("Data"), withDestinationURL: place.home("Data"))
+        let folder = place.choosing()
+        for isSure in [false, true] {
+            #expect(await folder.use(isSure: isSure) == nil)
+            #expect(folder.problem != nil && isWhole(place.home("")) && contents(of: place.bin).isEmpty)
+        }
+    }
+
+    @Test(arguments: ["Data", "Large Files"]) func aDiskOfTheOldDataThatIsNotConnectedKeepsTugClosed(name: String) async throws {
+        try makeOldData()
+        let disk = place.bin.appending(path: "disk"), away = place.bin.appending(path: "away")
+        try FileManager.default.moveItem(at: place.home(name), to: away)
+        try FileManager.default.createSymbolicLink(at: place.home(name), withDestinationURL: disk)
+        let folder = place.choosing()
+        #expect(await folder.use() == nil)
+        #expect(folder.problem != nil && contents(of: place.url).isEmpty)
+        try FileManager.default.moveItem(at: away, to: disk)
+        #expect(await folder.use() != nil && isWhole(place.url))
+    }
+
+    @Test func aRepositoryOfThePersonStays() async throws {
+        try makeOldData()
+        try write("their commits", to: place.file("Data/.git/objects/x.pack"))
+        let folder = place.choosing()
+        #expect(await folder.use() == nil)
+        #expect(folder.question == .taken(place.url) && place.text("Data/.git/objects/x.pack") == "their commits")
+    }
+
+    @Test func filesThatComeDuringTheCopyStay() async throws {
+        try makeOldData()
+        let theirs = place.file("Data/theirs.txt")
+        place.afterCopy = { _ in try write("theirs", to: theirs) }
+        let folder = place.choosing()
+        #expect(await folder.use() == nil)
+        #expect(folder.question == .taken(place.url) && place.text("Data/theirs.txt") == "theirs" && isWhole(place.home("")))
+    }
+
+    /// `home` is in there, and its data would be its own copy.
+    @Test func theFolderAboveTheOldPlaceIsNoNewPlace() async throws {
+        let support = try temporaryFolder(), home = support.appending(path: "Tug")
+        try write("x", to: support.appending(path: "Other/x.txt"))
+        try write("note", to: home.appending(path: "Data/a.json"))
+        let folder = DataFolder(
+            home: home, usual: place.url, preferences: place.preferences, keepsHistory: false, trash: { _ in Issue.record("Trash") }, isOtherTugOpen: { false }
+        )
+        #expect(await folder.use(support) == nil)
+        #expect(folder.problem != nil && FileManager.default.fileExists(atPath: home.appending(path: "Data/a.json").path))
     }
 
     @Test func aCopyThatIsDifferentIsNotUsed() async throws {

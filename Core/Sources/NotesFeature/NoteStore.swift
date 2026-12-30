@@ -47,7 +47,7 @@ public final class NoteStore: NoteTaking {
     @ObservationIgnored private var unsaved: Set<Note.ID> = []
     @ObservationIgnored private var saveTimer: Task<Void, Never>?
     /// Whether the window closed. It keeps its selection for the next time.
-    @ObservationIgnored private var isLeft = false
+    @ObservationIgnored public private(set) var isLeft = false
     /// The names that copies still running hold, for each note, so that two drops never pick one name.
     @ObservationIgnored private var reserved: [Note.ID: Set<String>] = [:]
 
@@ -133,8 +133,8 @@ public final class NoteStore: NoteTaking {
         deleteEmpty(selection)
     }
 
-    /// For when the window opens again.
-    func enter() { isLeft = false }
+    /// For when the window opens again, or Tug doesn't quit after all.
+    public func enter() { isLeft = false }
 
     /// Deletes notes with their folders, which go to the Trash. Then tells `onDelete`.
     func delete(_ ids: Set<Note.ID>) {

@@ -127,29 +127,41 @@ public final class FolderStorage: Storage {
         while let saving { await saving.value }
     }
 
-    /// For when Tug quits: why something can't be saved, and nil when the disk has everything.
-    public func finish() async -> String? {
-        await settle()
-        // Once more, because the reason may be gone by now.
-        if !failed.isEmpty { save() }
-        await settle()
-        return problem
+    /// Whether the disk doesn't have everything yet, and Tug is on it.
+    public var isSaving: Bool { saving != nil }
+
+    /// For when Tug quits: why something can't be saved, and nil when the disk has everything. While git makes a version, a change waits for it,
+    /// and git can hang.
+    public func finish(within limit: Duration = .seconds(30)) async -> String? {
+        let ends = await ends(within: limit) { [self] in
+            await settle()
+            // Once more, because the reason may be gone by now.
+            if !failed.isEmpty { save() }
+            await settle()
+        }
+        return ends ? problem : problem ?? "The disk or git needs longer than usual."
     }
 
     /// For when Tug quits, after `finish()`: makes a version of what git doesn't have yet. When git needs longer, Tug can quit all the same: the
     /// files are safe, and the next start makes the version.
     public func makeLastVersion(within limit: Duration = .seconds(10)) async {
-        let (ends, end) = AsyncStream.makeStream(of: Void.self)
-        Task { [folder] in
-            await folder.makeVersion()
-            end.finish()
+        _ = await ends(within: limit) { [folder] in await folder.makeVersion() }
+    }
+
+    /// False when the time is up. The work goes on.
+    private func ends(within limit: Duration, _ work: @escaping @MainActor () async -> Void) async -> Bool {
+        let (ends, end) = AsyncStream.makeStream(of: Bool.self)
+        Task {
+            await work()
+            end.yield(true)
         }
         let clock = Task {
             try? await Task.sleep(for: limit)
-            end.finish()
+            end.yield(false)
         }
-        for await _ in ends {}
-        clock.cancel()
+        defer { clock.cancel() }
+        for await isDone in ends { return isDone }
+        return false
     }
 
     /// Nil when it worked. Otherwise the reason.

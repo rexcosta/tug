@@ -33,17 +33,23 @@ public final class DataFolder {
         static let key = "folder"
         let place: URL
         let id: UUID
+        /// What the data in `home` was when it was copied to the place, until it is in the Trash.
+        var old: [String: String]?
 
-        init(place: URL, id: UUID) { (self.place, self.id) = (place, id) }
+        init(place: URL, id: UUID, old: [String: String]?) { (self.place, self.id, self.old) = (place, id, old) }
 
         init?(in preferences: UserDefaults) {
             guard let saved = preferences.dictionary(forKey: Self.key), let path = saved["path"] as? String,
                 let id = (saved["id"] as? String).flatMap(UUID.init)
             else { return nil }
-            self.init(place: URL(filePath: path, directoryHint: .isDirectory), id: id)
+            self.init(place: URL(filePath: path, directoryHint: .isDirectory), id: id, old: saved["old"] as? [String: String])
         }
 
-        func save(in preferences: UserDefaults) { preferences.set(["path": place.path, "id": id.uuidString], forKey: Self.key) }
+        func save(in preferences: UserDefaults) {
+            var saved: [String: Any] = ["path": place.path, "id": id.uuidString]
+            saved["old"] = old
+            preferences.set(saved, forKey: Self.key)
+        }
     }
 
     package private(set) var problem: Problem?
@@ -119,6 +125,8 @@ public final class DataFolder {
         return await use(tried.place, isSure: tried.isSure)
     }
 
+    private struct TakenPlace: Error { let place: URL }
+
     private func opening(_ tried: (place: URL, isSure: Bool)?, _ body: () async throws -> FolderStorage?) async -> FolderStorage? {
         guard !isOpening else { return nil }
         (isOpening, self.tried) = (true, tried)
@@ -128,6 +136,9 @@ public final class DataFolder {
             problem = nil
             if storage != nil { question = nil }
             return storage
+        } catch let taken as TakenPlace {
+            (problem, question) = (nil, .taken(taken.place))
+            return nil
         } catch {
             (problem, question) = (Problem(error), nil)
             return nil
@@ -139,7 +150,7 @@ public final class DataFolder {
         guard let known = remembered else { return try await enter(home, id: nil, makesIt: true) }
         // An empty one is no better than none: the features would start without their data, and save over it when it comes back.
         let data = known.place.appending(path: "Data", directoryHint: .isDirectory)
-        guard try await onDisk({ try !FolderChoice.names(in: data).isEmpty }) else { throw Problem.notFound }
+        guard try await onDisk({ try !FolderMove.names(in: data).isEmpty }) else { throw Problem.notFound }
         return try await enter(known.place, id: known.id, makesIt: false)
     }
 
@@ -150,14 +161,11 @@ public final class DataFolder {
         let old = remembered == nil ? try await oldData() : nil
         switch found {
         case .taken(let place):
+            if let old, try await isCopy(place) { return try await move(to: place, id: old) }
             question = .taken(place)
-        case .hasData(let place, let id, _) where id == old:
-            let (old, new) = (home.appending(path: "Data"), place.appending(path: "Data"))
-            if old.resolvingSymlinksInPath().path == new.resolvingSymlinksInPath().path { return try await enter(place, id: id, makesIt: false) }
-            // A move stopped there. Nobody has used that copy, and the original can have changed since.
-            try await onDisk { [mover] in try mover.discard(place, id: id) }
-            return try await move(to: place, id: id)
         case .hasData(let place, let id, let changed):
+            // The ID alone proves nothing: the other one can have been in use for weeks, also on another Mac.
+            if id == old, try await isCopy(place) { return try await move(to: place, id: id) }
             if isSure { return try await enter(place, id: id, makesIt: false) }
             question = .hasData(place, changed: changed, oldStays: old != nil)
         case .free(let place):
@@ -176,11 +184,21 @@ public final class DataFolder {
     private var oldNotes: OldNotes { OldNotes(folder: home.appending(path: "Notes", directoryHint: .isDirectory), trash: mover.trash) }
     private var oldPreferences: OldPreferences? { preferences.map(OldPreferences.init) }
 
+    /// Whether a move to this place stopped at its end.
+    private func isCopy(_ place: URL) async throws -> Bool { try await onDisk { [mover, home] in try mover.isCopy(place, of: home) } }
+
     /// The ID of the data in `home`. Nil when there is none.
     private func oldData() async throws -> UUID? {
+        // Someone moved it to another disk. Without that disk, it only looks as if there were none.
+        try await onDisk { [home] in
+            for name in FolderMove.names where try FolderMove.isDeadLink(home.appending(path: name)) {
+                let path = (home.appending(path: name).path as NSString).abbreviatingWithTildeInPath
+                throw Problem.failed("\(path)\nThis is a link to a folder that isn’t there, such as on a disk that isn’t connected.")
+            }
+        }
         let data = home.appending(path: "Data", directoryHint: .isDirectory)
         if let id = try await onDisk({ try Marker.id(in: data) }) { return id }
-        guard try await onDisk({ try !FolderChoice.names(in: data).isEmpty }) else { return nil }
+        guard try await onDisk({ try !FolderMove.names(in: data).isEmpty }) else { return nil }
         let folder = try await VersionedFolder.open(data, settings: settings(for: home, id: nil)), mark = Marker()
         try await mark.write(to: folder)
         await folder.close()
@@ -193,10 +211,20 @@ public final class DataFolder {
         // Nobody else may write there meanwhile.
         let old = try await VersionedFolder.open(home.appending(path: "Data", directoryHint: .isDirectory), settings: settings(for: home, id: nil))
         do {
-            try await onDisk { [mover, home] in try mover.copy(from: home, to: place) }
-            let storage = try await enter(place, id: id, makesIt: false)
+            let state = try await onDisk { [mover, home] in
+                let state = try mover.state(of: home)
+                try mover.copy(from: home, to: place)
+                return state
+            }
+            // When the old place only has a link to the new one, both have one lock.
+            let isOne = try await onDisk { [home] in try FolderMove.isSame(home.appending(path: "Data"), place.appending(path: "Data")) }
+            if isOne { await old.close() }
+            let storage = try await enter(place, id: id, makesIt: false, moved: state)
             await old.close()
             return storage
+        } catch is FolderMove.Taken {
+            await old.close()
+            throw TakenPlace(place: place)
         } catch {
             await old.close()
             throw error
@@ -204,7 +232,8 @@ public final class DataFolder {
     }
 
     /// Opens the folder at a place, and moves what is still in the places of an older Tug. `id` counts when the folder has no mark.
-    private func enter(_ place: URL, id: UUID?, makesIt: Bool) async throws -> FolderStorage {
+    /// `moved`: what the data in `home` was when it was copied there. Then this Tug has it locked.
+    private func enter(_ place: URL, id: UUID?, makesIt: Bool, moved: [String: String]? = nil) async throws -> FolderStorage {
         let data = place.appending(path: "Data", directoryHint: .isDirectory)
         // The ID says which history belongs to the folder. It is needed before the folder can be open.
         let mark = try await onDisk { try Marker.id(in: data) }, id = mark ?? id ?? UUID()
@@ -212,14 +241,32 @@ public final class DataFolder {
         let folder = try await makesIt ? VersionedFolder.create(data, settings: settings) : VersionedFolder.open(data, settings: settings)
         if mark == nil { try await Marker(id: id).write(to: folder) }
         if usual != nil, let preferences {
-            Remembered(place: place, id: id).save(in: preferences)
-            // When they can't go to the Trash now, the next start tries again.
-            try? await onDisk { [mover, home] in try mover.discard(home, id: id) }
+            var known = Remembered(place: place, id: id, old: moved ?? (remembered?.place.path == place.path ? remembered?.old : nil))
+            known.save(in: preferences)
+            // When it can't go to the Trash now, the next start tries again.
+            if let old = known.old, await discardOld(old, usedAt: place, isLocked: moved != nil) {
+                known.old = nil
+                known.save(in: preferences)
+            }
         }
         try await oldNotes.move(to: folder)
         let storage = FolderStorage(folder, try await FolderStorage.Contents(of: folder))
         await oldPreferences?.move(to: storage)
         return storage
+    }
+
+    private func discardOld(_ state: [String: String], usedAt place: URL, isLocked: Bool) async -> Bool {
+        do {
+            var lock: VersionedFolder?
+            let data = home.appending(path: "Data", directoryHint: .isDirectory)
+            // An older Tug can have it open.
+            if !isLocked, try await onDisk({ try FolderMove.isThere(data) }) {
+                lock = try await VersionedFolder.open(data, settings: settings(for: home, id: nil))
+            }
+            let isDone: Void? = try? await onDisk { [mover, home] in try mover.discard(home, state: state, usedAt: place) }
+            await lock?.close()
+            return isDone != nil
+        } catch { return false }
     }
 
     /// Without an ID, there are no older versions.

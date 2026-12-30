@@ -58,6 +58,12 @@ import TestSupport
         }
     }
 
+    @Test(arguments: ["Data/Notes", "Data/Notes/New", "Large Files"]) func aFolderInsideTugsDataIsNoPlace(path: String) throws {
+        try write(#"{"format":1,"id":"\#(Self.id)"}"#, to: usual.appending(path: "Data/tug.json"))
+        try write("x", to: usual.appending(path: "Data/Notes/1/note.json"))
+        #expect(throws: DataFolder.Problem.self) { try FolderChoice.look(at: usual.appending(path: path), usual: usual, home: home) }
+    }
+
     @Test func itSaysWhenTheDataWasLastChanged() throws {
         let data = usual.appending(path: "Data")
         try write(#"{"format":1,"id":"\#(Self.id)"}"#, to: data.appending(path: "tug.json"))
