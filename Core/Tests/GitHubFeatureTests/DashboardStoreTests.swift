@@ -10,7 +10,7 @@ private final class Disk: @unchecked Sendable {
     var hasGH = false
 }
 
-private func idlePR(_ number: Int, _ over: JSON = [:]) -> JSON {
+func idlePR(_ number: Int, _ over: JSON = [:]) -> JSON {
     prJSON(number, [
         "createdAt": "2026-10-19T10:00:00Z", "author": ["__typename": "User", "login": "frank"],
         "commits": ["nodes": [JSON]()],
@@ -23,7 +23,7 @@ private var mine: JSON { ["author": ["__typename": "User", "login": "octocat"]] 
 @MainActor
 @Suite(.timeLimit(.minutes(1))) struct DashboardStoreTests {
     private let github = FakeGitHub()
-    private let defaults = MemoryDefaults()
+    private let storage = MemoryStorage()
     private final class Clock { var now = at("2026-10-23T12:00:00Z") }
     private let clock = Clock()
 
@@ -32,7 +32,7 @@ private var mine: JSON { ["author": ["__typename": "User", "login": "octocat"]] 
     }
 
     private func makeStore() -> DashboardStore {
-        DashboardStore(client: github.client, defaults: defaults, now: { [clock] in clock.now })
+        DashboardStore(client: github.client, storage: storage, now: { [clock] in clock.now })
     }
 
     private func loadedStore() async -> DashboardStore {
@@ -102,6 +102,14 @@ private var mine: JSON { ["author": ["__typename": "User", "login": "octocat"]] 
         #expect(store.selectedOwner == "your-org")
     }
 
+    @Test func anAccountThatIsRemovedStaysGone() async {
+        let store = await loadedStore()
+        _ = await store.addOwner("some-project")
+        store.select(owner: "octocat")
+        store.removeOwner("Some-Project")
+        #expect(await loadedStore().owners == ["octocat", "your-org"])
+    }
+
     // MARK: Refresh
 
     @Test func aFailedRefreshKeepsTheDataAndShowsTheError() async {
@@ -127,7 +135,7 @@ private var mine: JSON { ["author": ["__typename": "User", "login": "octocat"]] 
     }
 
     @Test func aMissingGHIsASetupProblem() async {
-        let store = DashboardStore(client: GitHubClient(runner: github, locateGH: { nil }), defaults: defaults)
+        let store = DashboardStore(client: GitHubClient(runner: github, locateGH: { nil }), storage: storage)
         await store.refresh()
         #expect(store.setupProblem == .ghMissing)
     }
@@ -156,7 +164,7 @@ private var mine: JSON { ["author": ["__typename": "User", "login": "octocat"]] 
     }
 
     @Test func aMacWithoutGHSaysSoBeforeAnythingIsRead() {
-        let store = DashboardStore(client: GitHubClient(runner: github, locateGH: { nil }), defaults: defaults)
+        let store = DashboardStore(client: GitHubClient(runner: github, locateGH: { nil }), storage: storage)
         #expect(store.setupProblem == .ghMissing)
         #expect(makeStore().setupProblem == nil)
         #expect(github.calls.isEmpty)
@@ -165,7 +173,7 @@ private var mine: JSON { ["author": ["__typename": "User", "login": "octocat"]] 
     @Test func comingBackToTheAppFindsAGHInstalledMeanwhile() async {
         let disk = Disk()
         let client = GitHubClient(runner: github, locateGH: { disk.hasGH ? "/bin/gh" : nil })
-        let store = DashboardStore(client: client, defaults: defaults)
+        let store = DashboardStore(client: client, storage: storage)
         await store.recheckSetup()
         #expect(store.setupProblem == .ghMissing)
         disk.hasGH = true

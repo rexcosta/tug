@@ -17,6 +17,15 @@ import Shared
             File(path: "actions.json", keys: ["actions", "actionFolders", "lastActionFolder"]) {
                 try Actions(actions: decoded("actions"), folders: value("actionFolders"), lastFolder: value("lastActionFolder"))
             },
+            File(path: "firebase.json", keys: ["firebaseProject", "firebaseApps", "firebasePeriod", "firebaseKind", "firebaseAllowedProjects"]) {
+                try Firebase(
+                    project: value("firebaseProject"), apps: value("firebaseApps"), period: value("firebasePeriod"), kind: value("firebaseKind"),
+                    allowedProjects: value("firebaseAllowedProjects")
+                )
+            },
+            File(path: "github.json", keys: ["selectedOwner", "addedOwners", "pins", "pings"]) {
+                try GitHub(owner: value("selectedOwner"), addedOwners: value("addedOwners"), pins: value("pins"), pings: decoded("pings"))
+            },
             File(path: "reminders.json", keys: ["reminders"]) { ["reminders": try decoded("reminders") as [Reminder]?] },
         ].filter { $0.keys.contains { preferences.object(forKey: $0) != nil } }
     }
@@ -25,6 +34,26 @@ import Shared
         let actions: [Action]?
         let folders: [String: String]?
         let lastFolder: String?
+    }
+
+    private struct Firebase: Encodable {
+        let project: String?
+        let apps: [String: String]?
+        let period: String?
+        let kind: String?
+        let allowedProjects: [String]?
+    }
+
+    private struct GitHub: Encodable {
+        struct Ping: Codable {
+            let at: Date
+            let isSure: Bool
+        }
+
+        let owner: String?
+        let addedOwners: [String]?
+        let pins: [String: [String]]?
+        let pings: [String: Ping]?
     }
 
     var areThere: Bool { !files.isEmpty }

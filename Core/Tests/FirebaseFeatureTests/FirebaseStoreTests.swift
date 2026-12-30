@@ -1,4 +1,5 @@
 import Foundation
+import Shared
 import Testing
 import TestSupport
 @testable import FirebaseFeature
@@ -9,13 +10,16 @@ import TestSupport
 
     let firebase = FakeFirebase()
     let clock = Clock()
-    let defaults = MemoryDefaults()
+    let storage = MemoryStorage()
 
-    func makeStore() -> FirebaseStore {
+    /// As if the person had chosen this before the last quit.
+    func save(_ json: String) { storage.write(Data(json.utf8), to: "firebase.json") }
+
+    func makeStore(_ other: (any Storage)? = nil) -> FirebaseStore {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
         return FirebaseStore(
-            account: firebase, projects: firebase, apps: firebase, crashlytics: firebase, defaults: defaults, now: { [clock] in clock.now },
+            account: firebase, projects: firebase, apps: firebase, crashlytics: firebase, storage: other ?? storage, now: { [clock] in clock.now },
             calendar: calendar
         )
     }
@@ -44,18 +48,6 @@ import TestSupport
         await store.read()
         #expect(store.projects?.map(\.title) == ["App 9", "app 10", "Harbor", "lumen"])
         #expect(store.selectedProjectID == nil && firebase.calls == ["projects"] && !store.isReading)
-    }
-
-    /// What a Tug from before this module saved. If a key changes, people lose what they chose and allowed.
-    @Test func whatWasChosenBeforeStaysChosen() async {
-        setup.defaults.set("harbor", forKey: "firebaseProject")
-        setup.defaults.set(["harbor": "1:1:android:b2"], forKey: "firebaseApps")
-        setup.defaults.set("month", forKey: "firebasePeriod")
-        setup.defaults.set("anrs", forKey: "firebaseKind")
-        setup.defaults.set(["harbor"], forKey: "firebaseAllowedProjects")
-        let store = setup.makeStore()
-        await store.read()
-        #expect(store.query == CrashQuery(app: .android, period: .month, kind: .anrs))
     }
 
     @Test func theFirstAppIsSelectedUntilThePersonChoosesAnother() async {

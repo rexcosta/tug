@@ -67,7 +67,7 @@ import TestSupport
 
     @Test func atMostFourRunAtOnce() async {
         firebase.beforeAnswer = { _ in try? await Task.sleep(for: .milliseconds(5)) }
-        setup.defaults.set("month", forKey: "firebasePeriod")
+        setup.save(#"{"period":"month"}"#)
         let store = await setup.openStore()
         #expect(store.dashboard?.bars.count == 30 && store.dashboard?.bars.allSatisfy { $0.events != nil } == true)
         #expect(firebase.mostAtOnce == 4)
@@ -250,7 +250,7 @@ import TestSupport
 
     /// As when the network goes away. Each run would only fail too.
     @Test func afterFourFailuresTheOtherBarsArentAsked() async {
-        setup.defaults.set("month", forKey: "firebasePeriod")
+        setup.save(#"{"period":"month"}"#)
         firebase.failsReport = { $0.name == .appSummary && $0.duration <= 24 ? .failed("No network") : nil }
         let store = await setup.openStore()
         #expect(store.dashboard?.problem == "No network" && count(.appSummary) < 10)
@@ -346,7 +346,7 @@ extension FakeFirebase.ReportCall {
         let firebase = Firebase(), app = try #require(Firebase.AppID(Self.app!))
         let store = FirebaseStore(
             account: firebase.account, projects: firebase.projects, apps: firebase.apps, crashlytics: firebase.crashlytics,
-            defaults: MemoryDefaults(), now: Date.init, calendar: .current
+            storage: MemoryStorage(), now: Date.init, calendar: .current
         )
         await store.read()
         #expect(store.setupProblem == nil && store.projectsProblem == nil)

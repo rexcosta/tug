@@ -17,7 +17,7 @@ import UserNotifications
 final class Features {
     let storage: FolderStorage
     private let windows: WindowOpener
-    let dashboard = DashboardStore()
+    let dashboard: DashboardStore
     let reminders: ReminderStore
     let actions: ActionStore
     let claude = ClaudeStatus()
@@ -26,7 +26,7 @@ final class Features {
     let notes: NoteStore
     let news = NewsStore()
     let cleanup = CleanupStore()
-    let firebase = FirebaseStore()
+    let firebase: FirebaseStore
     let jira = JiraStore()
     let emulators = EmulatorStore()
     let exporter = NoteExporter()
@@ -34,6 +34,8 @@ final class Features {
     init(storage: FolderStorage, windows: WindowOpener) {
         self.storage = storage
         self.windows = windows
+        dashboard = DashboardStore(storage: storage)
+        firebase = FirebaseStore(storage: storage)
         let reminders = ReminderStore(storage: storage) { subject in
             if subject.window != .dashboard { windows.open(subject.window.id) }
         }

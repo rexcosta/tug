@@ -13,11 +13,14 @@ public final class DashboardStore {
     /// `pinged` has the time of the last ping. Without an answer from GitHub, it is not sure that it arrived.
     enum PingState: Equatable, Sendable { case unavailable, available, sending, pinged(at: Date, isSure: Bool) }
 
-    private enum Key {
-        static let owner = "selectedOwner"
-        static let addedOwners = "addedOwners"
-        static let pins = "pins"
-        static let pings = "pings"
+    /// What `github.json` holds.
+    private struct File: Codable {
+        /// The one that the person chose last.
+        var owner: String?
+        var addedOwners: [String]?
+        /// The names of the repositories, by account.
+        var pins: [String: [String]]?
+        var pings: [PullRequest.ID: Ping]?
     }
 
     private struct Ping: Codable {
@@ -25,6 +28,8 @@ public final class DashboardStore {
         /// Whether GitHub confirmed it.
         var isSure: Bool
     }
+
+    private static let path = "github.json"
 
     private(set) var account: Account?
     /// Accounts the person added by name, besides their own and their organizations.
@@ -48,6 +53,8 @@ public final class DashboardStore {
     var notFound: ReminderSubject?
 
     private var snapshots: [String: Snapshot] = [:]
+    /// Also while GitHub doesn't list it, as with another login.
+    private var chosenOwner: String?
     private var pins: [String: [String]]
     private var pinging: Set<PullRequest.ID> = []
     /// The last ping of each PR that cannot be pinged again yet.
@@ -59,21 +66,27 @@ public final class DashboardStore {
     private var target: ReminderSubject?
 
     @ObservationIgnored private let client: GitHubClient
-    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let storage: any Storage
     @ObservationIgnored private let now: () -> Date
 
     /// Reads GitHub through the `gh` of this Mac.
-    public convenience init() { self.init(client: .live) }
+    public convenience init(storage: any Storage) { self.init(client: .live, storage: storage) }
 
-    init(client: GitHubClient, defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init) {
+    init(client: GitHubClient, storage: any Storage, now: @escaping () -> Date = Date.init) {
         self.client = client
-        self.defaults = defaults
+        self.storage = storage
         self.now = now
-        addedOwners = defaults.stringArray(forKey: Key.addedOwners) ?? []
-        pins = defaults.dictionary(forKey: Key.pins) as? [String: [String]] ?? [:]
-        pings = defaults.data(forKey: Key.pings).flatMap { try? JSONDecoder().decode([PullRequest.ID: Ping].self, from: $0) } ?? [:]
+        let file = storage.load(File.self, from: Self.path) ?? File()
+        chosenOwner = file.owner
+        addedOwners = file.addedOwners ?? []
+        pins = file.pins ?? [:]
+        pings = file.pings ?? [:]
         // Known at once, so the window can open on the right screen.
         if !client.isInstalled { setupProblem = .ghMissing }
+    }
+
+    private func save() {
+        storage.save(File(owner: chosenOwner, addedOwners: addedOwners, pins: pins, pings: pings), to: Self.path)
     }
 
     // MARK: What shows
@@ -154,7 +167,7 @@ public final class DashboardStore {
     }
 
     private func ownerToShow(_ account: Account) -> String {
-        let wanted = [target?.owner, selectedOwner, defaults.string(forKey: Key.owner)].compactMap { $0 }
+        let wanted = [target?.owner, selectedOwner, chosenOwner].compactMap { $0 }
         return wanted.first(where: owners.contains) ?? account.organizations.first ?? account.viewer
     }
 
@@ -218,8 +231,8 @@ public final class DashboardStore {
 
         refreshTask?.cancel()
         if target?.owner != owner { target = nil }
-        selectedOwner = owner
-        defaults.set(owner, forKey: Key.owner)
+        (selectedOwner, chosenOwner) = (owner, owner)
+        save()
         refreshError = nil
         selectedRepositoryID = nil
         repairSelection()
@@ -236,7 +249,7 @@ public final class DashboardStore {
             }
             if !owners.contains(login) {
                 addedOwners.append(login)
-                defaults.set(addedOwners, forKey: Key.addedOwners)
+                save()
             }
             select(owner: login)
             return nil
@@ -247,7 +260,7 @@ public final class DashboardStore {
 
     func removeOwner(_ name: String) {
         addedOwners.removeAll { $0 == name }
-        defaults.set(addedOwners, forKey: Key.addedOwners)
+        save()
 
         if selectedOwner == name, let account {
             select(owner: account.organizations.first ?? account.viewer)
@@ -308,7 +321,7 @@ public final class DashboardStore {
     func togglePin(_ repository: Repository) {
         guard let selectedOwner else { return }
         pins[selectedOwner] = currentPins.symmetricDifference([repository.name]).sorted()
-        defaults.set(pins, forKey: Key.pins)
+        save()
     }
 
     // MARK: Ping
@@ -350,6 +363,6 @@ public final class DashboardStore {
     private func remember(_ ping: Ping?, of id: PullRequest.ID) {
         pings = pings.filter { now().timeIntervalSince($0.value.at) <= Self.timeBetweenPings }
         pings[id] = ping
-        defaults.set(try? JSONEncoder().encode(pings), forKey: Key.pings)
+        save()
     }
 }

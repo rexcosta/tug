@@ -48,9 +48,9 @@ let package = Package(
             .product(name: "AndroidWrapper", package: "mobile-emulators"),
             .product(name: "SimulatorWrapper", package: "mobile-emulators"),
         ]),
-        .testTarget(name: "FirebaseFeatureTests", dependencies: ["FirebaseFeature", "Shared", "TestSupport"]),
+        .testTarget(name: "FirebaseFeatureTests", dependencies: ["FirebaseFeature", "Shared", "StorageFeature", "TestSupport"]),
         .testTarget(name: "GitHubFeatureTests", dependencies: [
-            "GitHubFeature", "Shared", "TestSupport", .product(name: "GHWrapper", package: "gh-wrapper"),
+            "GitHubFeature", "Shared", "StorageFeature", "TestSupport", .product(name: "GHWrapper", package: "gh-wrapper"),
         ]),
         .testTarget(name: "JiraFeatureTests", dependencies: [
             "JiraFeature", "Shared", "TestSupport", .product(name: "JiraWrapper", package: "jira-wrapper"),
