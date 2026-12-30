@@ -1,0 +1,84 @@
+import Foundation
+import Testing
+import TestSupport
+@testable import StorageFeature
+
+@MainActor @Suite struct DataFolderTests {
+    private let place = try! Place()
+
+    @Test func itIsInApplicationSupportOrWhereALaunchArgumentSays() {
+        let preferences = MemoryDefaults()
+        #expect(DataFolder(preferences: preferences).place == .applicationSupportDirectory.appending(path: "Tug", directoryHint: .isDirectory))
+        preferences.set("/tmp/other", forKey: "dataFolder")
+        #expect(DataFolder(preferences: preferences).place.path == "/tmp/other")
+    }
+
+    @Test func theFirstStartMakesTheFolderAndMarksIt() async throws {
+        do { _ = try await place.open() }
+        let mark = try #require(place.text("Data/tug.json"))
+        #expect(mark.wholeMatch(of: /\{\n  "format" : 1,\n  "id" : "[0-9A-F-]{36}"\n\}/) != nil)
+        do { _ = try await place.open() }
+        #expect(place.text("Data/tug.json") == mark && contents(of: place.url) == ["Data"])
+    }
+
+    @Test func onlyOneTugHasItOpen() async throws {
+        let first = place.folder(), second = place.folder()
+        var storage = await first.open()
+        #expect(storage != nil && first.problem == nil)
+        #expect(await second.open() == nil)
+        #expect(second.problem == .inUse)
+        storage = nil
+        #expect(await second.open() != nil)
+        #expect(second.problem == nil)
+    }
+
+    /// It would find the folder in use, by the first one.
+    @Test func anotherTryMeanwhileDoesNothing() async throws {
+        for number in 1...300 { try write("x", to: place.file("Data/\(number).json")) }
+        let folder = place.folder()
+        let first = Task { await folder.open() }
+        await until { folder.isOpening }
+        #expect(await folder.open() == nil)
+        #expect(folder.isOpening && folder.problem == nil)
+        #expect(await first.value != nil)
+        #expect(!folder.isOpening)
+    }
+
+    @Test func theFolderOfALaterTugStaysAsItIs() async throws {
+        let mark = #"{"format":2,"id":7}"#
+        try write(mark, to: place.file("Data/tug.json"))
+        let folder = place.folder()
+        #expect(await folder.open() == nil)
+        #expect(folder.problem == .newer && place.text("Data/tug.json") == mark)
+        // It isn't in use after that.
+        try write(#"{"format":1,"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF"}"#, to: place.file("Data/tug.json"))
+        #expect(await folder.open() != nil)
+    }
+
+    @Test(arguments: ["", "{}", "[1]", #"{"format":1}"#]) func aDamagedMarkIsNoNewFolder(mark: String) async throws {
+        try write(mark, to: place.file("Data/tug.json"))
+        let folder = place.folder()
+        #expect(await folder.open() == nil)
+        #expect(folder.problem == .failed("“tug.json” is damaged.") && place.text("Data/tug.json") == mark)
+    }
+
+    /// Otherwise a feature would start without its data, and save over it.
+    @Test func aFileThatCanNotBeReadKeepsItClosed() async throws {
+        try write("{}", to: place.file("Data/Notes/a/note.json"))
+        try setRights(0, of: place.file("Data/Notes/a/note.json"))
+        let folder = place.folder()
+        #expect(await folder.open() == nil)
+        #expect(folder.problem == .failed("“note.json”: Permission denied"))
+        try setRights(0o600, of: place.file("Data/Notes/a/note.json"))
+        #expect(await folder.open()?.names(in: "Notes") == ["a"])
+    }
+
+    @Test func withoutRightsItSaysSo() async throws {
+        try FileManager.default.createDirectory(at: place.file("Data"), withIntermediateDirectories: true)
+        try setRights(0, of: place.file("Data"))
+        let folder = place.folder()
+        #expect(await folder.open() == nil)
+        #expect(folder.problem == .failed("macOS doesn’t let Tug use its folder."))
+        try setRights(0o700, of: place.file("Data"))
+    }
+}

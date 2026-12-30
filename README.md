@@ -60,12 +60,14 @@ Don't run Tug from a temporary folder such as `/tmp`. macOS refuses its notifica
   - `NewsFeature`: the news from RSS and Atom feeds, with their window
   - `NotesFeature`: the notes, with their window
   - `RemindersFeature`: the reminders, with their panel and the Mac notifications
+  - `StorageFeature`: the folder with the files of the features, so far those of the notes, and what the windows show when Tug can't use it
 - [gh-wrapper](https://github.com/rexcosta/gh-wrapper): the Swift package that runs `gh`. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
 - [feed-readers](https://github.com/rexcosta/feed-readers): the Swift package that reads the news feeds, RSS and Atom. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
 - [dev-sweep](https://github.com/rexcosta/dev-sweep): the Swift package that finds and cleans what dev tools leave behind. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
 - [firebase-wrapper](https://github.com/rexcosta/firebase-wrapper): the Swift package that runs `firebase`. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
 - [jira-wrapper](https://github.com/rexcosta/jira-wrapper): the Swift package that runs `acli`. `Core` gets it from GitHub, version 1.1.0 or a later 1.x.
 - [mobile-emulators](https://github.com/rexcosta/mobile-emulators): the Swift package that runs the Android emulators and the iOS simulators. `Core` gets it from GitHub, version 1.0.1 or a later 1.x.
+- [versioned-folder](https://github.com/rexcosta/versioned-folder): the Swift package that reads and writes this folder. It can keep older versions with git, through [git-wrapper](https://github.com/rexcosta/git-wrapper), but Tug doesn't use that yet. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
 - `docs`: the description of each feature
 
 ```sh

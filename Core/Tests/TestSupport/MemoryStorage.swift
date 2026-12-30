@@ -1,0 +1,40 @@
+import Foundation
+import Shared
+
+/// Files that last as long as the test. Those that are copied are in a temporary folder, because a view or an export opens them.
+@MainActor public final class MemoryStorage: Storage {
+    /// What was written, by path.
+    public private(set) var files: [String: Data]
+    /// What happens while a file is copied. Always something, because a copy on a disk takes a while too.
+    public var whileCopying: () async -> Void = { await Task.yield() }
+    private var copies: Set<String> = []
+    private let folder = try! temporaryFolder()
+
+    public init(_ files: [String: Data] = [:]) { self.files = files }
+
+    public func read(_ path: String) -> Data? { files[path] }
+    public func write(_ data: Data, to path: String) { files[path] = data }
+
+    public func remove(_ path: String) {
+        let isKept = { $0 != path && !$0.hasPrefix(path + "/") }
+        files = files.filter { isKept($0.key) }
+        copies = copies.filter(isKept)
+        try? FileManager.default.removeItem(at: url(of: path))
+    }
+
+    public func names(in folder: String) -> [String] {
+        let start = folder + "/", all = copies.union(files.keys).filter { $0.hasPrefix(start) }
+        return Set(all.map { String($0.dropFirst(start.count).prefix { $0 != "/" }) }).sorted()
+    }
+
+    public func copy(_ file: URL, to path: String) async throws -> Int64 {
+        await whileCopying()
+        let copy = url(of: path)
+        try FileManager.default.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: file, to: copy)
+        copies.insert(path)
+        return Int64(try copy.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0)
+    }
+
+    public func url(of path: String) -> URL { folder.appending(path: path, directoryHint: .notDirectory) }
+}

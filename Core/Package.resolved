@@ -1,5 +1,5 @@
 {
-  "originHash" : "4fd08e205ec552e3cfebbf3a8ad771dfeaba4dfcda32021c34a52f927ea919e4",
+  "originHash" : "de1704597f92d7f8528a3ba776c5e019695354d7853e0ba061f04b55cf330ca6",
   "pins" : [
     {
       "identity" : "dev-sweep",
@@ -34,6 +34,15 @@
       "location" : "https://github.com/rexcosta/gh-wrapper.git",
       "state" : {
         "revision" : "81fe47d51dd72516da94f1fce22d61e14a0f585b",
+        "version" : "1.0.0"
+      }
+    },
+    {
+      "identity" : "git-wrapper",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/rexcosta/git-wrapper",
+      "state" : {
+        "revision" : "0f3914e13133ddfa2281a86e91780f28261ab193",
         "version" : "1.0.0"
       }
     },
@@ -80,6 +89,15 @@
       "state" : {
         "revision" : "97add3185a407c9c2a8b5a09578c49bda2706dba",
         "version" : "1.9.1"
+      }
+    },
+    {
+      "identity" : "versioned-folder",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/rexcosta/versioned-folder.git",
+      "state" : {
+        "revision" : "4073439b86fedc70aa8cbd0d5afb429b21a31dc9",
+        "version" : "1.0.0"
       }
     }
   ],
