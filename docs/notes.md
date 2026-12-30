@@ -28,7 +28,7 @@ Tug copies each file into the note, so the note keeps it when you move or delete
 
 - The attachments show in the order you added them, each with a small picture of the file or its icon, and its name and size.
 - Double-click an attachment to open it in its app. Changes that you make there change the note's copy.
-- Right-click an attachment and choose **Open**, or **Remove…** to take it out of the note. Tug asks first, and puts its copy in the Trash.
+- Right-click an attachment and choose **Open**, or **Remove…** to take it out of the note. Tug asks first, and puts its copy in the Trash. When nothing else is in the note, all of the note goes there, in a folder whose name is a long ID.
 
 ## Reminders
 

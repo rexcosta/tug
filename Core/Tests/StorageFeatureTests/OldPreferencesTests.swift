@@ -36,10 +36,11 @@ import TestSupport
     @Test func aFileThatIsThereCountsMoreThanWhatAnOlderTugSavedLater() async throws {
         try write("{}", to: place.file("Data/actions.json"))
         preferences.set("/a/b", forKey: "lastActionFolder")
+        preferences.set("Some-Project", forKey: "selectedOwner")
         do { _ = try await place.open() }
-        #expect(place.text("Data/actions.json") == "{}")
+        #expect(place.text("Data/actions.json") == "{}" && place.text("Data/github.json")?.contains("Some-Project") == true)
         // It exists nowhere else. The older Tug still finds it.
-        #expect(preferences.string(forKey: "lastActionFolder") == "/a/b")
+        #expect(preferences.string(forKey: "lastActionFolder") == "/a/b" && preferences.string(forKey: "selectedOwner") == nil)
     }
 
     @Test func theyStayUntilTheDiskHasThem() async throws {
@@ -56,12 +57,17 @@ import TestSupport
         #expect(place.text("Data/actions.json")?.contains("/a/b") == true && preferences.string(forKey: "lastActionFolder") == nil)
     }
 
-    /// Nobody could get it back otherwise.
+    /// Nobody could get it back otherwise. All that is next to it moves, as Tug has always read each key on its own.
     @Test(arguments: [true, false]) func whatCanNotBeUnderstoodStaysWhereItIs(isData: Bool) async throws {
-        preferences.set(isData ? Data("{ not json".utf8) : "not data", forKey: "reminders")
-        preferences.set("/a/b", forKey: "lastActionFolder")
+        let damaged = ["jira a.atlassian.net/a@example.com", "pings", "pins", "reminders"]
+        for key in damaged { preferences.set(isData ? Data("{ not json".utf8) : 7, forKey: key) }
+        preferences.set(["Some-Project"], forKey: "addedOwners")
+        preferences.set(Data(#"{"chosen":[],"marks":{"since":0,"marks":{},"openedAt":{}}}"#.utf8), forKey: "jira b.atlassian.net/b@example.com")
         do { _ = try await place.open() }
-        #expect(contents(of: place.file("Data")) == ["actions.json", "tug.json"] && preferences.object(forKey: "reminders") != nil)
+        #expect(contents(of: place.file("Data")) == ["github.json", "jira.json", "tug.json"])
+        #expect(place.text("Data/github.json")?.contains("Some-Project") == true)
+        #expect(place.text("Data/jira.json")?.contains("b.atlassian.net/b@example.com") == true)
+        #expect(preferences.dictionaryRepresentation().keys.sorted() == damaged)
     }
 
     /// It would go on writing there, and would save its own over them.

@@ -18,7 +18,7 @@ cd ..
 xcodebuild -project Tug.xcodeproj -scheme Tug -configuration Debug -derivedDataPath build build
 ```
 
-To try a build without your own data, give it another folder. All builds share the preferences, such as what Cleanup may delete, and the notifications. A build with another folder doesn't know your own reminders, so it removes their notifications. Your own Tug puts them back when it starts, or within 5 minutes.
+To try a build without your own data, give it another folder. All builds share the preferences, such as what Cleanup may delete, and the notifications. A build with another folder doesn't know your own reminders, so it takes their notifications away, again and again while it is open. A reminder that is due then can stay silent. After you quit that build, go to the main window of your own Tug, which puts them back.
 
 ```sh
 open -n build/Build/Products/Debug/Tug.app --args -dataFolder /tmp/tug-test

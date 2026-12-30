@@ -119,6 +119,20 @@ import TestSupport
         #expect(!contents(of: real).isEmpty && contents(of: place.bin) == ["Notes"])
     }
 
+    /// Its disk isn't connected. The link would go to the Trash, and nobody would know what is missing.
+    @Test(arguments: ["", "/attachments"]) func aLinkToAFolderThatIsNotThereKeepsTugClosed(moved: String) async throws {
+        try write("note a", to: place.file("Notes/\(a)/note.json"))
+        try write("picture", to: place.file("Notes/\(a)/attachments/x.png"))
+        let away = try temporaryFolder().appending(path: "away"), disk = try temporaryFolder().appending(path: "disk")
+        try FileManager.default.moveItem(at: place.file("Notes/\(a)\(moved)"), to: away)
+        try FileManager.default.createSymbolicLink(at: place.file("Notes/\(a)\(moved)"), withDestinationURL: disk)
+        let folder = place.folder()
+        #expect(await folder.open() == nil)
+        #expect(folder.problem?.text(of: place.url).contains("/Notes/\(a)\(moved)\n") == true && contents(of: place.bin).isEmpty)
+        try FileManager.default.moveItem(at: away, to: disk)
+        #expect(await folder.open()?.names(in: "Notes/\(a)/attachments") == ["x.png"])
+    }
+
     /// Otherwise its files would go to the Trash, and nobody would know.
     @Test(arguments: ["", "/attachments"], [0, 0o400]) func aFolderThatCanNotBeReadKeepsTugClosed(locked: String, rights: Int) async throws {
         try write("note a", to: place.file("Notes/\(a)/note.json"))

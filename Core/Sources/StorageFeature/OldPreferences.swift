@@ -5,35 +5,31 @@ import Shared
 @MainActor struct OldPreferences {
     private struct File {
         let path: String
-        /// What it takes the place of.
-        let keys: [String]
-        let content: () throws -> any Encodable
+        let content: (Values) -> any Encodable
     }
 
     let preferences: UserDefaults
 
-    private var files: [File] {
-        [
-            File(path: "actions.json", keys: ["actions", "actionFolders", "lastActionFolder"]) {
-                try Actions(actions: decoded("actions"), folders: value("actionFolders"), lastFolder: value("lastActionFolder"))
-            },
-            File(path: "firebase.json", keys: ["firebaseProject", "firebaseApps", "firebasePeriod", "firebaseKind", "firebaseAllowedProjects"]) {
-                try Firebase(
-                    project: value("firebaseProject"), apps: value("firebaseApps"), period: value("firebasePeriod"), kind: value("firebaseKind"),
-                    allowedProjects: value("firebaseAllowedProjects")
-                )
-            },
-            File(path: "github.json", keys: ["selectedOwner", "addedOwners", "pins", "pings"]) {
-                try GitHub(owner: value("selectedOwner"), addedOwners: value("addedOwners"), pins: value("pins"), pings: decoded("pings"))
-            },
-            File(path: "jira.json", keys: keys(after: "jira ")) { ["logins": try byName(after: "jira ") { try decoded($0) as Jira? }] },
-            File(path: "news-read.json", keys: keys(after: "newsRead ")) {
-                ["read": try byName(after: "newsRead ") { try value($0) as [String]? }]
-            },
-            File(path: "news.json", keys: ["newsSources"]) { ["sources": try decoded("newsSources") as [NewsSource]?] },
-            File(path: "reminders.json", keys: ["reminders"]) { ["reminders": try decoded("reminders") as [Reminder]?] },
-        ].filter { $0.keys.contains { preferences.object(forKey: $0) != nil } }
-    }
+    private let files = [
+        File(path: "actions.json") {
+            Actions(actions: $0.decoded("actions"), folders: $0.value("actionFolders"), lastFolder: $0.value("lastActionFolder"))
+        },
+        File(path: "firebase.json") {
+            Firebase(
+                project: $0.value("firebaseProject"), apps: $0.value("firebaseApps"), period: $0.value("firebasePeriod"),
+                kind: $0.value("firebaseKind"), allowedProjects: $0.value("firebaseAllowedProjects")
+            )
+        },
+        File(path: "github.json") {
+            GitHub(
+                owner: $0.value("selectedOwner"), addedOwners: $0.value("addedOwners"), pins: $0.value("pins"), pings: $0.decoded("pings")
+            )
+        },
+        File(path: "jira.json") { ["logins": $0.all(after: "jira ", $0.decoded) as [String: Jira]] },
+        File(path: "news-read.json") { ["read": $0.all(after: "newsRead ", $0.value) as [String: [String]]] },
+        File(path: "news.json") { ["sources": $0.decoded("newsSources") as [NewsSource]?] },
+        File(path: "reminders.json") { ["reminders": $0.decoded("reminders") as [Reminder]?] },
+    ]
 
     private struct Actions: Encodable {
         let actions: [Action]?
@@ -87,37 +83,53 @@ import Shared
         let name: String
     }
 
-    var areThere: Bool { !files.isEmpty }
+    /// Reads the values for one file. One that no Tug saved like this is nil too, as it has always been.
+    private final class Values {
+        /// The keys of what could be read. Only they go away after the move, because nobody could get the others back.
+        private(set) var keys: [String] = []
+        private let preferences: UserDefaults
+
+        init(_ preferences: UserDefaults) { self.preferences = preferences }
+
+        func value<Value>(_ key: String) -> Value? { read(key) { $0 as? Value } }
+
+        func decoded<Value: Decodable>(_ key: String) -> Value? {
+            read(key) { ($0 as? Data).flatMap { try? JSONDecoder().decode(Value.self, from: $0) } }
+        }
+
+        /// The values of all keys that have a name after this, such as that of a login, by that name.
+        func all<Value>(after prefix: String, _ value: (String) -> Value?) -> [String: Value] {
+            var values: [String: Value] = [:]
+            for key in preferences.dictionaryRepresentation().keys where key.hasPrefix(prefix) {
+                values[String(key.dropFirst(prefix.count))] = value(key)
+            }
+            return values
+        }
+
+        private func read<Value>(_ key: String, _ understand: (Any) -> Value?) -> Value? {
+            guard let value = preferences.object(forKey: key).flatMap(understand) else { return nil }
+            keys.append(key)
+            return value
+        }
+    }
+
+    /// What goes into a file, and the keys that it comes from. Nil when there is nothing for it.
+    private func content(of file: File) -> (value: any Encodable, keys: [String])? {
+        let values = Values(preferences), content = file.content(values)
+        return values.keys.isEmpty ? nil : (content, values.keys)
+    }
+
+    var areThere: Bool { files.contains { content(of: $0) != nil } }
 
     /// A file that is there counts more: an older Tug finds nothing in its preferences after the move, and starts anew there.
     func move(to storage: FolderStorage) async {
         var moved: [String] = []
         for file in files where storage.read(file.path) == nil {
-            guard let content = try? file.content() else { continue }
-            storage.save(content, to: file.path)
-            moved += file.keys
+            guard let content = content(of: file) else { continue }
+            storage.save(content.value, to: file.path)
+            moved += content.keys
         }
         guard !moved.isEmpty, await storage.finish() == nil else { return }
         moved.forEach(preferences.removeObject)
-    }
-
-    /// The keys that have a name after this, such as that of a login.
-    private func keys(after prefix: String) -> [String] { preferences.dictionaryRepresentation().keys.filter { $0.hasPrefix(prefix) } }
-
-    private func byName<Value>(after prefix: String, _ value: (String) throws -> Value?) rethrows -> [String: Value] {
-        var values: [String: Value] = [:]
-        for key in keys(after: prefix) { values[String(key.dropFirst(prefix.count))] = try value(key) }
-        return values
-    }
-
-    /// Nil when there is none. It throws for one that no Tug saved like this, so that it stays where it is.
-    private func value<Value>(_ key: String) throws -> Value? {
-        guard let object = preferences.object(forKey: key) else { return nil }
-        guard let value = object as? Value else { throw CocoaError(.coderInvalidValue) }
-        return value
-    }
-
-    private func decoded<Value: Decodable>(_ key: String) throws -> Value? {
-        try (value(key) as Data?).map { try JSONDecoder().decode(Value.self, from: $0) }
     }
 }

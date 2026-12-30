@@ -26,7 +26,7 @@ struct OldNotes: Sendable {
             for file in files.filter({ $0 != "note.json" }) + ["note.json"] {
                 let source = note.appending(path: file, directoryHint: .notDirectory)
                 do { try await new.copy(source, to: "\(path)/\(file)", largeOver: FolderStorage.large) } catch {
-                    throw DataFolder.Problem.failed("\((source.path as NSString).abbreviatingWithTildeInPath)\n\(error.text)")
+                    throw problem(with: source, error.text)
                 }
             }
         }
@@ -37,14 +37,23 @@ struct OldNotes: Sendable {
         }
     }
 
-    /// Its folder, and the one of its attachments, can be links: someone moved them to another disk.
+    /// Its folder, and the one of its attachments, can be links: someone moved them to another disk. Without that disk, nobody can say what
+    /// they hold.
     private func files(of note: URL) throws -> [String] {
-        let attachments = note.appending(path: "attachments").resolvingSymlinksInPath()
+        let attachments = note.appending(path: "attachments")
+        for item in [note, attachments] where isDeadLink(item) {
+            throw problem(with: item, "This is a link to a folder that isn’t there, such as on a disk that isn’t connected.")
+        }
         var paths = Set(try FileManager.default.subpathsOfDirectory(atPath: note.resolvingSymlinksInPath().path))
-        if (try? attachments.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
-            paths.formUnion(try FileManager.default.subpathsOfDirectory(atPath: attachments.path).map { "attachments/\($0)" })
+        let real = attachments.resolvingSymlinksInPath()
+        if (try? real.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
+            paths.formUnion(try FileManager.default.subpathsOfDirectory(atPath: real.path).map { "attachments/\($0)" })
         }
         return paths.filter { isFile(note.appending(path: $0)) }.sorted()
+    }
+
+    private func problem(with item: URL, _ reason: String) -> DataFolder.Problem {
+        .failed("\((item.path as NSString).abbreviatingWithTildeInPath)\n\(reason)")
     }
 
     /// Not a link that leads to nothing, or to a folder. It stays behind, because it must not keep Tug closed for good.
@@ -52,7 +61,12 @@ struct OldNotes: Sendable {
         var isFolder: ObjCBool = false
         if FileManager.default.fileExists(atPath: item.path, isDirectory: &isFolder) { return !isFolder.boolValue }
         // Any other file that isn't there can't be reached. Copying it says why.
-        return (try? FileManager.default.destinationOfSymbolicLink(atPath: item.path)) == nil
+        return !isDeadLink(item)
+    }
+
+    private func isDeadLink(_ item: URL) -> Bool {
+        let files = FileManager.default
+        return !files.fileExists(atPath: item.path) && (try? files.destinationOfSymbolicLink(atPath: item.path)) != nil
     }
 
     /// Whether someone changed a note after it was copied, in an older Tug or in an app that opened an attachment. A copy keeps the time of its
