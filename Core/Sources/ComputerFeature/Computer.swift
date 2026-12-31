@@ -93,3 +93,34 @@ struct EmulatorName: Equatable, Sendable {
     let name: String
     let apiLevel: Int?
 }
+
+extension Launch {
+    /// From what `sysctl` gives for KERN_PROCARGS2: how many arguments there are, the path, zeros, the arguments, and the environment.
+    init?(procArgs bytes: [UInt8]) {
+        let countSize = MemoryLayout<Int32>.size
+        guard bytes.count > countSize else { return nil }
+        let count = Int(bytes.withUnsafeBytes { $0.loadUnaligned(as: Int32.self) })
+        var index = countSize
+        // The path of the program, and the zeros that fill up after it.
+        while index < bytes.count, bytes[index] != 0 { index += 1 }
+        while index < bytes.count, bytes[index] == 0 { index += 1 }
+
+        var arguments: [String] = []
+        var environment: [String: String] = [:]
+        while index < bytes.count {
+            let start = index
+            while index < bytes.count, bytes[index] != 0 { index += 1 }
+            let word = String(decoding: bytes[start..<index], as: UTF8.self)
+            index += 1
+            // An argument can be empty. The environment ends with an empty word.
+            if arguments.count < count {
+                arguments.append(word)
+            } else if word.isEmpty {
+                break
+            } else if let equals = word.firstIndex(of: "=") {
+                environment[String(word[..<equals])] = String(word[word.index(after: equals)...])
+            }
+        }
+        self.init(arguments: arguments, environment: environment)
+    }
+}

@@ -81,6 +81,7 @@ LIVE_OWNER=cli swift test --filter LiveTests   # reads a real account through yo
 LIVE_FIREBASE_APP=1:1234567890:ios:321abc456def7890 swift test --filter LiveFirebaseTests   # reads the app with this ID through your firebase
 LIVE_JIRA=1 swift test --filter LiveJiraTests   # reads your work in Jira through your acli, and prints only numbers
 LIVE_EMULATORS=1 swift test --filter LiveEmulatorTests   # lists the emulators and simulators of your Mac, and prints only numbers
+LIVE_COMPUTER=1 swift test --filter LiveComputerTests   # reads the programs of your Mac, and prints only numbers
 ```
 
 ## Before you share a build
