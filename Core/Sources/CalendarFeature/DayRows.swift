@@ -1,4 +1,5 @@
 import Foundation
+import Shared
 
 /// An event of either kind, as the window shows it.
 struct CalendarEvent: Identifiable, Hashable, Sendable {
@@ -12,8 +13,24 @@ struct CalendarEvent: Identifiable, Hashable, Sendable {
     let id: ID
     var title: String
     var time: EventTime
+    /// Nil for one that is only in Tug.
+    var calendar: MacCalendarInfo?
     var place: String?
     var notes: String
+}
+
+extension CalendarEvent {
+    /// What an event has without a title, as in the Calendar app.
+    static let noTitle = "New Event"
+
+    init(_ event: OwnEvent) { self.init(id: .own(event.id), title: event.title, time: event.time, place: nil, notes: event.notes) }
+
+    init(_ event: MacEvent) {
+        self.init(
+            id: .mac(event.id, planned: event.planned, calendar: event.calendar.id), title: event.title.isBlank ? Self.noTitle : event.title,
+            time: event.time, calendar: event.calendar, place: event.place.flatMap { $0.isBlank ? nil : $0 }, notes: event.notes.isBlank ? "" : event.notes
+        )
+    }
 }
 
 /// What an event is on one day. One over several days has a row on each.
@@ -67,4 +84,13 @@ private func comesFirst(_ first: DayRow, _ second: DayRow) -> Bool {
     // One that began before this day has no time here.
     let (start, other) = (first.start ?? .distantPast, second.start ?? .distantPast)
     return start == other ? first.event.title.localizedStandardCompare(second.event.title) == .orderedAscending : start < other
+}
+
+/// What the small month shows below a day.
+struct DayMarks: Equatable {
+    /// Those that have something on it.
+    let calendars: [MacCalendarInfo]
+    /// Whether something is on it that is only in Tug.
+    let hasOwn: Bool
+    let count: Int
 }

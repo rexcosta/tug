@@ -2,18 +2,35 @@ import Foundation
 import Observation
 import Shared
 
-/// What the Calendar window shows, and what the person chose there.
+/// What the Calendar window shows: the events of the Calendar app, which it reads only while the window is open and keeps in memory only, and
+/// those that are only in Tug.
 @MainActor @Observable
 public final class CalendarStore {
     /// A row. An event over several days has one on each.
     enum Selection: Hashable, Sendable { case event(CalendarEvent.ID, on: Day) }
 
+    /// What decides when the window reads the Calendar app.
+    struct Trigger: Hashable, Sendable {
+        fileprivate let days: ClosedRange<Day>
+        fileprivate let round: Int
+    }
+
+    /// What was read of the Calendar app.
+    private struct Found {
+        let days: ClosedRange<Day>
+        let calendars: [MacCalendarInfo]
+        let events: [CalendarEvent]
+    }
+
     /// What `events.json` holds.
     private struct EventFile: Codable { var events: [OwnEvent] }
 
     private static let eventPath = "events.json"
+    private static let choicePath = "calendar.json"
     /// How many days the list covers.
     static let length = 60
+    /// An account that syncs changes many events in a row.
+    private static let timeToCollect: Duration = .milliseconds(500)
 
     private(set) var today: Day
     /// The first day of the list. The small month shows the month that it is in.
@@ -23,14 +40,29 @@ public final class CalendarStore {
     /// That of the Mac, but always Gregorian.
     private(set) var calendar: Calendar
 
+    private(set) var access: CalendarAccess
+    /// Nil until something was read, and without access.
+    private var found: Found?
+    /// Goes up when the Calendar app should be read again.
+    private var round = 0
     /// In the order in which the person made them.
     private var ownEvents: [OwnEvent]
+    private var choices: CalendarChoices {
+        didSet { if choices != oldValue { storage.save(choices, to: Self.choicePath) } }
+    }
 
+    @ObservationIgnored private let mac: any MacCalendar
     @ObservationIgnored private let storage: any Storage
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let calendarOfTheMac: () -> Calendar
 
-    init(storage: any Storage, now: @escaping () -> Date, calendar calendarOfTheMac: @escaping () -> Calendar) {
+    /// With the Calendar app of this Mac.
+    public convenience init(storage: any Storage) {
+        self.init(mac: EventKitCalendar(), storage: storage, now: Date.init, calendar: { .current })
+    }
+
+    init(mac: any MacCalendar, storage: any Storage, now: @escaping () -> Date, calendar calendarOfTheMac: @escaping () -> Calendar) {
+        self.mac = mac
         self.storage = storage
         self.now = now
         self.calendarOfTheMac = calendarOfTheMac
@@ -38,7 +70,9 @@ public final class CalendarStore {
         self.calendar = calendar
         today = Day(now(), in: calendar)
         chosenDay = Day(now(), in: calendar)
+        access = mac.access
         ownEvents = storage.load(EventFile.self, from: Self.eventPath)?.events ?? []
+        choices = storage.load(CalendarChoices.self, from: Self.choicePath) ?? CalendarChoices()
     }
 
     // MARK: What shows
@@ -46,14 +80,36 @@ public final class CalendarStore {
     var month: MonthGrid { MonthGrid(around: chosenDay, in: calendar) }
 
     /// The chosen day, and those after it that have something.
-    var days: [DayRows] { dayRows(of: events, from: chosenDay, count: Self.length, in: calendar) }
+    var days: [DayRows] { dayRows(of: shownEvents, from: chosenDay, count: Self.length, in: calendar) }
 
-    private var events: [CalendarEvent] { ownEvents.map(CalendarEvent.init) }
+    /// For the days of the small month that have something.
+    var marks: [Day: DayMarks] {
+        let shown = month.days, rows = dayRows(of: shownEvents, from: shown.lowerBound, count: month.weeks.count * 7, in: calendar)
+        return Dictionary(uniqueKeysWithValues: rows.filter { !$0.rows.isEmpty }.map { day in
+            let here = Set(day.rows.map(\.event.calendar?.id))
+            return (day.day, DayMarks(calendars: calendars.filter { here.contains($0.id) }, hasOwn: here.contains(nil), count: day.rows.count))
+        })
+    }
 
-    /// Nil when nothing is selected, or when the event is gone.
+    /// Whether Tug hasn't read yet what shows. A day without events isn't free then: nobody knows.
+    var isWaiting: Bool {
+        guard access == .full else { return false }
+        guard let read = found?.days else { return true }
+        let shown = month.days, last = max(shown.upperBound, chosenDay.adding(Self.length - 1))
+        return shown.lowerBound < read.lowerBound || last > read.upperBound
+    }
+
+    /// Nil when nothing is selected, or when the event is gone. A hidden one is still there.
     var selected: CalendarEvent? {
         guard case .event(let id, _) = selection else { return nil }
-        return events.first { $0.id == id }
+        return (macEvents + ownEvents.map(CalendarEvent.init)).first { $0.id == id }
+    }
+
+    private var macEvents: [CalendarEvent] { found?.events ?? [] }
+
+    private var shownEvents: [CalendarEvent] {
+        let hidden = Set(calendars.filter(isHidden).map(\.id))
+        return macEvents.filter { event in !hidden.contains { $0 == event.calendar?.id } } + (hidesOwn ? [] : ownEvents.map(CalendarEvent.init))
     }
 
     // MARK: Days
@@ -69,6 +125,7 @@ public final class CalendarStore {
         let isToday = chosenDay == today
         today = Day(now(), in: calendar)
         if isToday { chosenDay = today }
+        readAgain()
     }
 
     /// The window closed. The next one starts with today, and with nothing selected.
@@ -77,9 +134,93 @@ public final class CalendarStore {
         selection = nil
     }
 
+    // MARK: The Calendar app
+
+    /// The window calls `read` when it opens, and again whenever this changes.
+    var readTrigger: Trigger { Trigger(days: daysToRead, round: round) }
+
+    /// Whole months, and more than shows. So going through the days and the months has no gaps.
+    private var daysToRead: ClosedRange<Day> {
+        let first = chosenDay.adding(1 - chosenDay.day)
+        return first.adding(-2, .month)...first.adding(4, .month).adding(-1)
+    }
+
+    /// What shows stays until the answer is there.
+    func read() async {
+        let days = daysToRead, range = days.lowerBound.start(in: calendar)..<days.upperBound.adding(1).start(in: calendar)
+        guard look() else { return }
+        let reading = await mac.read(range)
+        guard !Task.isCancelled, look(), let reading else { return }
+
+        var known: Set<CalendarEvent.ID> = []
+        found = Found(
+            days: days,
+            calendars: reading.calendars.sorted { $0.comesBefore($1) },
+            events: reading.events.map(CalendarEvent.init).filter { known.insert($0.id).inserted }
+        )
+        follow(reading.events)
+    }
+
+    /// An event that moves has another start, and so another ID here. It stays selected.
+    private func follow(_ events: [MacEvent]) {
+        guard selected == nil, case .event(.mac(let id, _, let home), _) = selection else { return }
+        guard let event = events.first(where: { $0.id == id && $0.calendar.id == home && !$0.repeats }) else { return }
+        selection = .event(CalendarEvent(event).id, on: event.time.days(in: calendar).lowerBound)
+    }
+
+    /// Until the window closes. macOS says when something changes, but not what.
+    func followChanges(after wait: @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) }) async {
+        // The window can have been closed for days.
+        timeChanged()
+        for await _ in mac.changes() {
+            await wait(Self.timeToCollect)
+            if !Task.isCancelled { readAgain() }
+        }
+    }
+
+    /// Only this makes macOS ask the person.
+    func requestAccess() async {
+        await mac.requestAccess()
+        readAgain()
+    }
+
+    /// The access can be another one, because System Settings was in front.
+    func cameToFront() { readAgain() }
+
+    /// Also asks the accounts for what is new.
+    public func refresh() {
+        readAgain()
+        Task { await mac.sync() }
+    }
+
+    private func readAgain() {
+        if look() { round += 1 }
+    }
+
+    /// Whether Tug may read, without asking the person. If not, nothing of the Calendar app shows any more.
+    private func look() -> Bool {
+        access = mac.access
+        if access != .full { found = nil }
+        return access == .full
+    }
+
+    // MARK: Hidden calendars
+
+    /// By account, and then by name.
+    var calendars: [MacCalendarInfo] { found?.calendars ?? [] }
+
+    /// Whether the events that are only in Tug are hidden.
+    var hidesOwn: Bool {
+        get { choices.hidesOwn }
+        set { choices.hidesOwn = newValue }
+    }
+
+    func isHidden(_ calendar: MacCalendarInfo) -> Bool { choices.hides(calendar, among: calendars) }
+    func hide(_ isHidden: Bool, _ calendar: MacCalendarInfo) { choices.hide(isHidden, calendar, among: calendars) }
+
     // MARK: Events that are only in Tug
 
-    /// Adds an event, or changes the one with its ID. The window goes to it.
+    /// Adds an event, or changes the one with its ID. The window goes to it, so it can't stay hidden.
     func save(_ event: OwnEvent) {
         if let index = ownEvents.firstIndex(where: { $0.id == event.id }) {
             ownEvents[index] = event
@@ -87,6 +228,7 @@ public final class CalendarStore {
             ownEvents.append(event)
         }
         saveEvents()
+        hidesOwn = false
         chosenDay = event.time.days(in: calendar).lowerBound
         selection = .event(.own(event.id), on: chosenDay)
     }

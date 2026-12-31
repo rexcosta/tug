@@ -28,7 +28,3 @@ extension OwnEvent: Codable {
         try time.encode(to: encoder)
     }
 }
-
-extension CalendarEvent {
-    init(_ event: OwnEvent) { self.init(id: .own(event.id), title: event.title, time: event.time, place: nil, notes: event.notes) }
-}

@@ -25,6 +25,7 @@ func event(_ title: String = "Renew the domain", _ time: EventTime) -> CalendarE
 
 /// It is 14 January 2027, 14:20 in Lisbon.
 @MainActor final class CalendarSetup {
+    let mac = FakeMacCalendar()
     let storage = MemoryStorage()
     var now = at("2027-01-14T14:20:00Z")
     /// That of the Mac.
@@ -32,7 +33,14 @@ func event(_ title: String = "Renew the domain", _ time: EventTime) -> CalendarE
 
     /// As after a start of Tug.
     func makeStore() -> CalendarStore {
-        CalendarStore(storage: storage, now: { self.now }, calendar: { self.calendar })
+        CalendarStore(mac: mac, storage: storage, now: { self.now }, calendar: { self.calendar })
+    }
+
+    /// One that has read what the window shows.
+    func openStore() async -> CalendarStore {
+        let store = makeStore()
+        await store.read()
+        return store
     }
 }
 

@@ -4,6 +4,9 @@ import Foundation
 struct MonthGrid: Equatable {
     let weeks: [[Day]]
 
+    /// Also those of the months next to it.
+    var days: ClosedRange<Day> { weeks[0][0]...weeks[weeks.count - 1][6] }
+
     /// The weeks start on the first weekday of the calendar.
     init(around day: Day, in calendar: Calendar) {
         let first = day.adding(1 - day.day), last = first.adding(1, .month).adding(-1)
