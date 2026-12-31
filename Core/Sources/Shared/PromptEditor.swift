@@ -51,6 +51,7 @@ public struct PromptEditor: NSViewRepresentable {
         textView.textContainerInset = NSSize(width: 4, height: 6)
         textView.string = text
         textView.delegate = context.coordinator
+        context.coordinator.textView = textView
         inserter.textView = textView
         if focusOnAppear {
             // SwiftUI puts the view in its window after this returns.
@@ -63,7 +64,11 @@ public struct PromptEditor: NSViewRepresentable {
         context.coordinator.text = $text
         guard let textView = scrollView.documentView as? NSTextView else { return }
         // Setting the same text again would move the cursor to the end.
-        if textView.string != text { textView.string = text }
+        if textView.string != text {
+            textView.string = text
+            // An undo would look in the new text for what was typed before, and take away something else, or throw an exception.
+            textView.undoManager?.removeAllActions()
+        }
         inserter.textView = textView
     }
 
@@ -72,14 +77,25 @@ public struct PromptEditor: NSViewRepresentable {
     @MainActor
     public final class Coordinator: NSObject, NSTextViewDelegate {
         var text: Binding<String>
+        weak var textView: NSTextView?
 
         init(text: Binding<String>) {
             self.text = text
+            super.init()
+            for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
+                NotificationCenter.default.addObserver(self, selector: #selector(didUndo), name: name, object: nil)
+            }
         }
 
         public func textDidChange(_ notification: Notification) {
             guard let textView = notification.object as? NSTextView else { return }
             text.wrappedValue = textView.string
+        }
+
+        /// With the newer layout manager of macOS, TextKit 2, a text view doesn't say that an undo or a redo changed its text.
+        @objc private func didUndo(_ notification: Notification) {
+            guard let textView, let manager = textView.undoManager, manager === notification.object as? UndoManager else { return }
+            if text.wrappedValue != textView.string { text.wrappedValue = textView.string }
         }
     }
 }
