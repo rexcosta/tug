@@ -24,7 +24,12 @@ public final class FolderStorage: Storage {
         func changes(_ path: String) -> Bool { path == self.path || data == nil && path.hasPrefix(self.path + "/") }
     }
 
-    @ObservationIgnored private let folder: VersionedFolder
+    @ObservationIgnored private var folder: VersionedFolder
+    /// Opens the folder once more. Fails when another one is in its place.
+    @ObservationIgnored private let reopen: @MainActor () async throws -> VersionedFolder
+    /// Whether the folder was gone, such as with its disk. An open one doesn't work again when it is back.
+    @ObservationIgnored private var isLost = false
+    @ObservationIgnored private var search: Task<VersionedFolder, any Error>?
     @ObservationIgnored package var retryDelay: Duration = .seconds(30)
     @ObservationIgnored private var contents: Contents
     /// What the disk doesn't have yet, the oldest first.
@@ -34,9 +39,8 @@ public final class FolderStorage: Storage {
     @ObservationIgnored private var saving: Task<Void, Never>?
     @ObservationIgnored private var retry: Task<Void, Never>?
 
-    init(_ folder: VersionedFolder, _ contents: Contents) {
-        self.folder = folder
-        self.contents = contents
+    init(_ folder: VersionedFolder, _ contents: Contents, reopen: @escaping @MainActor () async throws -> VersionedFolder) {
+        (self.folder, self.contents, self.reopen) = (folder, contents, reopen)
     }
 
     // MARK: Storage
@@ -80,11 +84,12 @@ public final class FolderStorage: Storage {
         await settle()
         if let problem, isHeldUp(path) { throw StorageError(errorDescription: problem) }
         do {
+            try await findAgain()
             let size = try await folder.copy(file, to: path, largeOver: Self.large)
             contents.files.insert(path)
             contents.places[path] = try? await folder.url(of: path)
             return size
-        } catch { throw StorageError(errorDescription: error.text) }
+        } catch { throw StorageError(errorDescription: reason(error)) }
     }
 
     public func url(of path: String) -> URL { contents.places[path] ?? folder.url.appending(path: path, directoryHint: .notDirectory) }
@@ -166,10 +171,31 @@ public final class FolderStorage: Storage {
 
     /// Nil when it worked. Otherwise the reason.
     private func perform(_ step: Step) async -> String? {
-        do throws(VersionedFolder.Problem) {
+        do {
+            try await findAgain()
             if let data = step.data { try await folder.write(data, to: step.path) } else { try await folder.remove(step.path) }
             return nil
-        } catch { return error.text }
+        } catch { return reason(error) }
+    }
+
+    private func findAgain() async throws {
+        guard isLost else { return }
+        // A copy and a change can both need it at the same time.
+        let search = search ?? Task { [folder, reopen] in
+            // The old one still holds the lock of the older versions.
+            await folder.close()
+            return try await reopen()
+        }
+        self.search = search
+        defer { self.search = nil }
+        folder = try await search.value
+        isLost = false
+    }
+
+    private func reason(_ error: any Error) -> String {
+        guard let problem = error as? VersionedFolder.Problem else { return error.localizedDescription }
+        if problem == .notFound { isLost = true }
+        return problem.text
     }
 
     private func saveLater() {

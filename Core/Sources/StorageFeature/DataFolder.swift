@@ -54,6 +54,8 @@ public final class DataFolder {
 
     package private(set) var problem: Problem?
     package private(set) var question: Question?
+    /// With `.notFound`: whether Tug has older versions of the data, and a disk to put them on.
+    private(set) var canPutBack = false
     private(set) var isOpening = false
     /// While the data is copied to its new place, which can take a while.
     private(set) var isMoving = false
@@ -129,7 +131,7 @@ public final class DataFolder {
 
     private func opening(_ tried: (place: URL, isSure: Bool)?, _ body: () async throws -> FolderStorage?) async -> FolderStorage? {
         guard !isOpening else { return nil }
-        (isOpening, self.tried) = (true, tried)
+        (isOpening, canPutBack, self.tried) = (true, false, tried)
         defer { (isOpening, isMoving) = (false, false) }
         do {
             let storage = try await body()
@@ -141,7 +143,54 @@ public final class DataFolder {
             return nil
         } catch {
             (problem, question) = (Problem(error), nil)
+            if problem == .notFound, tried == nil, let known = remembered {
+                let history = history(of: known.id)
+                canPutBack = await (try? onDisk { [keepsHistory] in
+                    keepsHistory && FolderMove.isFolder(history) && FolderMove.isFolder(known.place.deletingLastPathComponent())
+                }) ?? false
+            }
             return nil
+        }
+    }
+
+    /// Makes the folder anew from its newest version, when it is gone. The large files aren't in there.
+    public func putBack() async -> FolderStorage? {
+        guard let known = remembered else { return nil }
+        return await opening(nil) {
+            let data = known.place.appending(path: "Data", directoryHint: .isDirectory)
+            // It can be there again by now.
+            if try await onDisk({ try FolderMove.names(in: data).isEmpty }) { try await putBack(known, to: data) }
+            return try await openKnown()
+        }
+    }
+
+    private func putBack(_ known: Remembered, to data: URL) async throws {
+        // Under another name until it is complete: a later start takes any `Data` for the whole.
+        let new = known.place.appending(path: FolderMove.unfinished("Data"), directoryHint: .isDirectory)
+        let remove: @Sendable () throws -> Void = { if try FolderMove.isThere(new) { try FileManager.default.removeItem(at: new) } }
+        try await onDisk(remove)
+        do {
+            let folder = try await VersionedFolder.create(new, settings: settings(for: known.place, id: known.id))
+            do {
+                // When someone emptied the folder while Tug was open, the newest version is empty too.
+                var isBack = false
+                for version in try await folder.versions() where !isBack {
+                    try await folder.goBack(to: version)
+                    isBack = try await onDisk { try Marker.id(in: new) } == known.id
+                }
+                await folder.close()
+                guard isBack else { throw Problem.failed("The older versions have no data of Tug.") }
+            } catch {
+                await folder.close()
+                throw error
+            }
+            try await onDisk {
+                try FolderMove.removeEmpty(data)
+                try FileManager.default.moveItem(at: new, to: data)
+            }
+        } catch {
+            try? await onDisk(remove)
+            throw error is FolderMove.Taken ? TakenPlace(place: known.place) : error
         }
     }
 
@@ -250,7 +299,11 @@ public final class DataFolder {
             }
         }
         try await oldNotes.move(to: folder)
-        let storage = FolderStorage(folder, try await FolderStorage.Contents(of: folder))
+        let storage = FolderStorage(folder, try await FolderStorage.Contents(of: folder)) {
+            // Something else can be in its place.
+            guard try await onDisk({ try Marker.id(in: data) }) == id else { throw VersionedFolder.Problem.notFound }
+            return try await VersionedFolder.open(data, settings: settings)
+        }
         await oldPreferences?.move(to: storage)
         return storage
     }
@@ -269,10 +322,11 @@ public final class DataFolder {
         } catch { return false }
     }
 
+    private func history(of id: UUID) -> URL { home.appending(path: "History/\(id.uuidString).git", directoryHint: .isDirectory) }
+
     /// Without an ID, there are no older versions.
     private func settings(for place: URL, id: UUID?) -> VersionedFolder.Settings {
-        let history = id.map { home.appending(path: "History/\($0.uuidString).git", directoryHint: .isDirectory) }
-        var settings = VersionedFolder.Settings(history: keepsHistory ? history : nil, author: "Tug") { VersionTitle.text($0, $1) }
+        var settings = VersionedFolder.Settings(history: keepsHistory ? id.map(history) : nil, author: "Tug") { VersionTitle.text($0, $1) }
         settings.largeFiles = place.appending(path: "Large Files", directoryHint: .isDirectory)
         settings.trash = mover.trash
         return settings

@@ -168,7 +168,7 @@ struct FolderMove: Sendable {
     }
 
     /// Fails when there is something in it, also something that came a moment ago.
-    private static func removeEmpty(_ folder: URL) throws {
+    static func removeEmpty(_ folder: URL) throws {
         guard try isThere(folder) else { return }
         guard try !isLink(folder), try isEmpty(folder) else { throw Taken() }
         for name in try FileManager.default.contentsOfDirectory(atPath: folder.path) where !counts(name, in: folder) {

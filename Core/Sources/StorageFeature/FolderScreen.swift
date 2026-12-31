@@ -3,7 +3,7 @@ import Foundation
 /// What the windows say while Tug's folder isn't open, and what the person can do about it.
 struct FolderScreen: Equatable {
     enum Button: Hashable {
-        case choose, useUsual, useData(URL), startEmpty(URL), openSettings, tryAgain
+        case choose, useUsual, useData(URL), startEmpty(URL), putBack, openSettings, tryAgain
 
         var title: String {
             switch self {
@@ -11,6 +11,7 @@ struct FolderScreen: Equatable {
             case .useUsual: "Use This Folder"
             case .useData: "Use This Data"
             case .startEmpty: "Start Empty"
+            case .putBack: "Put It Back"
             case .openSettings: "Open System Settings"
             case .tryAgain: "Try Again"
             }
@@ -25,11 +26,14 @@ struct FolderScreen: Equatable {
 
     /// Nil while Tug opens the folder, and when it is open.
     @MainActor init?(of folder: DataFolder) {
-        self.init(folder.problem, folder.question, usual: folder.usual, home: folder.home, at: folder.tried?.place ?? folder.place ?? folder.home)
+        self.init(
+            folder.problem, folder.question, usual: folder.usual, home: folder.home, at: folder.tried?.place ?? folder.place ?? folder.home,
+            canPutBack: folder.canPutBack
+        )
     }
 
     /// `place`: the folder that couldn't be opened.
-    init?(_ problem: DataFolder.Problem?, _ question: DataFolder.Question?, usual: URL?, home: URL, at place: URL) {
+    init?(_ problem: DataFolder.Problem?, _ question: DataFolder.Question?, usual: URL?, home: URL, at place: URL, canPutBack: Bool = false) {
         func name(_ url: URL) -> String { (url.path as NSString).abbreviatingWithTildeInPath }
         // With `-dataFolder`, the folder is the one from the launch.
         func ifAsking(_ buttons: [Button]) -> [Button] { usual == nil ? buttons.filter { $0 != .choose } : buttons }
@@ -42,8 +46,9 @@ struct FolderScreen: Equatable {
             (title, buttons) = ("Your Data Needs a Newer Tug", ifAsking([.choose]))
             text = "A newer version of Tug has changed it. This one leaves it as it is."
         case (.notFound, _):
-            (title, buttons) = ("Tug Can’t Find Your Data", ifAsking([.choose, .tryAgain]))
+            (title, buttons) = ("Tug Can’t Find Your Data", ifAsking((canPutBack ? [.putBack] : []) + [.choose, .tryAgain]))
             text = "It isn’t in \(name(place)). The folder was moved or deleted, or its disk isn’t connected."
+                + (canPutBack ? "\n\nTug can put back the newest version that it kept. Attachments over 10 MB are only there again when you put “Large Files” back yourself, such as from the Trash." : "")
         case (.noAccess, _):
             (title, buttons) = ("Tug Can’t Use Your Folder", ifAsking([.openSettings, .choose, .tryAgain]))
             text = "macOS doesn’t let Tug use \(name(place))."

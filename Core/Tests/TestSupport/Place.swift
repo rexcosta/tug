@@ -74,10 +74,13 @@ import StorageFeature
     public var id: String? { text("Data/tug.json")?.firstMatch(of: /"id" ?: ?"([0-9A-F-]{36})"/).map { String($0.1) } }
 
     /// Asks the history of the folder with the real git, and gives what it prints.
-    public func git(_ arguments: String...) throws -> String {
+    public func git(_ arguments: String...) throws -> String { try git(in: history.appending(path: "\(id ?? "").git"), arguments) }
+    public func git(in repository: URL, _ arguments: String...) throws -> String { try git(in: repository, arguments) }
+
+    private func git(in repository: URL, _ arguments: [String]) throws -> String {
         let git = Process(), output = Pipe()
         git.executableURL = URL(filePath: "/usr/bin/git")
-        git.arguments = ["--git-dir=\(history.appending(path: "\(id ?? "").git").path)"] + arguments
+        git.arguments = ["--git-dir=\(repository.path)"] + arguments
         (git.standardOutput, git.standardError) = (output, FileHandle.nullDevice)
         try git.run()
         let data = try output.fileHandleForReading.readToEnd() ?? Data()
