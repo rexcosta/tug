@@ -325,6 +325,8 @@ private func look(_ number: Int, safariMemory: UInt64 = 300 * MB, others: [Progr
         #expect(setup.computer.count("docker") == 2)
         store.isVisible = false
         await until { setup.pauses.lengths.isEmpty }
+        // No pause goes on, so nothing asks again.
+        #expect(setup.pauses.lengths.isEmpty)
         // What it knew stays while the window is hidden, and goes when the window closes.
         #expect(setup.computer.count("docker") == 2 && store.docker == .running([]))
         store.closed()
@@ -380,14 +382,18 @@ private func look(_ number: Int, safariMemory: UInt64 = 300 * MB, others: [Progr
         await until { setup.computer.count("reading") == 3 }
         for _ in 0..<20 { await Task.yield() }
         #expect(setup.computer.count("docker") == 1)
+        // The clock moves only when the answer is there: the second that an answer is new enough counts from its arrival.
         setup.clock.now += 3
+        setup.computer.docker = .running([apiContainer])
         store.cameToFront()
-        await until { setup.computer.count("docker") == 2 }
+        await until { store.docker == .running([apiContainer]) }
+        #expect(setup.computer.count("docker") == 2)
         setup.clock.now += 3
+        setup.computer.docker = .running([])
         store.refresh()
         #expect(store.isReading)
         await until { !store.isReading }
-        #expect(setup.computer.count("docker") == 3)
+        #expect(setup.computer.count("docker") == 3 && store.docker == .running([]))
         store.closed()
     }
 
