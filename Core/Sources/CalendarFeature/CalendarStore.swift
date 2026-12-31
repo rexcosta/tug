@@ -37,6 +37,10 @@ public final class CalendarStore {
     private(set) var chosenDay: Day
     /// What the right side shows.
     var selection: Selection?
+    /// What the sheet shows, while it is open.
+    var editing: EventDraft?
+    /// The one that the person is asked about before it goes.
+    var deleting: OwnEvent?
     /// That of the Mac, but always Gregorian.
     private(set) var calendar: Calendar
 
@@ -134,7 +138,7 @@ public final class CalendarStore {
     /// The window closed. The next one starts with today, and with nothing selected.
     func leave() {
         goToToday()
-        selection = nil
+        (selection, editing, deleting) = (nil, nil, nil)
     }
 
     // MARK: The Calendar app
@@ -225,6 +229,13 @@ public final class CalendarStore {
     func hide(_ isHidden: Bool, _ calendar: MacCalendarInfo) { choices.hide(isHidden, calendar, among: calendars) }
 
     // MARK: Events that are only in Tug
+
+    /// On the chosen day.
+    func newEvent() { editing = EventDraft(on: chosenDay, now: now(), in: calendar) }
+    func edit(_ event: OwnEvent) { editing = EventDraft(event, in: calendar) }
+
+    /// Nil for one of the Calendar app.
+    func own(_ event: CalendarEvent) -> OwnEvent? { ownEvents.first { .own($0.id) == event.id } }
 
     /// Adds an event, or changes the one with its ID. The window goes to it, so it can't stay hidden.
     func save(_ event: OwnEvent) {

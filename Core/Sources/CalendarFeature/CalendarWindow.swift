@@ -18,6 +18,8 @@ public struct CalendarWindow: View {
     public init(calendar: CalendarStore) { self.calendar = calendar }
 
     public var body: some View {
+        @Bindable var calendar = calendar
+
         NavigationSplitView {
             VStack(spacing: 0) {
                 MonthView()
@@ -40,6 +42,14 @@ public struct CalendarWindow: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in calendar.cameToFront() }
         .onReceive(Self.timeNotices) { _ in calendar.timeChanged() }
         .onDisappear { calendar.leave() }
+        .sheet(item: $calendar.editing) { EventSheet(draft: $0) }
+        .confirmationDialog(
+            "Delete “\(calendar.deleting?.title ?? "")”?",
+            isPresented: Binding(get: { calendar.deleting != nil }, set: { if !$0 { calendar.deleting = nil } }), presenting: calendar.deleting
+        ) { event in
+            Button("Delete", role: .destructive) { calendar.delete(event.id) }
+            Button("Cancel", role: .cancel) {}
+        }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { isChoosing = true } label: {
@@ -49,8 +59,12 @@ public struct CalendarWindow: View {
                 .help("Choose which calendars show")
                 .popover(isPresented: $isChoosing, arrowEdge: .bottom) { CalendarChooser(calendar: calendar) }
             }
+            ToolbarItem(placement: .primaryAction) {
+                Button { calendar.newEvent() } label: { Label("New Event", systemImage: "plus") }
+                    .help("New event on the chosen day, only in Tug")
+            }
         }
-        // Last, so that all of the window has it.
+        // Last, so that the sheet has it too.
         .environment(calendar)
     }
 }

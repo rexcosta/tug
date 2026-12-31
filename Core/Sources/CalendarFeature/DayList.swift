@@ -37,6 +37,7 @@ struct DayList: View {
 }
 
 private struct EventRow: View {
+    @Environment(CalendarStore.self) private var calendar
     let row: DayRow
     let text: EventText
 
@@ -67,5 +68,6 @@ private struct EventRow: View {
         .padding(.vertical, 2)
         .help(row.event.title)
         .accessibilityElement(children: .combine)
+        .contextMenu { if let own = calendar.own(row.event) { OwnEventButtons(event: own, calendar: calendar) } }
     }
 }

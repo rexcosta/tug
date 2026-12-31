@@ -53,6 +53,17 @@ struct Day: Hashable, Comparable, Codable, Sendable {
         calendar.startOfDay(for: calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12)) ?? .distantPast)
     }
 
+    /// Such as 10:00, whatever the clocks do that day.
+    func at(_ hour: Int, in calendar: Calendar) -> Date {
+        let start = start(in: calendar)
+        return calendar.date(bySettingHour: hour, minute: 0, second: 0, of: start) ?? start
+    }
+
+    /// Below zero when the other one is earlier.
+    func days(until other: Day) -> Int {
+        Calendar.utc.dateComponents([.day], from: start(in: .utc), to: other.start(in: .utc)).day ?? 0
+    }
+
     /// A month after 31 January is 28 February.
     func adding(_ amount: Int, _ unit: Calendar.Component = .day) -> Day {
         let start = start(in: .utc)

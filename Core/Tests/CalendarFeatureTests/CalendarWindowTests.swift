@@ -124,6 +124,35 @@ private struct Host: View {
         #expect(press("Only in Tug", in: window) && store.hidesOwn && store.hidesSomething)
     }
 
+    @Test func deletingAsksFirst() async throws {
+        let store = await setup.openStore(), dentist = OwnEvent(id: UUID(), title: "Dentist", notes: "", time: days("2027-01-14"))
+        store.save(dentist)
+        let page = TestSupport.draw(EventPage().environment(store))
+        #expect(press("Delete…", in: page) && store.deleting == dentist && store.list == ["2027-01-14 Dentist"])
+        #expect(press("Edit…", in: page) && store.editing == EventDraft(dentist, in: calendar()))
+    }
+
+    /// Tug never changes those.
+    @Test func anEventOfCalendarHasNoButtons() async throws {
+        setup.mac.events = [standup]
+        let store = await setup.openStore()
+        store.selection = .event(try #require(store.days.first?.rows.first).event.id, on: day("2027-01-14"))
+        let page = TestSupport.draw(EventPage().environment(store))
+        #expect(spoken(in: page).contains("Team standup") && !press("Edit…", in: page) && !press("Delete…", in: page))
+    }
+
+    @Test func theSheetNeedsOnlyTheStore() async throws {
+        let store = await setup.openStore()
+        store.choose(day("2027-01-20"))
+        store.newEvent()
+        let sheet = TestSupport.draw(EventSheet(draft: try #require(store.editing)).environment(store))
+        #expect(press("Cancel", in: sheet) && store.list == ["2027-01-20"])
+        #expect(press("Create", in: sheet) && store.list == ["2027-01-20 New Event"] && store.selected?.title == "New Event")
+
+        let changing = TestSupport.draw(EventSheet(draft: EventDraft(try #require(store.selected.flatMap(store.own)), in: calendar())).environment(store))
+        #expect(!press("Create", in: changing) && press("Save", in: changing) && store.list == ["2027-01-20 New Event"])
+    }
+
     /// macOS saves the size and the place of a window under its ID.
     @Test func itsIDStays() { #expect(CalendarWindow.id == "calendar") }
 }

@@ -34,6 +34,13 @@ import TestSupport
         #expect(store.selected?.title == "Dentist" && store.today == day("2027-01-14"))
     }
 
+    /// So that a reminder a month later can come for something that is over already.
+    @Test func aPastDayIsFine() {
+        let store = store()
+        store.save(OwnEvent(id: UUID(), title: "Dentist", notes: "", time: days("2027-01-07")))
+        #expect(store.chosenDay == day("2027-01-07") && store.selected?.title == "Dentist" && store.list == ["2027-01-07 Dentist"])
+    }
+
     @Test func monthsKeepTheDay() {
         let store = store()
         store.choose(day("2027-01-31"))
@@ -75,9 +82,11 @@ import TestSupport
     }
 
     @Test func closingForgetsTheSelection() {
-        let store = store()
-        store.save(OwnEvent(id: UUID(), title: "Dentist", notes: "", time: days("2027-01-20")))
+        let store = store(), dentist = OwnEvent(id: UUID(), title: "Dentist", notes: "", time: days("2027-01-20"))
+        store.save(dentist)
+        store.edit(dentist)
+        store.deleting = dentist
         store.leave()
-        #expect(store.chosenDay == day("2027-01-14") && store.selection == nil)
+        #expect(store.chosenDay == day("2027-01-14") && store.selection == nil && store.editing == nil && store.deleting == nil)
     }
 }

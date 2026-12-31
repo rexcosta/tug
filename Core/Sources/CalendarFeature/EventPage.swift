@@ -10,6 +10,9 @@ struct EventPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     header(of: event)
+                    if let own = calendar.own(event) {
+                        HStack(spacing: 10) { OwnEventButtons(event: own, calendar: calendar) }.controlSize(.large)
+                    }
                     if !event.notes.isEmpty { notes(of: event) }
                 }
                 .padding(24)
