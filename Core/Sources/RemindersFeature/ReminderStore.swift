@@ -100,7 +100,7 @@ public final class ReminderStore: EventReminding {
     var today: [Reminder] { unread + waiting.filter(isToday) }
 
     // These two go by the last check as well. With the time of now, a reminder would be in no part of `today` between midnight and that check.
-    func hasGoneOff(_ reminder: Reminder) -> Bool { reminder.isDue(at: checkedAt) }
+    public func hasGoneOff(_ reminder: Reminder) -> Bool { reminder.isDue(at: checkedAt) }
     func isToday(_ reminder: Reminder) -> Bool { Calendar.current.isDate(reminder.dueAt, inSameDayAs: checkedAt) }
 
     public func upcoming(for id: ReminderSubject.ID) -> Reminder? { upcoming.first { $0.subject.id == id } }

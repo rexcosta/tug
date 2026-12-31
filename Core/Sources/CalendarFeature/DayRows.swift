@@ -10,7 +10,11 @@ struct CalendarEvent: Identifiable, Hashable, Sendable {
         case mac(String, planned: Date, calendar: String)
     }
 
+    /// What Tug has of it. Of an event that it can't find, that is only what a reminder knows.
+    enum Source: Hashable, Sendable { case own(UUID), mac(MacEvent), reminder(ReminderSubject) }
+
     let id: ID
+    let source: Source
     var title: String
     var time: EventTime
     /// Nil for one that is only in Tug.
@@ -23,27 +27,27 @@ extension CalendarEvent {
     /// What an event has without a title, as in the Calendar app.
     static let noTitle = "New Event"
 
-    init(_ event: OwnEvent) { self.init(id: .own(event.id), title: event.title, time: event.time, place: nil, notes: event.notes) }
+    init(_ event: OwnEvent) {
+        self.init(id: .own(event.id), source: .own(event.id), title: event.title, time: event.time, place: nil, notes: event.notes)
+    }
 
     init(_ event: MacEvent) {
         self.init(
-            id: event.eventID, title: event.shownTitle, time: event.time, calendar: event.calendar,
+            id: event.eventID, source: .mac(event), title: event.shownTitle, time: event.time, calendar: event.calendar,
             place: event.place.flatMap { $0.isBlank ? nil : $0 }, notes: event.notes.isBlank ? "" : event.notes
         )
     }
-}
 
-extension CalendarEvent {
     /// What a reminder has of its event.
     init?(_ subject: ReminderSubject, in calendar: Calendar) {
         guard let event = subject.event else { return nil }
         if let own = event.own {
-            self.init(id: .own(own), title: subject.name, time: event.time, place: nil, notes: "")
+            self.init(id: .own(own), source: .reminder(subject), title: subject.name, time: event.time, place: nil, notes: "")
         } else if let mac = event.mac {
             let home = MacCalendarInfo(id: mac.calendar.id, name: mac.calendar.name, account: mac.calendar.account, color: .gray)
             self.init(
-                id: .mac(mac.id, planned: event.time.start(in: calendar), calendar: home.id), title: subject.name, time: event.time, calendar: home,
-                place: nil, notes: ""
+                id: .mac(mac.id, planned: event.time.start(in: calendar), calendar: home.id), source: .reminder(subject), title: subject.name,
+                time: event.time, calendar: home, place: nil, notes: ""
             )
         } else {
             return nil

@@ -21,8 +21,7 @@ struct CustomReminderSheet: View {
     init(reminders: ReminderStore, request: ReminderStore.Customizing) {
         self.reminders = reminders
         self.request = request
-        let old = reminders.all.first { $0.id == request.replacing }?.rule
-        _draft = State(initialValue: RuleDraft(old ?? ReminderRule(2, .days, .before)))
+        _draft = State(initialValue: reminders.all.first { $0.id == request.replacing }?.rule.map(RuleDraft.init) ?? .start)
     }
 
     private var subject: ReminderSubject { request.subject }
@@ -54,7 +53,7 @@ struct CustomReminderSheet: View {
                     Text(oneLine(title)).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
-            if request.hasRule { RuleFields(draft: $draft, date: date(of:)) } else { times }
+            if request.hasRule { RuleFields(draft: $draft) { date(of: $0).map(reminderTime) } } else { times }
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }

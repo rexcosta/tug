@@ -44,14 +44,4 @@ extension Reminder {
         if stoppedAt == nil, !isDue(at: now) { new.stoppedAt = now }
         return new
     }
-
-    /// When the person has changed the event in the sheet, which says when each of its reminders comes, or that its time is over.
-    func saved(with event: ReminderSubject, at now: Date, in calendar: Calendar) -> Reminder {
-        var new = self
-        new.subject = event
-        guard let rule, let time = event.event?.time, time != subject.event?.time else { return new }
-        new.dueAt = rule.date(for: time, in: calendar)
-        (new.isRead, new.isOffRule, new.stoppedAt) = (new.dueAt <= now, false, nil)
-        return new
-    }
 }

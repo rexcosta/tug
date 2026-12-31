@@ -25,6 +25,8 @@ public enum EventFate: Equatable, Sendable {
 @MainActor public protocol EventReminding: Reminding {
     /// The earliest first, with the history.
     var all: [Reminder] { get }
+    /// Whether it is part of the history.
+    func hasGoneOff(_ reminder: Reminder) -> Bool
     /// When a reminder with this rule comes. Nil when that is over.
     func date(of rule: ReminderRule, for time: EventTime) -> Date?
     /// With an entry, the reminders also take its place.

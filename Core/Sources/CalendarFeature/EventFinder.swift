@@ -2,6 +2,8 @@ import Foundation
 import Shared
 
 extension ReminderSubject {
+    init(_ event: OwnEvent) { self.init(event: Event(own: event.id, time: event.time), title: event.title) }
+
     /// What a reminder keeps of an event of the Calendar app. `all` has what else is in its week.
     init(_ event: MacEvent, among all: [MacEvent], in calendar: Calendar) {
         let home = event.calendar, first = event.firstDay(in: calendar), week = first.startOfWeek(in: calendar)

@@ -10,7 +10,7 @@ import TestSupport
     private let dentist = macEvent("Dentist", moments("2027-02-20T10:00:00Z", "2027-02-20T10:45:00Z"), place: "Main Street 12")
 
     private func subject(_ event: MacEvent) -> ReminderSubject { ReminderSubject(event, among: [event], in: calendar()) }
-    private func page(_ store: CalendarStore) -> [String] { spoken(in: draw(EventPage().environment(store))) }
+    private func page(_ store: CalendarStore) -> [String] { spoken(in: draw(EventPage(reminders: FakeReminders()).environment(store))) }
 
     @Test func itGoesToOneThatIsOnlyInTug() {
         let store = setup.makeStore(), own = OwnEvent(id: UUID(), title: "Renew the domain", notes: "", time: days("2027-01-25", "2027-01-26"))
@@ -107,7 +107,7 @@ import TestSupport
         let own = ReminderSubject(event: .init(own: UUID(), time: days("2027-01-20")), title: "Renew the domain")
         store.show(own)
         #expect(Set(page(store)).isSuperset(of: ["Renew the domain", "Wednesday 20 January, all day", "Only in Tug", "Tug can’t find this event."]))
-        #expect(!press("Edit…", in: draw(EventPage().environment(store))))
+        #expect(!press("Edit…", in: draw(EventPage(reminders: FakeReminders()).environment(store))))
     }
 
     /// Nothing of the Calendar app shows any more then.

@@ -4,6 +4,7 @@ import SwiftUI
 /// The selected event, or that there is none.
 struct EventPage: View {
     @Environment(CalendarStore.self) private var calendar
+    let reminders: any EventReminding
 
     var body: some View {
         if let event = calendar.selected ?? calendar.sought.flatMap({ CalendarEvent($0, in: calendar.calendar) }) {
@@ -14,6 +15,7 @@ struct EventPage: View {
                     if let own = calendar.own(event) {
                         HStack(spacing: 10) { OwnEventButtons(event: own, calendar: calendar) }.controlSize(.large)
                     }
+                    EventReminders(event: event, reminders: reminders)
                     if !event.notes.isEmpty { notes(of: event) }
                 }
                 .padding(24)

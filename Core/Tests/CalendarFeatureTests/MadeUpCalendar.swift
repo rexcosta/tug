@@ -5,7 +5,7 @@ import TestSupport
 
 /// One that is only in Tug.
 func event(_ title: String = "Renew the domain", _ time: EventTime) -> CalendarEvent {
-    CalendarEvent(id: .own(UUID()), title: title, time: time, place: nil, notes: "")
+    CalendarEvent(OwnEvent(id: UUID(), title: title, notes: "", time: time))
 }
 
 /// It is 14 January 2027, 14:20 in Lisbon.

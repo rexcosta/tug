@@ -1,4 +1,5 @@
 import AppKit
+import Shared
 import SwiftUI
 
 /// A small month, what comes from the chosen day on, and the selected event.
@@ -6,9 +7,13 @@ public struct CalendarWindow: View {
     public static let id = "calendar"
 
     let calendar: CalendarStore
+    let reminders: any EventReminding
     @State private var isChoosing = false
 
-    public init(calendar: CalendarStore) { self.calendar = calendar }
+    public init(calendar: CalendarStore, reminders: any EventReminding) {
+        self.calendar = calendar
+        self.reminders = reminders
+    }
 
     public var body: some View {
         @Bindable var calendar = calendar
@@ -19,11 +24,11 @@ public struct CalendarWindow: View {
                 Divider()
                 // Before the list, which can be of any height. With a fixed one, the text would make the window higher than the screen.
                 if let line = AccessLine(calendar.access) { AccessView(line: line).layoutPriority(1) }
-                DayList()
+                DayList(reminders: reminders)
             }
             .navigationSplitViewColumnWidth(min: 300, ideal: 340, max: 520)
         } detail: {
-            EventPage()
+            EventPage(reminders: reminders)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle("Calendar")
@@ -32,14 +37,17 @@ public struct CalendarWindow: View {
         .focusedSceneValue(calendar)
         .onAppear { calendar.lookAtTheDay() }
         .task(id: calendar.readTrigger) { await calendar.read() }
+        .onChange(of: followed) { calendar.lookAgain() }
         .onDisappear { calendar.leave() }
-        .sheet(item: $calendar.editing) { EventSheet(draft: $0) }
+        .sheet(item: $calendar.editing) { EventSheet(draft: $0, reminders: reminders) }
         .confirmationDialog(
             "Delete “\(calendar.deleting?.title ?? "")”?",
             isPresented: Binding(get: { calendar.deleting != nil }, set: { if !$0 { calendar.deleting = nil } }), presenting: calendar.deleting
         ) { event in
-            Button("Delete", role: .destructive) { calendar.delete(event.id) }
+            Button("Delete", role: .destructive) { Task { await calendar.delete(event, telling: reminders) } }
             Button("Cancel", role: .cancel) {}
+        } message: { event in
+            if let text = whatGoes(with: event, reminders) { Text(text) }
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -58,6 +66,9 @@ public struct CalendarWindow: View {
         // Last, so that the sheet has it too.
         .environment(calendar)
     }
+
+    /// The events of the Calendar app that have reminders. Tug looks for a new one at once.
+    private var followed: Set<ReminderSubject.ID> { Set(reminders.all.map(\.subject).filter { $0.event?.mac != nil }.map(\.id)) }
 }
 
 /// What the window says while Tug can't see the Calendar app. Nil with full access.

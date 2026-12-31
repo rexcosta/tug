@@ -233,6 +233,15 @@ public final class CalendarStore {
 
     // MARK: The event of a reminder
 
+    /// What a reminder of this event keeps of it.
+    func subject(of event: CalendarEvent) -> ReminderSubject {
+        switch event.source {
+        case .own(let id): ReminderSubject(event: .init(own: id, time: event.time), title: event.title)
+        case .mac(let mac): ReminderSubject(mac, among: found?.reading.events ?? [], in: calendar)
+        case .reminder(let subject): subject
+        }
+    }
+
     /// Goes to its day, and selects it. The window can still be closed.
     public func show(_ subject: ReminderSubject) {
         guard let event = subject.event else { return }
@@ -328,8 +337,26 @@ public final class CalendarStore {
     }
     func edit(_ event: OwnEvent) { editing = EventDraft(event, in: calendar) }
 
+    /// Those in the sheet, as they are once the event is saved.
+    func reminders(of draft: EventDraft, in reminders: any EventReminding) -> [EventDraft.ReminderRow] { draft.reminders(reminders.all, now: now()) }
+
     /// Nil for one of the Calendar app.
     func own(_ event: CalendarEvent) -> OwnEvent? { ownEvents.first { .own($0.id) == event.id } }
+
+    /// The reminders of the event move along with it.
+    func save(_ draft: EventDraft, telling reminders: any EventReminding) async {
+        let event = draft.event
+        save(event)
+        // The sheet has said which ones are over.
+        let rules = draft.rules.filter { reminders.date(of: $0, for: event.time) != nil }
+        await reminders.save(ReminderSubject(event), adding: rules, deleting: draft.gone)
+    }
+
+    /// With all of its reminders.
+    func delete(_ event: OwnEvent, telling reminders: any EventReminding) async {
+        delete(event.id)
+        await reminders.removeAll(of: [ReminderSubject.id(ofEvent: event.id)])
+    }
 
     /// Adds an event, or changes the one with its ID. The window goes to it, so it can't stay hidden.
     func save(_ event: OwnEvent) {

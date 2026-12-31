@@ -30,7 +30,33 @@ public struct ReminderTimes: View {
     }
 }
 
-/// The times a reminder of an event can have. Those that are over are off.
+/// The rules a reminder of an event can have.
+public struct RuleTimes: View {
+    let time: EventTime
+    let isOff: (ReminderRule) -> Bool
+    let choose: (ReminderRule) -> Void
+    /// For a rule of the person's own.
+    let customize: () -> Void
+
+    public init(
+        time: EventTime, isOff: @escaping (ReminderRule) -> Bool, choose: @escaping (ReminderRule) -> Void, customize: @escaping () -> Void
+    ) {
+        self.time = time
+        self.isOff = isOff
+        self.choose = choose
+        self.customize = customize
+    }
+
+    public var body: some View {
+        ForEach(ReminderRule.offered(for: time), id: \.self) { rule in
+            Button(rule.menuTitle(for: time)) { choose(rule) }.disabled(isOff(rule))
+        }
+        Divider()
+        Button("Custom…", action: customize)
+    }
+}
+
+/// Sets a reminder of an event at once. Times that are over are off.
 public struct EventReminderTimes: View {
     let reminders: any EventReminding
     let event: ReminderSubject
@@ -50,12 +76,9 @@ public struct EventReminderTimes: View {
 
     public var body: some View {
         if let time = event.event?.time {
-            ForEach(ReminderRule.offered(for: time), id: \.self) { rule in
-                Button(rule.menuTitle(for: time)) { Task { await reminders.add([rule], to: event, replacing: replacing) } }
-                    .disabled(reminders.date(of: rule, for: time) == nil)
-            }
-            Divider()
-            Button("Custom…") {
+            RuleTimes(time: time, isOff: { reminders.date(of: $0, for: time) == nil }) { rule in
+                Task { await reminders.add([rule], to: event, replacing: replacing) }
+            } customize: {
                 willCustomize()
                 reminders.customizeRule(for: event, replacing: replacing)
             }

@@ -31,6 +31,16 @@ import TestSupport
         #expect(text.when(time) == words)
     }
 
+    /// Such as of a reminder. "Was" can come before it.
+    @Test(arguments: [
+        ("2027-01-14T09:00:00Z", "Today at 09:00", "today at 09:00"), ("2027-01-15T09:00:00Z", "Tomorrow at 09:00", "tomorrow at 09:00"),
+        ("2027-02-14T09:00:00Z", "14 February at 09:00", "14 February at 09:00"),
+        ("2026-12-14T09:00:00Z", "14 December 2026 at 09:00", "14 December 2026 at 09:00"),
+    ])
+    func aMomentHasItsDay(moment: String, words: String, inSentence: String) {
+        #expect(text.moment(at(moment)) == words && text.moment(at(moment), inSentence: true) == inSentence)
+    }
+
     /// All rows give the time the room of the longest one. On this day, the clocks skip an hour.
     @Test(arguments: ["en_GB", "en_US"]) func theLongestTimeFits(language: String) {
         var lisbon = calendar()

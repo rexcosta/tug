@@ -3,7 +3,9 @@ import SwiftUI
 
 /// The rule of a reminder, while the person writes it.
 public struct RuleDraft: Equatable, Sendable {
-    static let amounts = 0...999
+    public static let amounts = 0...999
+    /// What the fields start with.
+    public static let start = RuleDraft(ReminderRule(2, .days, .before))
 
     public var amount: String
     public var unit: ReminderRule.Unit
@@ -18,12 +20,12 @@ public struct RuleDraft: Equatable, Sendable {
 /// "[2] [weeks] [before]", and when that is.
 public struct RuleFields: View {
     @Binding var draft: RuleDraft
-    /// When a reminder with this rule comes. Nil when that is over.
-    let date: (ReminderRule) -> Date?
+    /// When a reminder with this rule comes, in words. Nil when that is over.
+    let time: (ReminderRule) -> String?
 
-    public init(draft: Binding<RuleDraft>, date: @escaping (ReminderRule) -> Date?) {
+    public init(draft: Binding<RuleDraft>, time: @escaping (ReminderRule) -> String?) {
         _draft = draft
-        self.date = date
+        self.time = time
     }
 
     public var body: some View {
@@ -39,13 +41,13 @@ public struct RuleFields: View {
             }
             .labelsHidden()
             .fixedSize()
-            Text(line).font(.callout).foregroundStyle(.secondary)
+            Text(line).font(.callout).foregroundStyle(.secondary).fixedSize()
         }
     }
 
     private var line: String {
         guard let rule = draft.rule else { return "Enter a number from \(RuleDraft.amounts.lowerBound) to \(RuleDraft.amounts.upperBound)." }
-        return date(rule).map(reminderTime) ?? "That time is already over."
+        return time(rule) ?? "That time is already over."
     }
 }
 

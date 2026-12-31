@@ -4,6 +4,7 @@ import SwiftUI
 /// What is on the chosen day, and on the days after it that have something.
 struct DayList: View {
     @Environment(CalendarStore.self) private var calendar
+    let reminders: any EventReminding
 
     var body: some View {
         let text = calendar.text
@@ -19,7 +20,7 @@ struct DayList: View {
                 Section(text.header(of: day.day)) {
                     if day.rows.isEmpty, !calendar.isWaiting { ListNote("No events") }
                     ForEach(day.rows, id: \.event.id) { row in
-                        EventRow(row: row, text: text)
+                        EventRow(row: row, text: text, reminders: reminders)
                             .tag(CalendarStore.Selection.event(row.event.id, on: day.day))
                     }
                 }
@@ -41,8 +42,11 @@ private struct EventRow: View {
     @Environment(CalendarStore.self) private var calendar
     let row: DayRow
     let text: EventText
+    let reminders: any EventReminding
 
     var body: some View {
+        let subject = calendar.subject(of: row.event)
+
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             ZStack(alignment: .trailingFirstTextBaseline) {
                 // All rows are as wide as the longest time, which depends on the language of the Mac.
@@ -59,7 +63,11 @@ private struct EventRow: View {
             .fixedSize()
             EventMark(calendar: row.event.calendar, size: 9)
             VStack(alignment: .leading, spacing: 2) {
-                Text(oneLine(row.event.title)).lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(oneLine(row.event.title)).lineLimit(1)
+                    Spacer(minLength: 0)
+                    ReminderMark(reminders: reminders, id: subject.id)
+                }
                 Text([text.until(row), row.event.home].compactMap(\.self).joined(separator: ", "))
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -69,6 +77,12 @@ private struct EventRow: View {
         .padding(.vertical, 2)
         .help(row.event.title)
         .accessibilityElement(children: .combine)
-        .contextMenu { if let own = calendar.own(row.event) { OwnEventButtons(event: own, calendar: calendar) } }
+        .contextMenu {
+            Menu { EventReminderTimes(reminders: reminders, event: subject) } label: { Label("Remind Me", systemImage: "alarm") }
+            if let own = calendar.own(row.event) {
+                Divider()
+                OwnEventButtons(event: own, calendar: calendar)
+            }
+        }
     }
 }

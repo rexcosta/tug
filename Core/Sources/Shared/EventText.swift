@@ -38,6 +38,12 @@ public struct EventText {
         }
     }
 
+    /// "Today at 09:00", "14 February at 09:00", or in a sentence "today at 09:00"
+    public func moment(_ moment: Date, inSentence: Bool = false) -> String {
+        let day = Day(moment, in: calendar), name = name(of: day)
+        return "\((inSentence ? name?.lowercased() : name) ?? date(day)) at \(clock(moment))"
+    }
+
     /// "16:00"
     public func clock(_ moment: Date) -> String { moment.formatted(style.hour().minute()) }
 
