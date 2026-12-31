@@ -19,6 +19,8 @@ public final class FolderStorage: Storage {
     private struct Step {
         let path: String
         let data: Data?
+        /// The path of a file that has to be on the disk first.
+        var needs: String?
 
         /// Whether the file at a path is another one after this, or gone with the folder that it is in.
         func changes(_ path: String) -> Bool { path == self.path || data == nil && path.hasPrefix(self.path + "/") }
@@ -54,11 +56,13 @@ public final class FolderStorage: Storage {
         save()
     }
 
-    public func remove(_ path: String) {
+    public func remove(_ path: String) { remove(path, once: nil) }
+
+    private func remove(_ path: String, once other: String?) {
         let gone = contents.files.filter { $0 == path || $0.hasPrefix(path + "/") }
         contents.files.subtract(gone)
         for path in gone { (contents.data[path], contents.places[path]) = (nil, nil) }
-        waiting.append(Step(path: path, data: nil))
+        waiting.append(Step(path: path, data: nil, needs: other))
         save()
     }
 
@@ -69,7 +73,7 @@ public final class FolderStorage: Storage {
         let time = Date.now.formatted(style.year().month().day().time(includingFractionalSeconds: false)), name = path as NSString
         let other = "\(name.deletingPathExtension) (unreadable \(time)).\(name.pathExtension)"
         write(data, to: other)
-        remove(path)
+        remove(path, once: other)
         unreadable.append(other)
     }
 
@@ -107,7 +111,7 @@ public final class FolderStorage: Storage {
                 let step = waiting.removeFirst()
                 // Only the latest content counts. But what goes away has its own on the way to the Trash.
                 if step.data != nil, waiting.first(where: { $0.changes(step.path) })?.data != nil { continue }
-                if let reason = isHeldUp(step.path) ? problem : await perform(step) {
+                if let reason = isHeldUp(step) ? problem : await perform(step) {
                     problem = reason
                     failed.append(step)
                 } else {
@@ -119,6 +123,8 @@ public final class FolderStorage: Storage {
             if failed.isEmpty { problem = nil } else { saveLater() }
         }
     }
+
+    private func isHeldUp(_ step: Step) -> Bool { isHeldUp(step.path) || step.needs.map { other in failed.contains { $0.path == other } } == true }
 
     /// Whether something here couldn't be removed yet. When that goes, it would take a new file with it. For the disk, `X.png` and `x.png` are
     /// the same.

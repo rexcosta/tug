@@ -153,6 +153,31 @@ import TestSupport
 
     // MARK: When the disk doesn't take something
 
+    /// Otherwise the bar would name a file that isn't there, and the damaged one would be in the Trash.
+    @Test func whatCanNotBeSetAsideStays() async throws {
+        try write("{ not json", to: place.file("Data/actions.json"))
+        let storage = try await place.open()
+        // Nobody can write the new name, whatever second it has.
+        let style = Date.ISO8601FormatStyle(dateTimeSeparator: .space, timeSeparator: .omitted, timeZone: .current)
+        let inTheWay = (0...5).map { second in
+            let time = Date.now.addingTimeInterval(Double(second)).formatted(style.year().month().day().time(includingFractionalSeconds: false))
+            return place.file("Data/actions (unreadable \(time)).json")
+        }
+        for file in inTheWay {
+            try write("", to: file)
+            try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: file.path)
+        }
+        storage.setAside("actions.json")
+        #expect(await storage.finish() != nil)
+        #expect(place.text("Data/actions.json") == "{ not json")
+        for file in inTheWay {
+            try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: file.path)
+            try FileManager.default.removeItem(at: file)
+        }
+        #expect(await storage.finish() == nil)
+        #expect(place.text("Data/\(storage.unreadable[0])") == "{ not json" && place.text("Data/actions.json") == nil)
+    }
+
     @Test func whatCanNotBeSavedStaysInMemoryAndHoldsUpNothingElse() async throws {
         let storage = try await place.open()
         storage.write(Data("1".utf8), to: "Notes/a/note.json")
