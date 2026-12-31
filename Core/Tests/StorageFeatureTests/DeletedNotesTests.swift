@@ -41,8 +41,8 @@ import VersionedFolder
         let storage = try await storageWithADeletedNote()
         storage.write(Data("2".utf8), to: "reminders.json")
         let found = try await storage.deletedNotes(in: try await storage.versions()[1].id)
-        try await storage.bringBack(found.notes)
-        #expect(await storage.finish() == nil)
+        let missing = try await storage.bringBack(found.notes)
+        #expect(await storage.finish() == nil && missing.isEmpty)
         #expect(place.text("Data/reminders.json") == "2" && place.text("Data/" + file(gone)) == "gone")
         #expect(try String(contentsOf: storage.url(of: file(gone, "attachments/list.json")), encoding: .utf8) == "[1]")
         let large = storage.url(of: file(gone, "attachments/a.mov"))
@@ -52,7 +52,10 @@ import VersionedFolder
 
     @Test func lookingChangesNothing() async throws {
         let storage = try await storageWithADeletedNote(), versions = try await storage.versions()
-        let files = { try FileManager.default.subpathsOfDirectory(atPath: place.url.path).filter { !$0.hasPrefix("History") }.sorted() }
+        let files = {
+            let paths = try FileManager.default.subpathsOfDirectory(atPath: place.url.path).filter { !$0.hasPrefix("History") }
+            return Dictionary(uniqueKeysWithValues: paths.map { ($0, try? Data(contentsOf: place.file($0))) })
+        }
         let before = try files()
         let folder: URL
         do {
@@ -65,12 +68,30 @@ import VersionedFolder
         #expect(try await storage.versions() == versions)
     }
 
+    /// Someone deleted it in Finder, or the folder was put back without its large files.
+    @Test func theTextComesBackWithoutAnAttachmentThatIsGone() async throws {
+        let storage = try await storageWithADeletedNote()
+        for name in contents(of: place.file("Large Files")) { try FileManager.default.removeItem(at: place.file("Large Files/\(name)")) }
+        let found = try await storage.deletedNotes(in: try await storage.versions()[0].id)
+        #expect(try await storage.bringBack(found.notes) == ["a.mov"])
+        #expect(await storage.finish() == nil)
+        #expect(place.text("Data/" + file(gone)) == "gone" && place.text("Data/" + file(gone, "attachments/list.json")) == "[1]")
+    }
+
+    /// As after Tug was stopped while it looked: such a copy has everything that was ever deleted.
+    @Test func aCopyThatWasLeftBehindGoesWithTheOlderVersions() async throws {
+        let storage = try await storageWithADeletedNote()
+        let left = FileManager.default.temporaryDirectory.appending(path: DeletedNotes.folderName(for: storage.places) + "left")
+        try write("password", to: left.appending(path: "History.git/HEAD"))
+        try await storage.deleteOlderVersions()
+        #expect(!FileManager.default.fileExists(atPath: left.path))
+    }
+
     @Test func aNoteThatCanNotComeBackLeavesNothing() async throws {
         let storage = try await storageWithADeletedNote()
         let found = try await storage.deletedNotes(in: try await storage.versions()[0].id)
-        let last = try #require(found.notes[0].files[file(gone, "attachments/list.json")])
-        try FileManager.default.removeItem(at: last)
-        await #expect(throws: StorageError.self) { try await storage.bringBack(found.notes) }
+        try setRights(0, of: try #require(found.notes[0].files[file(gone, "attachments/list.json")]))
+        await #expect(throws: StorageError.self) { _ = try await storage.bringBack(found.notes) }
         #expect(await storage.finish() == nil)
         #expect(contents(of: place.file("Data/Notes")) == [stays.uuidString])
         #expect(storage.names(in: "Notes") == [stays.uuidString])

@@ -114,7 +114,7 @@ struct TugApp: App {
                         .tabItem { Label("Cleanup", systemImage: "internaldrive") }
                     DataSettings(
                         folder: delegate.start.folder, storage: features.storage, noteTitle: NoteStore.title(ofSaved:),
-                        showNotes: { features.notes.show(broughtBack: $0) }, quit: { NSApp.terminate(nil) }
+                        showNotes: { features.notes.show(broughtBack: $0) }, quit: { delegate.quit() }
                     )
                         .tabItem { Label("Data", systemImage: "folder") }
                 }

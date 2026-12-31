@@ -66,6 +66,8 @@ private final class Shown { var times = 0 }
         store.show(broughtBack: [back.id, there.id])
         #expect(Set(store.notes.map(\.id)) == [there.id, back.id] && store.selection == [back.id, there.id])
         #expect(store.search == "" && shown.times == 1)
+        store.show(broughtBack: [])
+        #expect(store.selection == [back.id, there.id] && shown.times == 1)
         store.setText("Back again", of: back.id)
         store.flush()
         #expect(try saved(back.id)?.text == "Back again")

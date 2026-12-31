@@ -54,14 +54,6 @@ import VersionedFolder
         #expect(DataSettings.backup(isInICloud: false) == "iCloud doesn’t save this folder. Make sure that you have another backup.")
     }
 
-    @Test func theTabShowsTheFolderAndTheVersions() async throws {
-        let folder = place.folder(), storage = try #require(await folder.open())
-        let older = OlderVersions(storage: storage)
-        await older.read()
-        let window = draw(DataSettings(folder: folder, older: older), size: NSSize(width: 560, height: 700))
-        #expect(window.contentView?.fittingSize.width ?? 0 > 0)
-    }
-
     @Test(arguments: [true, false]) func goBackAsksAndThenQuits(isSure: Bool) async throws {
         let folder = place.folder(), storage = try #require(await folder.open()), older = OlderVersions(storage: storage)
         for text in ["1", "2"] {
@@ -74,10 +66,24 @@ import VersionedFolder
         #expect(older.chosen == nil)
         older.selection = version.id
         var asked: [DataSettings.Question] = [], quits = 0
-        let view = DataSettings(folder: folder, older: older, quit: { quits += 1 }, ask: { asked.append($0); return isSure })
+        let view = DataSettings(folder: folder, older: older, quit: { quits += 1; return true }, ask: { asked.append($0); return isSure })
         #expect(press("Go Back…", in: draw(view, size: NSSize(width: 560, height: 900))))
         #expect(asked == [.goBack(to: version.date)] && quits == (isSure ? 1 : 0))
         #expect(folder.plan?.step == (isSure ? .goBack(version: version.id) : nil))
+    }
+
+    /// macOS refuses while another window has a sheet open. Then a later quit must not go back.
+    @Test func aRefusedQuitForgetsThePlan() async throws {
+        let folder = place.folder(), storage = try #require(await folder.open()), older = OlderVersions(storage: storage)
+        for text in ["1", "2"] {
+            storage.write(Data(text.utf8), to: "actions.json")
+            await older.read()
+        }
+        older.selection = older.days.flatMap(\.versions)[1].id
+        var wasPlanned = false
+        let view = DataSettings(folder: folder, older: older, quit: { wasPlanned = folder.hasPlan; return false }, ask: { _ in true })
+        #expect(press("Go Back…", in: draw(view, size: NSSize(width: 560, height: 900))))
+        #expect(wasPlanned && !folder.hasPlan && place.text("next.json") == nil)
     }
 
     // MARK: Deleting them
@@ -137,12 +143,15 @@ import VersionedFolder
         var asked: [DataSettings.Question] = []
         let view = DataSettings(folder: folder, older: older, ask: { asked.append($0); return isSure })
         #expect(press("Delete Older Versions…", in: draw(view, size: NSSize(width: 560, height: 900))))
-        await until { !asked.isEmpty && (!isSure || older.days.flatMap(\.versions).count == 1) }
+        // Longer than it takes to delete them.
+        if isSure { await until { older.days.flatMap(\.versions).count == 1 } } else { try await Task.sleep(for: .seconds(1)) }
+        await older.read()
         #expect(asked == [.deleteOlderVersions(unused: 0)] && older.days.flatMap(\.versions).count == (isSure ? 1 : 2))
     }
 
     @Test func theQuestionSaysWhatGoesToTheTrash() {
-        #expect(!DataSettings.Question.deleteOlderVersions(unused: 0).text.contains("Trash"))
-        #expect(DataSettings.Question.deleteOlderVersions(unused: 45_000_000).text.contains("Up to \(fileSize(45_000_000)) of large attachments that no note has anymore go to the Trash."))
+        let start = "Large attachments that no note has anymore go to the Trash"
+        #expect(DataSettings.Question.deleteOlderVersions(unused: 0).text.hasSuffix(start + "."))
+        #expect(DataSettings.Question.deleteOlderVersions(unused: 45_000_000).text.hasSuffix(start + " (about \(fileSize(45_000_000)))."))
     }
 }

@@ -32,7 +32,7 @@ Tug makes a version about 10 seconds after your last change, during long work ev
 
 The versions are in `~/Library/Application Support/Tug/History`, and so only on this Mac. They are no backup for a broken disk: for that, use Time Machine or another backup of the whole Mac.
 
-To see them, choose **Tug > Settings…** and click **Data**. The list says when each version was made, and what changed. The newest one is what you have now.
+To see them, choose **Tug > Settings…** and click **Data**. The list says when each version was made, and what changed. The newest one is what you had when the list was read. Tug reads it again when you come back to the Settings window.
 
 **What you delete stays in the older versions.** This is so for a deleted note, its attachments, and also a password that was in it. To get rid of it, see [Delete the older versions](#delete-the-older-versions).
 
@@ -42,7 +42,7 @@ To see them, choose **Tug > Settings…** and click **Data**. The list says when
 2. Click **Bring Back Notes…**. Tug shows the notes of that version, and of the one before it, that aren't there now.
 3. Tick the ones that you want, and click **Bring Back**.
 
-The notes come back with their attachments, and everything else stays as it is. Their reminders don't come back.
+The notes come back with their attachments, and everything else stays as it is. If a large attachment isn't in `Large Files` anymore, the note comes back without it, and Tug says so. Their reminders don't come back.
 
 If the note isn't in any version, look in the Trash: Tug puts it there when git doesn't have it.
 
@@ -53,7 +53,7 @@ If the note isn't in any version, look in the Trash: Tug puts it there when git 
 
 Everything in the folder is then as it was: notes, reminders, actions, news and what you chose. So a reminder that you have deleted since then is there again. What you had before you went back stays in the list, so you can also go forward again. What Cleanup may delete doesn't change.
 
-If going back doesn't work, Tug opens with the data that you had, and says why at the bottom of its windows.
+If going back doesn't work, or Tug is stopped in the middle, Tug opens with the data that you had, and says so at the bottom of its windows.
 
 ### Delete the older versions
 

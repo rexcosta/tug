@@ -65,7 +65,7 @@ public final class DataFolder {
     /// What Tug does at its next start. It starts again by itself when it can quit.
     private(set) var plan: Plan?
     public var hasPlan: Bool { plan != nil }
-    /// Why the step that was planned before this start didn't work. The data is what it was before.
+    /// What the person has to know about the step that was planned before this start.
     var stepProblem: String?
     @ObservationIgnored private var openID: UUID?
 
@@ -123,16 +123,37 @@ public final class DataFolder {
     public func forgetPlan() {
         guard hasPlan else { return }
         plan = nil
-        do { try Plan.delete(in: home) } catch { stepProblem = error.localizedDescription }
+        do { try Plan.delete(in: home) } catch {
+            stepProblem = "Tug couldn’t forget that you want to go back, and does it at the next start: \(error.localizedDescription)"
+        }
     }
 
     private func followPlan(in folder: VersionedFolder, id: UUID) async {
         do {
             guard let plan = try await onDisk({ [home] in try Plan.take(in: home) }), plan.folder == id else { return }
-            switch plan.step {
-            case .goBack(let version): try await folder.goBack(to: version, ofFolder: id)
+            defer { try? Plan.delete(in: home) }
+            if let before = plan.before {
+                do {
+                    // Tug can be stopped here too.
+                    try await folder.goBack(to: before, ofFolder: id) { [home] _ in try await onDisk { try plan.save(in: home) } }
+                } catch let error as NotAsBefore { throw error } catch {
+                    throw NotAsBefore(reason: (error as? VersionedFolder.Problem)?.text ?? error.localizedDescription)
+                }
+                stepProblem = "Tug was stopped while it went back to an older version. You have the data of before again."
+                return
             }
-        } catch { stepProblem = (error as? VersionedFolder.Problem)?.text ?? error.localizedDescription }
+            guard case .goBack(let version) = plan.step else { return }
+            try await folder.goBack(to: version, ofFolder: id) { [home] before in
+                var plan = plan
+                plan.before = before
+                try await onDisk { [plan] in try plan.save(in: home) }
+            }
+        } catch let error as NotAsBefore {
+            stepProblem = "Tug couldn’t go back, and your data may not be complete. In Settings > Data, go back to a version that is: \(error.reason)"
+        } catch {
+            let reason = (error as? VersionedFolder.Problem)?.text ?? error.localizedDescription
+            stepProblem = "Tug couldn’t go back to the older version, and nothing has changed: \(reason)"
+        }
     }
 
     // MARK: Opening

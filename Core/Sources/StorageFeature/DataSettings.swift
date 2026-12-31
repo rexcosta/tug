@@ -14,25 +14,27 @@ public struct DataSettings: View {
     @State private var isBusy = false
     private let noteTitle: (Data) -> String?
     private let showNotes: (Set<UUID>) -> Void
-    private let quit: () -> Void
+    private let quit: () -> Bool
     private let ask: (Question) -> Bool
 
     /// `noteTitle` reads a `note.json`, and gives nil when Tug can't show that note. `showNotes` gets the notes that came back.
-    /// `quit` ends Tug as always. After that, it opens again.
+    /// `quit` ends Tug as always. After that, it opens again. False when Tug stays: macOS doesn't even ask while any window has a sheet open.
     public init(
         folder: DataFolder, storage: FolderStorage, noteTitle: @escaping (Data) -> String?, showNotes: @escaping (Set<UUID>) -> Void,
-        quit: @escaping () -> Void
+        quit: @escaping () -> Bool
     ) {
         self.init(folder: folder, older: OlderVersions(storage: storage), noteTitle: noteTitle, showNotes: showNotes, quit: quit, ask: Self.ask)
     }
 
     init(
         folder: DataFolder, older: OlderVersions, noteTitle: @escaping (Data) -> String? = { String(decoding: $0, as: UTF8.self) },
-        showNotes: @escaping (Set<UUID>) -> Void = { _ in }, quit: @escaping () -> Void = {}, ask: @escaping (Question) -> Bool = { _ in false }
+        showNotes: @escaping (Set<UUID>) -> Void = { _ in }, quit: @escaping () -> Bool = { false }, ask: @escaping (Question) -> Bool = { _ in false }
     ) {
         (self.folder, self.noteTitle, self.showNotes, self.quit, self.ask) = (folder, noteTitle, showNotes, quit, ask)
         _older = State(initialValue: older)
     }
+
+    @Environment(\.controlActiveState) private var windowState
 
     private var place: URL { folder.place ?? folder.home }
 
@@ -76,6 +78,8 @@ public struct DataSettings: View {
         }
         .formStyle(.grouped)
         .sheet(item: $found) { found in FoundNotesView(found: found) { bringBack($0, of: found) } }
+        // The person deletes a note in another window, and comes back here for it.
+        .onChange(of: windowState) { if windowState == .key { Task { await older.read() } } }
         .task {
             await older.read()
             let data = place.appending(path: "Data")
@@ -89,7 +93,9 @@ public struct DataSettings: View {
         do {
             try folder.plan(.goBack(version: version.id))
             problem = nil
-            quit()
+            guard !quit() else { return }
+            folder.forgetPlan()
+            problem = "Tug didn’t quit, so nothing has changed. If another window has a question open, answer it, and try again."
         } catch { problem = error.localizedDescription }
     }
 
@@ -111,8 +117,11 @@ public struct DataSettings: View {
         work {
             let notes = found.deleted.notes.filter { ids.contains($0.id) }
             // Also when one of them fails: the ones before it are back.
-            defer { showNotes(Set(notes.map(\.id).filter(older.storage.hasNote))) }
-            try await older.storage.bringBack(notes)
+            let missing = try await {
+                defer { showNotes(Set(notes.map(\.id).filter(older.storage.hasNote))) }
+                return try await older.storage.bringBack(notes)
+            }()
+            if !missing.isEmpty { problem = "These attachments aren’t there anymore: \(missing.map { "“\($0)”" }.joined(separator: ", "))" }
             await older.read()
         }
     }
@@ -140,12 +149,13 @@ public struct DataSettings: View {
             )
         }
 
-        /// `unused`: the size of the large files that only older versions have. Some can be back in a note by then.
+        /// `unused`: the size of the large files that only older versions had when the list was read.
         static func deleteOlderVersions(unused: Int64) -> Question {
-            let trash = unused > 0 ? " Up to \(fileSize(unused)) of large attachments that no note has anymore go to the Trash." : ""
+            let size = unused > 0 ? " (about \(fileSize(unused)))" : ""
             return Question(
                 title: "Delete all older versions?",
-                text: "You can’t go back anymore, and deleted notes are gone for good. Your data of now stays.\(trash)", button: "Delete", isDestructive: true
+                text: "You can’t go back anymore, and deleted notes are gone for good. Your data of now stays. Large attachments that no note has anymore go to the Trash\(size).",
+                button: "Delete", isDestructive: true
             )
         }
     }
@@ -207,7 +217,7 @@ struct FoundNotesView: View {
         VStack(alignment: .leading, spacing: 12) {
             if found.titles.isEmpty {
                 Text("No deleted notes").font(.headline)
-                Text("Every note of this version is still there.").foregroundStyle(.secondary)
+                Text("Tug found none in this version, nor in the one before it.").foregroundStyle(.secondary)
             } else {
                 Text("Which notes do you want back?").font(.headline)
                 List(found.titles, id: \.id) { note in

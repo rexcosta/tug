@@ -91,7 +91,7 @@ extension View {
                 }
             }
             if let problem = folder.stepProblem {
-                ProblemBar(text: "Tug couldn’t go back to the older version, and nothing has changed: \(problem)") {
+                ProblemBar(text: problem) {
                     Button("OK") { folder.stepProblem = nil }
                 }
             }

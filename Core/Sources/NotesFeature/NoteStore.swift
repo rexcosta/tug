@@ -119,6 +119,7 @@ public final class NoteStore: NoteTaking {
 
     /// Shows notes whose files came back from an older version.
     public func show(broughtBack ids: Set<Note.ID>) {
+        guard !ids.isEmpty else { return }
         for id in ids where note(id) == nil {
             if let note = storage.read(Self.file(of: id)).flatMap({ try? Note.decode($0) }) { notes.append(note) }
         }

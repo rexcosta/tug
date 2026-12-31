@@ -13,6 +13,9 @@ struct Plan: Codable {
     let step: NextStep
     /// Of the folder that the step is for. The person can choose another one before Tug gets to it.
     let folder: UUID
+    /// While Tug goes back: the version with the data of before. A start that finds this goes back to that one, because Tug was stopped when
+    /// only some files had changed places.
+    var before: VersionedFolder.Version.ID?
 
     func save(in home: URL) throws { try JSONEncoder().encode(self).write(to: home.appending(path: Self.path), options: .atomic) }
 
@@ -30,17 +33,21 @@ struct Plan: Codable {
 }
 
 extension VersionedFolder {
-    /// Goes back only to a version that is a whole folder of Tug.
-    func goBack(to id: Version.ID, ofFolder folder: UUID) async throws {
+    /// Goes back only to a version that is a whole folder of Tug. `starts` gets the version with the data of now, before anything changes.
+    func goBack(to id: Version.ID, ofFolder folder: UUID, starts: @Sendable (Version.ID) async throws -> Void) async throws {
         makeVersion()
         let all = try versions()
         guard let version = all.first(where: { $0.id == id }), let now = all.first else {
             throw historyProblem.map(Problem.history) ?? Problem.failed("This version isn’t there anymore.")
         }
+        try await starts(now.id)
         try goBack(to: version)
         let data = url
         guard await (try? onDisk { try Marker.id(in: data) }) != folder else { return }
-        try goBack(to: now)
+        do { try goBack(to: now) } catch { throw NotAsBefore(reason: error.text) }
         throw Problem.failed("This version isn’t complete: it has no valid “\(Marker.path)”.")
     }
 }
+
+/// The data isn't what it was before the step.
+struct NotAsBefore: Error { let reason: String }

@@ -9,14 +9,23 @@ import UserNotifications
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     let start = Start()
+    private var isQuitting = false
+
+    /// False when Tug stays. Not for a task: Tug would hang.
+    func quit() -> Bool {
+        NSApp.terminate(nil)
+        return isQuitting
+    }
 
     /// macOS waits until everything is saved, also at logout.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let features = start.features else { return .terminateNow }
+        isQuitting = true
         Task {
             let canQuit = await features.finish()
             // When this doesn't work, the person has to open Tug, and it then does the same.
             if !canQuit { start.folder.forgetPlan() } else if start.folder.hasPlan { try? Restart.openAfterQuitting() }
+            isQuitting = canQuit
             sender.reply(toApplicationShouldTerminate: canQuit)
         }
         return .terminateLater

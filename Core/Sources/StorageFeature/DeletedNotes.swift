@@ -20,10 +20,23 @@ final class DeletedNotes: Sendable {
 
     static func file(of id: UUID) -> String { "Notes/\(id.uuidString)/note.json" }
 
+    /// The start of the name, which is different for each folder of data. Only one Tug at a time can have that folder.
+    static func folderName(for places: FolderStorage.Places) -> String {
+        "Tug older version \(places.history?.deletingPathExtension().lastPathComponent ?? "") "
+    }
+
+    /// Those that a Tug left behind when it was stopped.
+    static func removeOld(of places: FolderStorage.Places) throws {
+        let parent = FileManager.default.temporaryDirectory, start = folderName(for: places)
+        for name in try FileManager.default.contentsOfDirectory(atPath: parent.path) where name.hasPrefix(start) {
+            try FileManager.default.removeItem(at: parent.appending(path: name))
+        }
+    }
+
     /// Goes back in a copy of the history. So the person's folder and its history stay as they are.
     static func find(in version: VersionedFolder.Version.ID, of places: FolderStorage.Places, without there: Set<String>) async throws -> DeletedNotes {
         guard let history = places.history else { throw VersionedFolder.Problem.failed("There are no older versions.") }
-        let folder = FileManager.default.temporaryDirectory.appending(path: "Tug older version \(UUID().uuidString)", directoryHint: .isDirectory)
+        let folder = FileManager.default.temporaryDirectory.appending(path: folderName(for: places) + UUID().uuidString, directoryHint: .isDirectory)
         do {
             let copy = folder.appending(path: "History.git", directoryHint: .isDirectory)
             try await onDisk {

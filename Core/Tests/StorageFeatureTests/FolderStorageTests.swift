@@ -159,7 +159,7 @@ import TestSupport
         let storage = try await place.open()
         // Nobody can write the new name, whatever second it has.
         let style = Date.ISO8601FormatStyle(dateTimeSeparator: .space, timeSeparator: .omitted, timeZone: .current)
-        let inTheWay = (0...5).map { second in
+        let inTheWay = (0...30).map { second in
             let time = Date.now.addingTimeInterval(Double(second)).formatted(style.year().month().day().time(includingFractionalSeconds: false))
             return place.file("Data/actions (unreadable \(time)).json")
         }

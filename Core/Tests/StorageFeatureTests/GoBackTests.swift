@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Shared
 import Testing
 import TestSupport
@@ -107,6 +108,36 @@ import VersionedFolder
         try await run(write("1", "actions.json"))
         let (folder, storage) = try await start(planning: .goBack(version: String(repeating: "0", count: 40)))
         #expect(storage.read("actions.json") == Data("1".utf8) && folder.stepProblem != nil)
+    }
+
+    /// As when Tug is stopped after some files have changed places.
+    @Test func aStepThatWasCutOffEndsWithTheDataOfBefore() async throws {
+        let older = try await run(write("1", "actions.json"))
+        let before = try await run { storage in
+            storage.write(Data("2".utf8), to: "actions.json")
+            storage.write(Data("2".utf8), to: "reminders.json")
+        }
+        let id = try #require(place.id.flatMap(UUID.init))
+        try Plan(step: .goBack(version: older), folder: id, before: before).save(in: place.url)
+        try TestSupport.write("1", to: place.file("Data/actions.json"))
+        do {
+            let (folder, storage) = try await start()
+            #expect(storage.read("actions.json") == Data("2".utf8) && storage.read("reminders.json") == Data("2".utf8))
+            #expect(folder.stepProblem != nil && place.text("next.json") == nil)
+        }
+        #expect(try await start().folder.stepProblem == nil)
+    }
+
+    @Test func whileAStepRunsThePlanSaysWhatWasThereBefore() async throws {
+        let older = try await run(write("1", "actions.json")), before = try await run(write("2", "actions.json"))
+        let id = try #require(place.id.flatMap(UUID.init)), folder = try await VersionedFolder.open(place.file("Data"), settings: settings(id))
+        let saved = OSAllocatedUnfairLock<String?>(initialState: nil)
+        try await folder.goBack(to: older, ofFolder: id) { version in saved.withLock { $0 = version } }
+        #expect(saved.withLock(\.self) == before)
+        await folder.close()
+    }
+    private func settings(_ id: UUID) -> VersionedFolder.Settings {
+        .init(history: place.history.appending(path: "\(id.uuidString).git"), author: "Tug") { VersionTitle.text($0, $1) }
     }
 
     @Test func aCancelledQuitChangesNothing() async throws {

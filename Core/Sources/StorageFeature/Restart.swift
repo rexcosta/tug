@@ -5,7 +5,7 @@ public enum Restart {
     /// For the Tug that runs now. The new one uses the same `-dataFolder`.
     public static func openAfterQuitting() throws {
         let started = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
-        let arguments = (started["dataFolder"] as? String).map { ["-dataFolder", $0] } ?? []
+        let arguments = (started["dataFolder"] as? String).map { ["-dataFolder", URL(filePath: $0).path] } ?? []
         try open(Bundle.main.bundleURL, arguments: arguments, after: ProcessInfo.processInfo.processIdentifier)
     }
 

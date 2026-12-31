@@ -200,7 +200,7 @@ public final class FolderStorage: Storage {
         await settle()
         do {
             try await findAgain()
-            // With nothing left to save, git doesn't change its files while they are copied.
+            // git has less to do then while its files are copied. A copy that it changed meanwhile can't be read, and the next try works.
             await folder.makeVersion()
             return try await DeletedNotes.find(in: version, of: places, without: contents.files)
         } catch { throw StorageError(errorDescription: reason(error)) }
@@ -208,17 +208,24 @@ public final class FolderStorage: Storage {
 
     func hasNote(_ id: UUID) -> Bool { contents.files.contains(DeletedNotes.file(of: id)) }
 
-    /// `note.json` comes last. Without it, the files are no note.
-    func bringBack(_ notes: [DeletedNote]) async throws(StorageError) {
+    /// `note.json` comes last. Without it, the files are no note. Gives the names of the attachments that aren't there anymore: a note comes back
+    /// without them.
+    func bringBack(_ notes: [DeletedNote]) async throws(StorageError) -> [String] {
+        var missing: [String] = []
         for note in notes where !hasNote(note.id) {
             do {
-                for (path, file) in note.files.sorted(by: { $0.key < $1.key }) { _ = try await copy(file, to: path) }
+                for (path, file) in note.files.sorted(by: { $0.key < $1.key }) {
+                    if try await onDisk({ try FolderMove.isThere(file) }) { _ = try await copy(file, to: path) } else {
+                        missing.append(URL(filePath: path).lastPathComponent)
+                    }
+                }
             } catch {
                 remove("Notes/\(note.id.uuidString)")
                 throw StorageError(errorDescription: error.localizedDescription)
             }
             write(note.text, to: DeletedNotes.file(of: note.id))
         }
+        return missing
     }
 
     /// Nobody can go back after this. The large files that only older versions had go to the Trash.
@@ -227,6 +234,7 @@ public final class FolderStorage: Storage {
         do {
             try await findAgain()
             try await folder.deleteOlderVersions()
+            try await onDisk { [places] in try DeletedNotes.removeOld(of: places) }
         } catch { throw StorageError(errorDescription: reason(error)) }
     }
 
