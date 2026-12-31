@@ -23,7 +23,7 @@ func macEvent(
 final class FakeMacCalendar: MacCalendar, @unchecked Sendable {
     private let lock = NSLock()
     private var recorded: [Range<Date>] = []
-    private var listeners: [AsyncStream<Void>.Continuation] = []
+    private var listeners: [UUID: AsyncStream<Void>.Continuation] = [:]
 
     var access = CalendarAccess.full
     /// What the person says when macOS asks.
@@ -62,10 +62,14 @@ final class FakeMacCalendar: MacCalendar, @unchecked Sendable {
 
     /// Changes in a row are one, as long as nobody takes them.
     func changes() -> AsyncStream<Void> {
-        AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in lock.withLock { listeners.append(continuation) } }
+        let id = UUID()
+        return AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+            lock.withLock { listeners[id] = continuation }
+            continuation.onTermination = { _ in self.lock.withLock { self.listeners[id] = nil } }
+        }
     }
 
     /// As when something changes in the Calendar app.
-    func change() { for listener in lock.withLock({ listeners }) { listener.yield() } }
-    func stopChanges() { for listener in lock.withLock({ listeners }) { listener.finish() } }
+    func change() { for listener in lock.withLock({ Array(listeners.values) }) { listener.yield() } }
+    func stopChanges() { for listener in lock.withLock({ Array(listeners.values) }) { listener.finish() } }
 }

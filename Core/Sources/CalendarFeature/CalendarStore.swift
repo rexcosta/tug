@@ -82,6 +82,9 @@ public final class CalendarStore {
     /// The chosen day, and those after it that have something.
     var days: [DayRows] { dayRows(of: shownEvents, from: chosenDay, count: Self.length, in: calendar) }
 
+    /// The last one that the list covers.
+    var lastDay: Day { chosenDay.adding(Self.length - 1) }
+
     /// For the days of the small month that have something.
     var marks: [Day: DayMarks] {
         let shown = month.days, rows = dayRows(of: shownEvents, from: shown.lowerBound, count: month.weeks.count * 7, in: calendar)
@@ -95,8 +98,8 @@ public final class CalendarStore {
     var isWaiting: Bool {
         guard access == .full else { return false }
         guard let read = found?.days else { return true }
-        let shown = month.days, last = max(shown.upperBound, chosenDay.adding(Self.length - 1))
-        return shown.lowerBound < read.lowerBound || last > read.upperBound
+        let shown = month.days
+        return shown.lowerBound < read.lowerBound || max(shown.upperBound, lastDay) > read.upperBound
     }
 
     /// Nil when nothing is selected, or when the event is gone. A hidden one is still there.
@@ -214,6 +217,9 @@ public final class CalendarStore {
         get { choices.hidesOwn }
         set { choices.hidesOwn = newValue }
     }
+
+    /// Whether something that is there doesn't show.
+    var hidesSomething: Bool { hidesOwn || calendars.contains(where: isHidden) }
 
     func isHidden(_ calendar: MacCalendarInfo) -> Bool { choices.hides(calendar, among: calendars) }
     func hide(_ isHidden: Bool, _ calendar: MacCalendarInfo) { choices.hide(isHidden, calendar, among: calendars) }

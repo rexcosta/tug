@@ -1,0 +1,129 @@
+import AppKit
+import Shared
+import SwiftUI
+import Testing
+import TestSupport
+@testable import CalendarFeature
+
+/// Shows the window until it is closed.
+@MainActor @Observable private final class Switch { var isOpen = true }
+private struct Host: View {
+    let isOn: Switch
+    let calendar: CalendarStore
+
+    var body: some View { if isOn.isOpen { CalendarWindow(calendar: calendar) } }
+}
+
+@MainActor @Suite(.timeLimit(.minutes(2))) struct CalendarWindowTests {
+    private let setup = CalendarSetup()
+    private let standup = macEvent("Team standup", place: "Room 4", notes: "Say what is next.")
+
+    private func draw(_ calendar: CalendarStore) -> NSWindow {
+        TestSupport.draw(CalendarWindow(calendar: calendar), size: NSSize(width: 1040, height: 720))
+    }
+
+    /// A store that a view misses shows only when it is drawn, and then it ends Tug.
+    @Test func itNeedsOnlyTheStore() async throws {
+        setup.mac.events = [standup, macEvent("Design review", moments("2027-01-20T15:00:00Z", "2027-01-20T16:00:00Z"))]
+        let store = setup.makeStore(), window = draw(store)
+        await until { !store.isWaiting }
+        window.layoutIfNeeded()
+        let list = spoken(in: window)
+        #expect(list.contains { $0.contains("Team standup") && $0.contains("until 09:45, Work") })
+        #expect(list.contains("Until 14 March. Choose a later day to see more.") && list.contains("Nothing Selected"))
+
+        store.selection = .event(try #require(store.days.first?.rows.first).event.id, on: day("2027-01-14"))
+        window.layoutIfNeeded()
+        let page = spoken(in: window)
+        #expect(Set(page).isSuperset(of: ["Today, 09:30 – 09:45", "Room 4", "Say what is next."]) && !page.contains("Nothing Selected"))
+    }
+
+    @Test func itAsksForAccess() async {
+        (setup.mac.access, setup.mac.events) = (.notAsked, [standup])
+        let store = setup.makeStore(), window = draw(store)
+        #expect(press("Allow Access…", in: window))
+        await until { store.list == ["2027-01-14 Team standup"] }
+        window.layoutIfNeeded()
+        #expect(setup.mac.requests == 1 && store.list == ["2027-01-14 Team standup"] && !press("Allow Access…", in: window))
+    }
+
+    /// A long text can ask for a window higher than a screen. macOS makes the window as high as it says.
+    @Test(arguments: [CalendarAccess.notAsked, .refused, .restricted, .full]) func itFitsInASmallWindow(access: CalendarAccess) async {
+        setup.mac.access = access
+        setup.mac.events = [standup]
+        // Six weeks, the most that a month has.
+        let store = setup.makeStore(), size = NSSize(width: 720, height: 440)
+        store.choose(day("2027-05-14"))
+        let window = TestSupport.draw(CalendarWindow(calendar: store), size: size)
+        await until { !store.isWaiting }
+        window.layoutIfNeeded()
+        #expect(window.contentRect(forFrameRect: window.frame).size == size)
+    }
+
+    /// Nobody knows yet whether the day is free.
+    @Test func whileItReadsItSaysSo() async {
+        let gate = Gate()
+        setup.mac.beforeAnswer = { await gate.pass() }
+        let store = setup.makeStore(), window = draw(store)
+        await gate.waitForArrival()
+        window.layoutIfNeeded()
+        #expect(spoken(in: window).contains("Reading your calendar…") && !spoken(in: window).contains("No events"))
+        await gate.open()
+        await until { !store.isWaiting }
+        window.layoutIfNeeded()
+        #expect(!spoken(in: window).contains("Reading your calendar…") && spoken(in: window).contains("No events"))
+    }
+
+    @Test func aClickOnADayChoosesIt() async throws {
+        setup.mac.events = [standup, macEvent("Design review", days("2027-01-20")), macEvent("Lunch", days("2027-01-20"))]
+        let store = setup.makeStore(), window = draw(store)
+        await until { !store.isWaiting }
+        store.selection = .event(try #require(store.days.first?.rows.first).event.id, on: day("2027-01-14"))
+        window.layoutIfNeeded()
+        #expect(press("Wednesday 20 January, 2 events", in: window) && store.chosenDay == day("2027-01-20"))
+        #expect(store.selected?.title == "Team standup")
+        window.layoutIfNeeded()
+        #expect(press("Today", in: window) && store.chosenDay == day("2027-01-14"))
+        #expect(press("Next Month", in: window) && store.chosenDay == day("2027-02-14"))
+        #expect(press("Previous Month", in: window) && store.chosenDay == day("2027-01-14"))
+    }
+
+    /// The Mac says when midnight passes, but not on the main thread.
+    @Test func itFollowsTheDayUntilItCloses() async {
+        let store = setup.makeStore(), isOn = Switch()
+        let window = TestSupport.draw(Host(isOn: isOn, calendar: store))
+        await until { setup.mac.isFollowed && !store.isWaiting }
+        setup.now = at("2027-01-15T00:00:00Z")
+        await Task.detached { NotificationCenter.default.post(name: .NSCalendarDayChanged, object: nil) }.value
+        await until { store.today == day("2027-01-15") }
+        #expect(store.today == day("2027-01-15") && store.chosenDay == day("2027-01-15"))
+
+        store.choose(day("2027-01-20"))
+        isOn.isOpen = false
+        await until { !setup.mac.isFollowed && store.chosenDay == store.today }
+        #expect(!setup.mac.isFollowed && store.chosenDay == day("2027-01-15"))
+        withExtendedLifetime(window) {}
+    }
+
+    /// Access that the person gave in System Settings, or a change in Calendar that macOS didn't report.
+    @Test func itReadsWhenTugComesToTheFront() async {
+        let store = setup.makeStore(), window = draw(store)
+        await until { !store.isWaiting }
+        let reads = setup.mac.reads.count
+        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+        await until { setup.mac.reads.count > reads }
+        #expect(setup.mac.reads.count > reads)
+        withExtendedLifetime(window) {}
+    }
+
+    @Test func theChooserHidesACalendar() async {
+        let store = await setup.openStore(), window = TestSupport.draw(CalendarChooser(calendar: store))
+        #expect(spoken(in: window).filter { $0 != "Untitled" && Int($0) == nil } == ["Example Mail", "Work", "iCloud", "Home", "Only in Tug"])
+        #expect(press("Work", in: window) && store.isHidden(.work) && !store.isHidden(.home) && !store.hidesOwn && store.hidesSomething)
+        #expect(press("Work", in: window) && !store.hidesSomething)
+        #expect(press("Only in Tug", in: window) && store.hidesOwn && store.hidesSomething)
+    }
+
+    /// macOS saves the size and the place of a window under its ID.
+    @Test func itsIDStays() { #expect(CalendarWindow.id == "calendar") }
+}
