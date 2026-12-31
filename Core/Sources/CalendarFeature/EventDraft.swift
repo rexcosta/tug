@@ -38,28 +38,38 @@ struct EventDraft: Identifiable, Equatable {
         }
     }
 
+    /// Why it can't be saved like that, or nil.
+    var problem: String? {
+        // macOS takes "28" for the year 28. And in the file, a year has four digits.
+        if [start, end].contains(where: { !(1000...9999).contains(calendar.component(.year, from: $0)) }) { return "The year needs four digits." }
+        return end < start ? "The end is before the start." : nil
+    }
+
     var event: OwnEvent {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         return OwnEvent(id: id, title: title.isEmpty ? CalendarEvent.noTitle : title, notes: notes, time: isAllDay ? .days(firstDay, through: lastDay) : times)
     }
 
-    /// The end moves along.
+    /// The end moves along. One before the start stays: the person typed it, and isn't done yet.
     var start: Date {
         get { isAllDay ? firstDay.start(in: calendar) : startTime }
         set {
+            let moves = end >= start
             if isAllDay {
                 let day = Day(newValue, in: calendar)
-                (firstDay, lastDay) = (day, lastDay.adding(firstDay.days(until: day)))
+                if moves { lastDay = lastDay.adding(firstDay.days(until: day)) }
+                firstDay = day
             } else {
-                (startTime, endTime) = (newValue, endTime.addingTimeInterval(newValue.timeIntervalSince(startTime)))
+                if moves { endTime += newValue.timeIntervalSince(startTime) }
+                startTime = newValue
             }
         }
     }
 
-    /// Never before the start.
+    /// Between two keys it can be before the start, such as after the day and before the month. That is a problem, but it stays as it was typed.
     var end: Date {
         get { isAllDay ? lastDay.start(in: calendar) : endTime }
-        set { if isAllDay { lastDay = max(firstDay, Day(newValue, in: calendar)) } else { endTime = max(startTime, newValue) } }
+        set { if isAllDay { lastDay = Day(newValue, in: calendar) } else { endTime = newValue } }
     }
 
     private var times: EventTime { .moments(startTime, to: endTime) }

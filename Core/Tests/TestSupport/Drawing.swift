@@ -27,6 +27,19 @@ import SwiftUI
     }
 }
 
+/// Types into the field with the cursor, with pauses as of a person, in which SwiftUI draws again. A tab goes on to the next part of a date.
+@MainActor public func type(_ keys: String, in window: NSWindow) async {
+    for key in keys.map(String.init) {
+        let event = NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+            context: nil, characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: key == "\t" ? 48 : 0
+        )
+        if let event { window.firstResponder?.keyDown(with: event) }
+        try? await Task.sleep(for: .milliseconds(50))
+        window.layoutIfNeeded()
+    }
+}
+
 /// What VoiceOver can say about the window: the labels and the texts of all that it finds there.
 @MainActor public func spoken(in window: NSWindow) -> [String] {
     described {

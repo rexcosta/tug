@@ -34,14 +34,38 @@ import TestSupport
         #expect(whole.event.time == days("2027-03-28", "2027-03-29"))
     }
 
-    @Test func theEndIsNeverBeforeTheStart() {
-        var timed = draft(moments("2027-01-14T16:00:00Z", "2027-01-14T16:30:00Z"))
-        timed.end = at("2027-01-14T15:00:00Z")
-        #expect(timed.event.time == moments("2027-01-14T16:00:00Z", "2027-01-14T16:00:00Z"))
+    /// The person can be in the middle of typing. So what was typed stays, also when the start comes after it.
+    @Test func anEndBeforeTheStartStaysAndIsAProblem() {
+        var timed = draft(moments("2027-01-14T10:00:00Z", "2027-01-14T11:00:00Z"))
+        timed.end = at("2027-01-02T11:00:00Z")
+        #expect(timed.end == at("2027-01-02T11:00:00Z") && timed.problem == "The end is before the start.")
+        timed.start = at("2027-01-02T10:00:00Z")
+        #expect(timed.problem == nil && timed.event.time == moments("2027-01-02T10:00:00Z", "2027-01-02T11:00:00Z"))
+        timed.end = timed.start
+        #expect(timed.problem == nil)
 
         var whole = draft(days("2027-01-14", "2027-01-15"))
-        whole.end = at("2027-01-13T12:00:00Z")
-        #expect(whole.event.time == days("2027-01-14"))
+        whole.end = at("2027-01-12T12:00:00Z")
+        #expect(Day(whole.end, in: calendar()) == day("2027-01-12") && whole.problem == "The end is before the start.")
+        whole.start = at("2027-01-12T12:00:00Z")
+        #expect(whole.problem == nil && whole.event.time == days("2027-01-12"))
+    }
+
+    /// macOS takes "28" for the year 28. And Tug can't read a day of the year 10000 again.
+    @Test(arguments: [("0028", false), ("0999", false), ("1000", true), ("9999", true)]) func aYearHasFourDigits(year: String, isFine: Bool) {
+        var whole = draft(days("2027-01-14"))
+        whole.start = at("\(year)-01-14T12:00:00Z")
+        #expect(whole.problem == (isFine ? nil : "The year needs four digits."))
+
+        var timed = draft(moments("2027-01-14T10:00:00Z", "2027-01-14T11:00:00Z"))
+        timed.end = at("\(year)-01-14T12:00:00Z")
+        #expect(timed.problem == (isFine ? (year < "2027" ? "The end is before the start." : nil) : "The year needs four digits."))
+    }
+
+    @Test func theEndCanGetToTheYear10000() {
+        var newYear = draft(days("2027-12-31", "2028-01-01"))
+        newYear.start = at("9999-12-31T12:00:00Z")
+        #expect(newYear.problem == "The year needs four digits.")
     }
 
     @Test func allDayAndBack() {

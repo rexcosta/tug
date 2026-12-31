@@ -160,6 +160,40 @@ private struct Host: View {
         #expect(!press("Create", in: changing) && press("Save", in: changing) && store.list == ["2027-01-20 New Event"])
     }
 
+    /// For a new event on 20 January from 10:00 to 11:00. The day comes first, as in most countries.
+    private func sheet(_ store: CalendarStore, cursorIn date: Int) throws -> NSWindow {
+        store.choose(day("2027-01-20"))
+        store.newEvent()
+        let view = EventSheet(draft: try #require(store.editing)).environment(store).environment(\.locale, Locale(identifier: "en_GB"))
+        let sheet = TestSupport.draw(view), dates = views(NSDatePicker.self, in: sheet.contentView)
+        #expect(dates.count == 2 && sheet.makeFirstResponder(dates[date]))
+        return sheet
+    }
+
+    /// After the 2 for the day and before the 2 for the month, the end is before the start.
+    @Test func theEndCanBeTypedDayFirst() async throws {
+        let store = await setup.openStore(), sheet = try sheet(store, cursorIn: 1)
+        await type("2\t2\t", in: sheet)
+        #expect(press("Create", in: sheet) && store.selected?.time == moments("2027-01-20T10:00:00Z", "2027-02-02T11:00:00Z"))
+    }
+
+    /// A date field keeps a 2 for a moment, because it could become a 20.
+    @Test func whatWasJustTypedCounts() async throws {
+        let store = await setup.openStore(), sheet = try sheet(store, cursorIn: 0)
+        await type("2", in: sheet)
+        #expect(press("Create", in: sheet) && store.selected?.time == moments("2027-01-02T10:00:00Z", "2027-01-02T11:00:00Z"))
+    }
+
+    /// Also when it is so only with the last digit.
+    @Test func anEndBeforeTheStartIsNotSaved() async throws {
+        let store = await setup.openStore(), sheet = try sheet(store, cursorIn: 1)
+        #expect(spoken(in: sheet).contains("Only in Tug. It never shows in Calendar."))
+        await type("2", in: sheet)
+        _ = press("Create", in: sheet)
+        await until { spoken(in: sheet).contains("The end is before the start.") }
+        #expect(spoken(in: sheet).contains("The end is before the start.") && !press("Create", in: sheet) && store.list == ["2027-01-20"])
+    }
+
     /// macOS saves the size and the place of a window under its ID.
     @Test func itsIDStays() { #expect(CalendarWindow.id == "calendar") }
 }

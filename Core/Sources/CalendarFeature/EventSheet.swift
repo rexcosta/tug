@@ -24,15 +24,20 @@ struct EventSheet: View {
             .environment(\.calendar, calendar.calendar)
             .environment(\.timeZone, calendar.calendar.timeZone)
             HStack {
-                Text("Only in Tug. It never shows in Calendar.").font(.callout).foregroundStyle(.secondary)
+                Group {
+                    if let problem = draft.problem {
+                        Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                    } else {
+                        Text("Only in Tug. It never shows in Calendar.").foregroundStyle(.secondary)
+                    }
+                }
+                .font(.callout)
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                Button(draft.isNew ? "Create" : "Save") {
-                    calendar.save(draft.event)
-                    dismiss()
-                }
-                .keyboardShortcut(.defaultAction)
+                Button(draft.isNew ? "Create" : "Save", action: save)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(draft.problem != nil)
             }
         }
         .padding(20)
@@ -40,6 +45,14 @@ struct EventSheet: View {
     }
 
     private var parts: DatePickerComponents { draft.isAllDay ? .date : [.date, .hourAndMinute] }
+
+    private func save() {
+        inserter.endEditing()
+        // The last digit can make it a problem.
+        guard draft.problem == nil else { return }
+        calendar.save(draft.event)
+        dismiss()
+    }
 }
 
 /// For an event that is only in Tug: on the right side, and in the menu of its row.
