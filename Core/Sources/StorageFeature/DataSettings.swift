@@ -9,16 +9,28 @@ public struct DataSettings: View {
     @State private var isInICloud = false
     /// Why a button didn't work.
     @State private var problem: String?
+    /// What **Bring Back Notes…** found.
+    @State private var found: FoundNotes?
+    @State private var isBusy = false
+    private let noteTitle: (Data) -> String?
+    private let showNotes: (Set<UUID>) -> Void
     private let quit: () -> Void
     private let ask: (Question) -> Bool
 
+    /// `noteTitle` reads a `note.json`, and gives nil when Tug can't show that note. `showNotes` gets the notes that came back.
     /// `quit` ends Tug as always. After that, it opens again.
-    public init(folder: DataFolder, storage: FolderStorage, quit: @escaping () -> Void) {
-        self.init(folder: folder, older: OlderVersions(storage: storage), quit: quit, ask: Self.ask)
+    public init(
+        folder: DataFolder, storage: FolderStorage, noteTitle: @escaping (Data) -> String?, showNotes: @escaping (Set<UUID>) -> Void,
+        quit: @escaping () -> Void
+    ) {
+        self.init(folder: folder, older: OlderVersions(storage: storage), noteTitle: noteTitle, showNotes: showNotes, quit: quit, ask: Self.ask)
     }
 
-    init(folder: DataFolder, older: OlderVersions, quit: @escaping () -> Void = {}, ask: @escaping (Question) -> Bool = { _ in false }) {
-        (self.folder, self.quit, self.ask) = (folder, quit, ask)
+    init(
+        folder: DataFolder, older: OlderVersions, noteTitle: @escaping (Data) -> String? = { String(decoding: $0, as: UTF8.self) },
+        showNotes: @escaping (Set<UUID>) -> Void = { _ in }, quit: @escaping () -> Void = {}, ask: @escaping (Question) -> Bool = { _ in false }
+    ) {
+        (self.folder, self.noteTitle, self.showNotes, self.quit, self.ask) = (folder, noteTitle, showNotes, quit, ask)
         _older = State(initialValue: older)
     }
 
@@ -41,8 +53,11 @@ public struct DataSettings: View {
                 } else {
                     VersionList(older: older).frame(height: 260)
                     HStack {
+                        if isBusy { ProgressView().controlSize(.small) }
                         Spacer()
-                        Button("Go Back…", action: goBack).disabled(older.chosen == nil)
+                        Button("Bring Back Notes…", action: findNotes).disabled(older.selection == nil || isBusy)
+                            .help("Shows the deleted notes of the selected version.")
+                        Button("Go Back…", action: goBack).disabled(older.chosen == nil || isBusy)
                     }
                 }
                 if let problem { Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.secondary) }
@@ -56,6 +71,7 @@ public struct DataSettings: View {
             }
         }
         .formStyle(.grouped)
+        .sheet(item: $found) { found in FoundNotesView(found: found) { bringBack($0, of: found) } }
         .task {
             await older.read()
             let data = place.appending(path: "Data")
@@ -71,6 +87,32 @@ public struct DataSettings: View {
             problem = nil
             quit()
         } catch { problem = error.localizedDescription }
+    }
+
+    private func findNotes() {
+        guard let version = older.selection else { return }
+        work {
+            let deleted = try await older.storage.deletedNotes(in: version)
+            found = FoundNotes(deleted: deleted, titles: deleted.notes.compactMap { note in noteTitle(note.text).map { (note.id, $0) } })
+        }
+    }
+
+    private func bringBack(_ ids: Set<UUID>, of found: FoundNotes) {
+        work {
+            let notes = found.deleted.notes.filter { ids.contains($0.id) }
+            // Also when one of them fails: the ones before it are back.
+            defer { showNotes(Set(notes.map(\.id).filter(older.storage.hasNote))) }
+            try await older.storage.bringBack(notes)
+            await older.read()
+        }
+    }
+
+    private func work(_ body: @escaping () async throws -> Void) {
+        (isBusy, problem) = (true, nil)
+        Task {
+            do { try await body() } catch { problem = error.localizedDescription }
+            isBusy = false
+        }
     }
 
     /// What Tug asks before it does something.
@@ -127,5 +169,55 @@ private struct VersionList: View {
             }
             if older.hasMore { Button("Show More") { older.showMore() }.buttonStyle(.link) }
         }
+    }
+}
+
+struct FoundNotes: Identifiable {
+    let id = UUID()
+    let deleted: DeletedNotes
+    let titles: [(id: UUID, title: String)]
+}
+
+struct FoundNotesView: View {
+    let found: FoundNotes
+    let bringBack: (Set<UUID>) -> Void
+    @State private var chosen: Set<UUID> = []
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if found.titles.isEmpty {
+                Text("No deleted notes").font(.headline)
+                Text("Every note of this version is still there.").foregroundStyle(.secondary)
+            } else {
+                Text("Which notes do you want back?").font(.headline)
+                List(found.titles, id: \.id) { note in
+                    Toggle(note.title, isOn: Binding {
+                        chosen.contains(note.id)
+                    } set: { isOn in
+                        if isOn { chosen.insert(note.id) } else { chosen.remove(note.id) }
+                    })
+                    .lineLimit(1)
+                }
+                .frame(height: 200)
+                Text("Everything else stays as it is. Their reminders don’t come back.").foregroundStyle(.secondary)
+            }
+            HStack {
+                Spacer()
+                Button(found.titles.isEmpty ? "OK" : "Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                if !found.titles.isEmpty {
+                    Button("Bring Back") {
+                        bringBack(chosen)
+                        dismiss()
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(chosen.isEmpty)
+                }
+            }
+        }
+        .padding(20)
+        .frame(width: 420)
+        // One note is most often the one that the person looks for.
+        .onAppear { if found.titles.count == 1 { chosen = Set(found.titles.map(\.id)) } }
     }
 }

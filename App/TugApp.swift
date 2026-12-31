@@ -112,7 +112,10 @@ struct TugApp: App {
                 TabView {
                     CleanupSettings(cleanup: features.cleanup)
                         .tabItem { Label("Cleanup", systemImage: "internaldrive") }
-                    DataSettings(folder: delegate.start.folder, storage: features.storage, quit: { NSApp.terminate(nil) })
+                    DataSettings(
+                        folder: delegate.start.folder, storage: features.storage, noteTitle: NoteStore.title(ofSaved:),
+                        showNotes: { features.notes.show(broughtBack: $0) }, quit: { NSApp.terminate(nil) }
+                    )
                         .tabItem { Label("Data", systemImage: "folder") }
                 }
             }

@@ -195,6 +195,32 @@ public final class FolderStorage: Storage {
         } catch VersionedFolder.Problem.history(let problem) { throw .history(problem) } catch { throw .other(reason(error)) }
     }
 
+    /// The notes of this version, and of the one before it, that aren't there now.
+    func deletedNotes(in version: VersionedFolder.Version.ID) async throws(StorageError) -> DeletedNotes {
+        await settle()
+        do {
+            try await findAgain()
+            // With nothing left to save, git doesn't change its files while they are copied.
+            await folder.makeVersion()
+            return try await DeletedNotes.find(in: version, of: places, without: contents.files)
+        } catch { throw StorageError(errorDescription: reason(error)) }
+    }
+
+    func hasNote(_ id: UUID) -> Bool { contents.files.contains(DeletedNotes.file(of: id)) }
+
+    /// `note.json` comes last. Without it, the files are no note.
+    func bringBack(_ notes: [DeletedNote]) async throws(StorageError) {
+        for note in notes where !hasNote(note.id) {
+            do {
+                for (path, file) in note.files.sorted(by: { $0.key < $1.key }) { _ = try await copy(file, to: path) }
+            } catch {
+                remove("Notes/\(note.id.uuidString)")
+                throw StorageError(errorDescription: error.localizedDescription)
+            }
+            write(note.text, to: DeletedNotes.file(of: note.id))
+        }
+    }
+
     enum VersionsProblem: Error {
         case history(VersionedFolder.HistoryProblem)
         case other(String)

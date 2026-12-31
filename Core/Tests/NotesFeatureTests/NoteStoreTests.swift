@@ -55,6 +55,29 @@ private final class Shown { var times = 0 }
         #expect(try saved(note.id)?.text == "Item 7\nhttps://example.com/7")
     }
 
+    /// From an older version of the data.
+    @Test func aNoteThatIsBackShowsAtOnce() throws {
+        let shown = Shown()
+        let store = NoteStore(storage: storage, now: { [clock] in clock.now }, saveDelay: .seconds(60), showWindow: { shown.times += 1 })
+        let there = store.add(text: "There")
+        store.search = "There"
+        let back = Note(text: "Back", createdAt: clock.now)
+        storage.write(try back.encoded(), to: "Notes/\(back.id.uuidString)/note.json")
+        store.show(broughtBack: [back.id, there.id])
+        #expect(Set(store.notes.map(\.id)) == [there.id, back.id] && store.selection == [back.id, there.id])
+        #expect(store.search == "" && shown.times == 1)
+        store.setText("Back again", of: back.id)
+        store.flush()
+        #expect(try saved(back.id)?.text == "Back again")
+    }
+
+    @Test func aSavedNoteHasATitleUnlessItCanNotComeBack() throws {
+        let time = clock.now
+        #expect(NoteStore.title(ofSaved: try Note(text: "\n Release \nmore", createdAt: time).encoded()) == "Release")
+        #expect(NoteStore.title(ofSaved: try Note(text: " ", createdAt: time).encoded()) == nil)
+        #expect(NoteStore.title(ofSaved: Data("{".utf8)) == nil)
+    }
+
     @Test func textWaitsForTheDelayOrAFlush() throws {
         let store = makeStore()
         let note = store.add()

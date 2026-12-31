@@ -117,6 +117,23 @@ public final class NoteStore: NoteTaking {
         select([id])
     }
 
+    /// Shows notes whose files came back from an older version.
+    public func show(broughtBack ids: Set<Note.ID>) {
+        for id in ids where note(id) == nil {
+            if let note = storage.read(Self.file(of: id)).flatMap({ try? Note.decode($0) }) { notes.append(note) }
+        }
+        sort()
+        search = ""
+        select(ids.filter { note($0) != nil })
+        showWindow()
+    }
+
+    /// Nil when Tug can't show the note, or nothing is in it.
+    public static func title(ofSaved text: Data) -> String? {
+        guard let note = try? Note.decode(text), !note.isEmpty else { return nil }
+        return note.title
+    }
+
     /// Selects these notes, and saves. The empty notes that lose the selection are deleted.
     func select(_ ids: Set<Note.ID>) {
         isLeft = false
