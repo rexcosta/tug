@@ -22,7 +22,7 @@ struct Row: Equatable, Identifiable, Sendable {
     let memory: UInt64
     /// Share of the whole Mac, from 0 to 100. Nil without a reading before.
     let processor: Double?
-    /// Its programs, those with the same name as one, the heaviest in memory first. Empty for System and for Other programs.
+    /// All its programs, those with the same name as one, the heaviest in memory first. Empty for System and for Other programs.
     let parts: [Part]
 }
 
@@ -100,7 +100,7 @@ extension Reading {
             let byName = Dictionary(grouping: programs, by: \.name).map { name, same in
                 Part(name: name, count: same.count, memory: memory(same), processor: processor(same))
             }
-            let row = Row(id: kind, count: programs.count, memory: memory(programs), processor: processor(programs), parts: byName.heaviestFirst(limits.parts))
+            let row = Row(id: kind, count: programs.count, memory: memory(programs), processor: processor(programs), parts: byName.heaviestFirst())
             switch kind {
             case .simulator, .emulator: rows.append(row)
             default: if limits.isLarge(row) || keeping.contains(kind) { rows.append(row) } else { small += programs }
@@ -120,14 +120,26 @@ extension Reading {
 }
 
 extension [Part] {
-    /// The heaviest in memory first, then by name. After `limit` lines, one more holds the rest: "12 more" for 12 programs.
-    func heaviestFirst(_ limit: Int) -> [Part] {
-        let sorted = sorted { ($0.memory ?? 0) != ($1.memory ?? 0) ? ($0.memory ?? 0) > ($1.memory ?? 0) : $0.name < $1.name }
+    /// The heaviest in memory first, then by name.
+    func heaviestFirst() -> [Part] {
+        sorted { ($0.memory ?? 0) != ($1.memory ?? 0) ? ($0.memory ?? 0) > ($1.memory ?? 0) : $0.name < $1.name }
+    }
+
+    /// As the window lists them: in the order of the list, with those without a share last when that order is the processor. After
+    /// `limit` lines, one more holds the rest: "12 more" for 12 programs. The kernel is small in memory and often the busiest part of
+    /// System, so a list that is cut by memory alone would never show it.
+    func listed(byProcessor: Bool, limit: Int) -> [Part] {
+        let sorted = byProcessor ? sorted { first, second in
+            // Among equal shares, the memory decides, and then the name.
+            let (one, other) = (first.processor ?? -1, second.processor ?? -1)
+            if one != other { return one > other }
+            return (first.memory ?? 0) != (second.memory ?? 0) ? (first.memory ?? 0) > (second.memory ?? 0) : first.name < second.name
+        } : heaviestFirst()
         guard sorted.count > limit else { return sorted }
         let rest = sorted[limit...]
         let shares = rest.compactMap(\.processor)
         return sorted.prefix(limit) + [Part(
-            name: "\(rest.reduce(0) { $0 + $1.count }) more", count: rest.reduce(0) { $0 + $1.count },
+            name: "\(rest.reduce(0) { $0 + $1.count }.formatted()) more", count: rest.reduce(0) { $0 + $1.count },
             memory: rest.reduce(0) { $0 + ($1.memory ?? 0) }, processor: shares.isEmpty ? nil : shares.reduce(0, +)
         )]
     }

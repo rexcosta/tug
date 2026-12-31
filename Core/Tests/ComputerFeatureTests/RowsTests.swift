@@ -144,11 +144,27 @@ private let everyGroup = RowLimits(memory: 0, processor: 0)
         #expect(least.memory == 4 * GB && least.processor == 0)
     }
 
-    @Test func theInsideOfARowEndsWithTheRest() throws {
+    /// What the window lists of them is another question: that depends on the order of the list.
+    @Test func aRowHasAllItsParts() throws {
         let many = (1...45).map { program(1000 + Int32($0), "/Applications/Big.app/Contents/Helpers/helper-\($0)", memory: UInt64($0) * MB) }
         let big = try #require(reading(many).rows(before: nil).first { $0.id == .app("/Applications/Big.app") })
-        #expect(big.parts.count == 31 && big.parts.first?.name == "helper-45" && big.parts.last?.name == "15 more")
-        #expect(big.parts.last?.count == 15 && big.parts.last?.memory == 120 * MB)
+        #expect(big.parts.count == 45 && big.parts.first?.name == "helper-45" && big.parts.last?.name == "helper-1")
+    }
+
+    /// The kernel is small in memory and often the busiest part of System. Listed by memory only, it would never show.
+    @Test func theInsideIsInTheOrderOfTheListAndEndsWithTheRest() {
+        // The one with the most memory uses the least of the processor.
+        let parts = (1...45).map { Part(name: "helper-\($0)", count: 1, memory: UInt64($0) * MB, processor: Double(46 - $0)) }
+        let byMemory = parts.listed(byProcessor: false, limit: 30)
+        #expect(byMemory.count == 31 && byMemory.first?.name == "helper-45" && byMemory[29].name == "helper-16" && byMemory.last?.name == "15 more")
+        #expect(byMemory.last?.count == 15 && byMemory.last?.memory == 120 * MB && byMemory.last?.processor == 570)
+        let byProcessor = parts.listed(byProcessor: true, limit: 30)
+        #expect(byProcessor.count == 31 && byProcessor.first?.name == "helper-1" && byProcessor[29].name == "helper-30" && byProcessor.last?.name == "15 more")
+        #expect(byProcessor.last?.memory == 570 * MB && byProcessor.last?.processor == 120)
+        // One without a share comes last, and a short list has no line for the rest.
+        let two = [Part(name: "a", count: 1, memory: 3 * MB, processor: nil), Part(name: "b", count: 2, memory: 2 * MB, processor: 0.5)]
+        #expect(two.listed(byProcessor: false, limit: 30).map(\.name) == ["a", "b"] && two.listed(byProcessor: true, limit: 30).map(\.name) == ["b", "a"])
+        #expect(two.listed(byProcessor: true, limit: 1).map(\.name) == ["b", "1 more"] && two.listed(byProcessor: true, limit: 1).last?.processor == nil)
     }
 
     @Test func aNumberThatMacOSGivesToANewProgramStartsAgain() throws {

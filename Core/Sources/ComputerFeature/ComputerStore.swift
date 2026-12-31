@@ -52,7 +52,7 @@ public final class ComputerStore {
     private(set) var rows: [Row] = []
     private(set) var disk: Disk?
     private(set) var mac: Mac?
-    /// What is inside System. Nil until `ps` has answered.
+    /// All that is inside System. Nil until `ps` has answered.
     private(set) var systemParts: [Part]?
     /// Why the inside of System is missing.
     private(set) var systemProblem: String?
@@ -142,6 +142,11 @@ public final class ComputerStore {
         case .system: "macOS itself"
         case .others: "\(row.count.formatted()) processes"
         }
+    }
+
+    /// What the window lists inside a row: in the order of the list, and with one line for the rest after the 30 first.
+    func inside(_ row: Row) -> [Part] {
+        (row.id == .system ? systemParts ?? [] : row.parts).listed(byProcessor: order == .processor, limit: limits.parts)
     }
 
     private func inOrder(_ rows: [Row]) -> [Row] {
@@ -256,7 +261,7 @@ public final class ComputerStore {
             let moment = now()
             systemParts = ComputerFeature.systemParts(
                 now: lines, before: psBefore?.lines, seconds: psBefore.map { moment.timeIntervalSince($0.at) } ?? 0, programs: last?.programs ?? [],
-                cores: numbers?.cores ?? 0, limit: limits.parts
+                cores: numbers?.cores ?? 0
             )
             (psBefore, systemProblem) = ((moment, lines), nil)
         case .failure:

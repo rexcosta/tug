@@ -25,7 +25,7 @@ struct LiveComputer: ComputerTools {
 
     @concurrent func reading() async -> Reading {
         let at = ProcessInfo.processInfo.systemUptime
-        var programs = [Self.kernel]
+        var programs: [Program] = []
         var launches: [Program.ID: Launch] = [:]
         for pid in Self.numbers() {
             guard let program = program(pid) else { continue }
@@ -45,11 +45,6 @@ struct LiveComputer: ComputerTools {
         }
         return Reading(at: at, machine: Self.machine(), programs: programs, dockApps: dock, launches: launches)
     }
-
-    /// macOS gives the kernel no path, and it is often the busiest part of System.
-    private static let kernel = Program(
-        id: .init(pid: 0, start: 0), parent: 0, isOwn: false, path: "/kernel_task", processorTime: nil, memory: nil, responsible: nil
-    )
 
     private static func numbers() -> [pid_t] {
         // Some may start between the two calls.

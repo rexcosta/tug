@@ -1,6 +1,7 @@
 import ActionsFeature
 import CalendarFeature
 import CleanupFeature
+import ComputerFeature
 import DashboardFeature
 import EmulatorsFeature
 import FirebaseFeature
@@ -45,6 +46,7 @@ struct TugApp: App {
                 JiraCommands(jira: features.jira, actions: features.runner)
                 CalendarCommands(calendar: features.calendar)
                 EmulatorCommands()
+                ComputerCommands()
             }
         }
 
@@ -114,6 +116,12 @@ struct TugApp: App {
 
         Window("Emulators", id: EmulatorsWindow.id) {
             FolderWindow(start: delegate.start) { EmulatorsWindow(emulators: $0.emulators, notes: $0.notes) }
+                .frame(minWidth: 720, minHeight: 440)
+        }
+        .defaultSize(width: 1040, height: 720)
+
+        Window("Computer", id: ComputerWindow.id) {
+            FolderWindow(start: delegate.start) { ComputerWindow(computer: $0.computer) }
                 .frame(minWidth: 720, minHeight: 440)
         }
         .defaultSize(width: 1040, height: 720)

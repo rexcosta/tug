@@ -1,6 +1,7 @@
 import ActionsFeature
 import CalendarFeature
 import CleanupFeature
+import ComputerFeature
 import EmulatorsFeature
 import FirebaseFeature
 import GitHubFeature
@@ -25,6 +26,9 @@ struct DashboardButtons: ToolbarContent {
         ToolbarItem(placement: .primaryAction) { WindowButton(title: "Firebase", symbol: "flame", key: "F", id: FirebaseWindow.id) }
         ToolbarItem(placement: .primaryAction) { WindowButton(title: "Jira", symbol: "checklist", key: "J", id: JiraWindow.id) }
         ToolbarItem(placement: .primaryAction) { EmulatorsButton(emulators: emulators) }
+        ToolbarItem(placement: .primaryAction) {
+            WindowButton(title: "Computer", symbol: "desktopcomputer", key: "C", keys: "⌥⌘C", id: ComputerWindow.id)
+        }
         ToolbarItem(placement: .primaryAction) { WindowButton(title: "Actions", symbol: "terminal", key: "A", id: ActionsWindow.id) }
         ToolbarItem(placement: .primaryAction) { reminders }
     }
@@ -36,10 +40,12 @@ private struct WindowButton: View {
     let title: String
     let symbol: String
     let key: String
+    /// The whole shortcut, for a window whose letter another window has with Shift.
+    var keys: String?
     let id: String
 
     var body: some View {
         Button { openWindow(id: id) } label: { Label(title, systemImage: symbol) }
-            .help("\(title) (⇧⌘\(key))")
+            .help("\(title) (\(keys ?? "⇧⌘\(key)"))")
     }
 }

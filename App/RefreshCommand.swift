@@ -1,5 +1,6 @@
 import CalendarFeature
 import CleanupFeature
+import ComputerFeature
 import DashboardFeature
 import EmulatorsFeature
 import FirebaseFeature
@@ -8,8 +9,8 @@ import JiraFeature
 import NewsFeature
 import SwiftUI
 
-/// Refresh in the View menu: GitHub, the news, the scan, the crashes, Jira, the calendar or the emulators when their window is in front, and
-/// the widgets of the dashboard otherwise.
+/// Refresh in the View menu: GitHub, the news, the scan, the crashes, Jira, the calendar, the emulators or the computer when their window is
+/// in front, and the widgets of the dashboard otherwise.
 struct RefreshCommand: View {
     /// Each of them comes only from its own window.
     @FocusedValue(GitHubStore.self) private var github
@@ -19,6 +20,7 @@ struct RefreshCommand: View {
     @FocusedValue(JiraStore.self) private var jira
     @FocusedValue(CalendarStore.self) private var calendar
     @FocusedValue(EmulatorStore.self) private var emulators
+    @FocusedValue(ComputerStore.self) private var computer
     let dashboard: DashboardStore
 
     var body: some View {
@@ -28,6 +30,7 @@ struct RefreshCommand: View {
             if let jira { return jira.refresh() }
             if let calendar { return calendar.refresh() }
             if let emulators { return emulators.refresh() }
+            if let computer { return computer.refresh() }
             Task {
                 if let github { return await github.refresh() }
                 if let news { return await news.refresh() }

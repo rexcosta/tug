@@ -3,12 +3,12 @@ import Testing
 @testable import ComputerFeature
 
 @Suite struct SystemProgramsTests {
-    /// Three lines as this Mac gave them on 2026-12-31.
+    /// The first and the last line are as this Mac gave them on 2026-12-31. The one in the middle is made up, for minutes past 99.
     @Test func itReadsWhatPSWrites() {
-        let lines = psLines("  417  39:58.72 217216\n    0 131:07.40  11264\n98081   0:00.02    992\n")
+        let lines = psLines("  417  39:58.72 217216\n  344 131:07.40  11264\n98081   0:00.02    992\n")
         #expect(lines.count == 3)
         #expect(lines[417] == PSLine(processorTime: 2398.72, memory: 217_216 * 1024))
-        #expect(lines[0] == PSLine(processorTime: 7867.4, memory: 11_264 * 1024))
+        #expect(lines[344] == PSLine(processorTime: 7867.4, memory: 11_264 * 1024))
         #expect(lines[98081] == PSLine(processorTime: 0.02, memory: 992 * 1024))
     }
 
@@ -35,10 +35,11 @@ import Testing
         #expect(systemParts(now: now, before: nil, seconds: 6, programs: programs, cores: 14).map(\.processor) == [nil, nil])
     }
 
-    @Test func afterTheLimitOneLineHoldsTheRest() {
-        let programs = (1...5).map { program(Int32($0), "/usr/libexec/daemon-\($0)", own: false) }
-        let now = Dictionary(uniqueKeysWithValues: (1...5).map { (Int32($0), PSLine(processorTime: 0, memory: UInt64($0) * MB)) })
-        let parts = systemParts(now: now, before: nil, seconds: 6, programs: programs, cores: 14, limit: 2)
-        #expect(parts.map(\.name) == ["daemon-5", "daemon-4", "3 more"] && parts.last?.memory == 6 * MB && parts.last?.count == 3)
+    /// What the window lists of them depends on the order of the list.
+    @Test func itHasEveryProgramOfTheSystem() {
+        let programs = (1...45).map { program(Int32($0), "/usr/libexec/daemon-\($0)", own: false) }
+        let now = Dictionary(uniqueKeysWithValues: (1...45).map { (Int32($0), PSLine(processorTime: 0, memory: UInt64($0) * MB)) })
+        let parts = systemParts(now: now, before: nil, seconds: 6, programs: programs, cores: 14)
+        #expect(parts.count == 45 && parts.first?.name == "daemon-45" && parts.last?.name == "daemon-1")
     }
 }

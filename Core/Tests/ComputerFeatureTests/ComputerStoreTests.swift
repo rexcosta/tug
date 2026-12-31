@@ -70,7 +70,7 @@ private func look(_ number: Int, safariMemory: UInt64 = 300 * MB, others: [Progr
         #expect(store.rows.contains { $0.id == .program("trustd") })
         setup.clock.now += 2
         setup.pauses.end(ComputerStore.pause)
-        await until { setup.computer.count("reading") == 3 }
+        await until { setup.computer.count("reading") == 3 && setup.pauses.lengths.contains(ComputerStore.pause) }
         #expect(!store.rows.contains { $0.id == .program("trustd") })
     }
 
@@ -81,7 +81,7 @@ private func look(_ number: Int, safariMemory: UInt64 = 300 * MB, others: [Progr
         store.selection = .row(safariRow)
         #expect(store.selectedRow?.id == safariRow)
         setup.pauses.end(ComputerStore.firstPause)
-        await until { setup.computer.count("reading") == 2 }
+        await until { setup.computer.count("reading") == 2 && setup.pauses.lengths.contains(ComputerStore.pause) }
         #expect(store.selection == .mac)
         store.selection = .row(xcodeRow)
         store.closed()
@@ -109,6 +109,26 @@ private func look(_ number: Int, safariMemory: UInt64 = 300 * MB, others: [Progr
         #expect(store.systemParts == nil && setup.computer.count("ps") == 2)
     }
 
+    @Test func theInsideOfARowIsInTheOrderOfTheList() async throws {
+        let setup = ComputerSetup([look(0), look(1)])
+        // `launchd` has more memory, and `logd` uses more of the processor.
+        setup.computer.ps = .success([1: PSLine(processorTime: 5, memory: 50 * MB), 2: PSLine(processorTime: 1, memory: 10 * MB)])
+        let store = await setup.openStore(readings: 2)
+        store.selection = .row(.system)
+        await until { store.systemParts != nil && setup.pauses.lengths.contains(ComputerStore.systemPause) }
+        setup.computer.ps = .success([1: PSLine(processorTime: 5, memory: 50 * MB), 2: PSLine(processorTime: 1.84, memory: 10 * MB)])
+        setup.clock.now += 6
+        setup.pauses.end(ComputerStore.systemPause)
+        await until { store.systemParts?.contains { ($0.processor ?? 0) > 0 } == true }
+        let system = try #require(store.selectedRow)
+        #expect(store.order == .memory && store.inside(system).map(\.name) == ["launchd", "logd"])
+        store.order = .processor
+        #expect(store.inside(system).map(\.name) == ["logd", "launchd"])
+        // A row of the person's own programs has its parts with it.
+        let safari = try #require(store.rows.first { $0.id == safariRow })
+        #expect(store.inside(safari).map(\.name) == ["Safari"])
+    }
+
     @Test func whenPSFailsTheInsideSaysSo() async {
         let setup = ComputerSetup([look(0)])
         setup.computer.ps = .failure(.failed("ps: illegal option"))
@@ -126,7 +146,7 @@ private func look(_ number: Int, safariMemory: UInt64 = 300 * MB, others: [Progr
         #expect(store.disk?.free == 123_400_000_000 && setup.computer.count("disk") == 1)
         setup.computer.disk = nil
         setup.pauses.end(ComputerStore.diskPause)
-        await until { setup.computer.count("disk") == 2 }
+        await until { setup.computer.count("disk") == 2 && setup.pauses.lengths.contains(ComputerStore.diskPause) }
         // macOS gave nothing this time: the number from before stays.
         #expect(store.disk?.free == 123_400_000_000)
     }

@@ -36,9 +36,9 @@ private func seconds(ofTime text: Substring) -> Double? {
     return Double((minutes * 60 + whole) * scale + fraction) / Double(scale)
 }
 
-/// What is inside System: the programs of other users, those with the same name as one, the heaviest in memory first. One that `ps`
-/// doesn't know is left out. After `limit` lines, one more holds the rest.
-func systemParts(now: [Int32: PSLine], before: [Int32: PSLine]?, seconds: Double, programs: [Program], cores: Int, limit: Int = 30) -> [Part] {
+/// What is inside System: all the programs of other users, those with the same name as one, the heaviest in memory first. One that `ps`
+/// doesn't know is left out.
+func systemParts(now: [Int32: PSLine], before: [Int32: PSLine]?, seconds: Double, programs: [Program], cores: Int) -> [Part] {
     let known = programs.filter { !$0.isOwn && !$0.name.isEmpty && now[$0.id.pid] != nil }
     let parts = Dictionary(grouping: known, by: \.name).map { name, same in
         let numbers = same.map(\.id.pid)
@@ -51,5 +51,5 @@ func systemParts(now: [Int32: PSLine], before: [Int32: PSLine]?, seconds: Double
             name: name, count: same.count, memory: numbers.reduce(0) { $0 + (now[$1]?.memory ?? 0) }, processor: before == nil ? nil : shares.reduce(0, +)
         )
     }
-    return parts.heaviestFirst(limit)
+    return parts.heaviestFirst()
 }
