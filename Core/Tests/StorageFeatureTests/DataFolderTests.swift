@@ -50,12 +50,14 @@ import TestSupport
 
     /// It would find the folder in use, by the first one.
     @Test func anotherTryMeanwhileDoesNothing() async throws {
-        for number in 1...300 { try write("x", to: place.file("Data/\(number).json")) }
-        let folder = place.folder()
+        // It goes to the Trash while the folder opens.
+        try write("x", to: place.file("Notes/x.txt"))
+        let goOn = place.holdSteps(), folder = place.folder()
         let first = Task { await folder.open() }
         await until { folder.isOpening }
         #expect(await folder.open() == nil)
         #expect(folder.isOpening && folder.problem == nil)
+        goOn()
         #expect(await first.value != nil)
         #expect(!folder.isOpening)
     }
