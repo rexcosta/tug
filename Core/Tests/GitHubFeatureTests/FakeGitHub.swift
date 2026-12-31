@@ -7,7 +7,7 @@ typealias JSON = [String: Any]
 /// Answers like `gh` on a machine whose GitHub holds `repos`, recording every command.
 /// The answers have the shape of the real ones, taken from `gh` 2.103.
 final class FakeGitHub: CommandRunner, @unchecked Sendable {
-    enum Failure { case loggedOut, badToken, network }
+    enum Failure { case loggedOut, badToken, network, refused }
 
     private let lock = NSLock()
     private var recorded: [[String]] = []
@@ -26,6 +26,9 @@ final class FakeGitHub: CommandRunner, @unchecked Sendable {
     var prComments: JSON = ["comments": ["nodes": [JSON]()], "reviews": ["nodes": [JSON]()], "reviewThreads": ["nodes": [JSON]()]]
     var commentsFail = false
     var slowRepos: Set<String> = []
+    /// What the search for the widgets finds. GitHub sends null for a PR that the login may not see.
+    var waiting: [Any] = []
+    var mine: [Any] = []
     /// What `gh auth login --web` prints while it waits, from the source of `gh` 2.103.
     var loginLines = [
         "", "! First copy your one-time code: AB12-CD34",
@@ -69,6 +72,7 @@ final class FakeGitHub: CommandRunner, @unchecked Sendable {
         case .loggedOut: return CommandResult(exitCode: 4, stderr: "To get started with GitHub CLI, please run:  gh auth login\n")
         case .badToken: return CommandResult(exitCode: 1, stderr: "gh: Bad credentials (HTTP 401)\n")
         case .network: return CommandResult(exitCode: 1, stderr: "\nerror connecting to api.github.com\ncheck your internet connection\n")
+        case .refused: return CommandResult(exitCode: 1, stderr: "gh: Resource protected by organization SAML enforcement.\n")
         case nil: break
         }
 
@@ -80,8 +84,16 @@ final class FakeGitHub: CommandRunner, @unchecked Sendable {
         let query = value("query", arguments) ?? ""
         let start = Int(value("cursor", arguments) ?? "0")!
 
+        let account: JSON = ["login": viewer, "organizations": ["nodes": organizations.map { ["login": $0] }]]
+
+        if query.contains("search(") {
+            let found = value("search", arguments)?.contains("author:@me") == true ? mine : waiting
+            // GitHub sends only what the query asks for.
+            return ok(["viewer": account, "search": ["nodes": found.map { pr in (pr as? JSON)?.filter { query.contains($0.key) } ?? pr }]])
+        }
+
         if query.contains("{ viewer {") {
-            return ok(["viewer": ["login": viewer, "organizations": ["nodes": organizations.map { ["login": $0] }]]])
+            return ok(["viewer": account])
         }
 
         if query.contains("repositories(") {
@@ -135,4 +147,21 @@ func prJSON(_ number: Int, _ over: JSON = [:]) -> JSON {
         "commits": ["nodes": [["commit": ["committedDate": "2026-10-22T09:00:00Z", "statusCheckRollup": NSNull()] as JSON]]],
     ]
     return base.merging(over) { $1 }
+}
+
+/// One PR as the search for the widgets returns it.
+func foundJSON(_ number: Int, in repository: String = "your-org/app", _ over: JSON = [:]) -> JSON {
+    let names = repository.split(separator: "/").map(String.init)
+    let base: JSON = [
+        "number": number, "title": "PR \(number)", "url": "https://github.com/\(repository)/pull/\(number)", "isDraft": false,
+        "createdAt": "2026-10-22T10:00:00Z", "headRefName": "feature-\(number)", "baseRefName": "main", "reviewDecision": NSNull(),
+        "mergeable": "UNKNOWN", "mergeStateStatus": "UNKNOWN", "author": ["__typename": "User", "login": "alice"],
+        "repository": ["name": names[1], "owner": ["login": names[0]]], "commits": checksJSON(nil),
+    ]
+    return base.merging(over) { $1 }
+}
+
+/// The checks of the last commit, all in one word.
+func checksJSON(_ state: String?) -> JSON {
+    ["nodes": [["commit": ["statusCheckRollup": state.map { ["state": $0] as Any } ?? NSNull()]]]]
 }

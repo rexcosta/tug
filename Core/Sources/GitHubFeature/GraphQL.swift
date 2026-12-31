@@ -34,6 +34,28 @@ enum Queries {
         reviewThreads(last: 100) { nodes { isResolved isOutdated path line originalLine \
         comments(first: 50) { nodes { author { __typename login } body createdAt url } } } } } } }
         """
+
+    /// The PRs that a search in all of GitHub finds, for a widget. It costs 1 of the 5,000 points an hour. To read an account costs about 14 for
+    /// each page of PRs. GitHub gives up after 10 seconds, so each widget asks only for what it shows.
+    private static func search(first count: Int, _ more: String) -> String {
+        """
+        query($search: String!) { viewer { login organizations(first: 100) { nodes { login } } } \
+        search(type: ISSUE, first: \(count), query: $search) { nodes { ... on PullRequest { \
+        number title url isDraft createdAt headRefName baseRefName author { __typename login } repository { name owner { login } } \
+        \(more) } } } }
+        """
+    }
+
+    /// Those that wait for a review.
+    static let waiting = search(first: 50, """
+        timelineItems(last: 20, itemTypes: [REVIEW_REQUESTED_EVENT]) { nodes { ... on ReviewRequestedEvent { \
+        createdAt requestedReviewer { __typename ... on User { login } } } } }
+        """)
+
+    /// Those of the person. They are fewer, because in a big repository GitHub needs about 8 seconds to find out whether 50 PRs can be merged.
+    static let mine = search(first: 20, """
+        reviewDecision mergeable mergeStateStatus commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+        """)
 }
 
 // The answers of the queries above, as far as the app reads them.
@@ -44,6 +66,8 @@ struct ViewerData: Decodable {
     struct Viewer: Decodable {
         var login: String
         var organizations: Nodes<LoginNode>
+
+        var account: Account { Account(viewer: login, organizations: organizations.found.map(\.login)) }
     }
 
     var viewer: Viewer
@@ -179,6 +203,86 @@ struct PullRequestNode: Decodable {
             checks: commit?.statusCheckRollup?.contexts.found.compactMap(\.check) ?? [],
             branch: headRefName, baseBranch: baseRefName
         )
+    }
+}
+
+struct SearchData: Decodable {
+    var viewer: ViewerData.Viewer
+    var search: Nodes<FoundNode>
+}
+
+/// A PR of a search.
+struct FoundNode: Decodable {
+    struct Repository: Decodable {
+        var name: String
+        var owner: LoginNode
+    }
+
+    struct Request: Decodable {
+        var createdAt: Date
+        /// Nil when the account or the team is gone.
+        var requestedReviewer: ActorNode?
+    }
+
+    struct CommitNode: Decodable {
+        struct Commit: Decodable {
+            /// All checks in one word.
+            struct Rollup: Decodable { var state: String }
+
+            var statusCheckRollup: Rollup?
+        }
+
+        var commit: Commit
+    }
+
+    var number: Int
+    var title: String
+    var url: URL
+    var isDraft: Bool
+    var createdAt: Date
+    var headRefName: String
+    var baseRefName: String
+    var author: ActorNode?
+    var repository: Repository
+    /// Only of those that wait for a review.
+    var timelineItems: Nodes<Request>?
+    // The rest only of those of the person.
+    var reviewDecision: String?
+    var mergeable: String?
+    var mergeStateStatus: String?
+    var commits: Nodes<CommitNode>?
+
+    func found(viewer: String) -> FoundPR {
+        FoundPR(
+            pr: PullRequest(
+                owner: repository.owner.login, repo: repository.name, number: number, title: title, url: url, author: author?.actor ?? .ghost,
+                isDraft: isDraft, reviewDecision: reviewDecision.flatMap(ReviewDecision.init), createdAt: createdAt, lastCommitAt: nil,
+                comments: [], reviews: [], reviewRequests: [], checks: [], branch: headRefName, baseBranch: baseRefName
+            ),
+            waitingSince: waitingSince(viewer: viewer), status: status
+        )
+    }
+
+    /// Since the newest request of the person, or else of a team, because GitHub doesn't say here who is in it. There can be neither among the
+    /// last 20 requests, and then since it was opened.
+    private func waitingSince(viewer: String) -> Date {
+        let requests = timelineItems?.found ?? []
+        let ofViewer = requests.filter { $0.requestedReviewer?.login.map { isSameLogin($0, viewer) } == true }
+        let ofTeams = requests.filter { $0.requestedReviewer?.__typename == "Team" }
+        return (ofViewer.isEmpty ? ofTeams : ofViewer).map(\.createdAt).max() ?? createdAt
+    }
+
+    /// The first one that is true. GitHub says UNKNOWN until it has found out whether the PR can be merged, and that is no status.
+    private var status: PRStatus? {
+        let checks = commits?.found.last?.commit.statusCheckRollup?.state
+        if isDraft { return .draft }
+        if mergeable == "CONFLICTING" { return .conflicts }
+        if checks == "FAILURE" || checks == "ERROR" { return .checksFailed }
+        if reviewDecision == "CHANGES_REQUESTED" { return .changesRequested }
+        if mergeStateStatus == "CLEAN" || mergeStateStatus == "HAS_HOOKS" { return .readyToMerge }
+        if checks == "PENDING" || checks == "EXPECTED" { return .checksRunning }
+        if reviewDecision == "REVIEW_REQUIRED" { return .reviewRequired }
+        return reviewDecision == "APPROVED" ? .approved : nil
     }
 }
 

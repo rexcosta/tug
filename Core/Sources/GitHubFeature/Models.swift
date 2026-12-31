@@ -174,6 +174,33 @@ struct Snapshot: Hashable, Sendable {
     }
 }
 
+/// What the person has to do about a PR of their own, or what it waits for.
+enum PRStatus: Hashable, Sendable {
+    case draft, conflicts, checksFailed, changesRequested, readyToMerge, checksRunning, reviewRequired, approved
+}
+
+/// A PR that the search for the widgets found.
+struct FoundPR: Identifiable, Hashable, Sendable {
+    /// Without its comments, reviews and checks, which the search doesn't read.
+    var pr: PullRequest
+    /// Since when it waits for a review of the person.
+    var waitingSince: Date
+    /// Nil when GitHub says nothing about it.
+    var status: PRStatus?
+
+    var id: PullRequest.ID { pr.id }
+}
+
+/// What one search found in all of GitHub.
+struct FoundPRs: Equatable, Sendable {
+    var account: Account
+    /// Those that wait for a review of the person, or of one of their teams.
+    var waiting: [FoundPR]
+    /// Those of the person.
+    var mine: [FoundPR]
+    var fetchedAt: Date
+}
+
 extension ReminderSubject {
     init(_ pr: PullRequest) { self.init(owner: pr.owner, repo: pr.repo, number: pr.number, title: pr.title, url: pr.url) }
 

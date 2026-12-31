@@ -65,6 +65,8 @@ public final class GitHubStore {
     /// What a reminder is about, until the data shows whether it is still open.
     private var target: ReminderSubject?
 
+    /// For the widgets of the dashboard.
+    let search: PRSearch
     @ObservationIgnored private let client: GitHubClient
     @ObservationIgnored private let storage: any Storage
     @ObservationIgnored private let now: () -> Date
@@ -76,6 +78,7 @@ public final class GitHubStore {
         self.client = client
         self.storage = storage
         self.now = now
+        search = PRSearch(client: client, now: now)
         let file = storage.load(File.self, from: Self.path) ?? File()
         chosenOwner = file.owner
         addedOwners = file.addedOwners ?? []
@@ -169,10 +172,6 @@ public final class GitHubStore {
     private func ownerToShow(_ account: Account) -> String {
         let wanted = [target?.owner, selectedOwner, chosenOwner].compactMap { $0 }
         return wanted.first(where: owners.contains) ?? account.organizations.first ?? account.viewer
-    }
-
-    private func describe(_ error: any Error) -> String {
-        (error as? GitHubError)?.message ?? error.localizedDescription
     }
 
     // MARK: Setup
