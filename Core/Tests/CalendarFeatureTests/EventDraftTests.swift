@@ -136,6 +136,8 @@ import TestSupport
         #expect(reminders(draft, [old]) == ["1 day before: 2027-01-19T16:00:00Z", "1 month after: 2027-02-20T09:00:00Z"])
         draft.isAllDay = true
         #expect(reminders(draft, [old]) == ["1 day before: 2027-01-19T09:00:00Z", "1 month after: 2027-02-20T09:00:00Z"])
+        draft.add(ReminderRule(2, .days, .before))
+        #expect(reminders(draft, [old]).first == "2 days before: 2027-01-18T09:00:00Z")
     }
 
     /// It keeps its new time until the event moves.

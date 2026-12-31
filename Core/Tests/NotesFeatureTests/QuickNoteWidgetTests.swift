@@ -124,12 +124,6 @@ import TestSupport
         #expect(picture(of: window) != before)
     }
 
-    private func picture(of window: NSWindow) -> Data? {
-        guard let view = window.contentView, let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
-        view.cacheDisplay(in: view.bounds, to: picture)
-        return picture.tiffRepresentation
-    }
-
     // MARK: The notes
 
     /// Also those that the search in the Notes window hides, but not a new one that is still empty.

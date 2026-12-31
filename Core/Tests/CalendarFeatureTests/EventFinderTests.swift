@@ -84,6 +84,13 @@ private func lunch(
         #expect(fate(of: one[2], one, thursdays) == found(thursdays[2], thursdays))
     }
 
+    /// A daily one has others in its week. So the day has to say which one it is.
+    @Test func allDaysFromOneOnMove() {
+        let daily = (11...15).map { lunch("2027-01-\($0)T09:00:00Z") }, moved = daily[..<2] + (13...15).map { lunch("2027-01-\($0)T10:00:00Z", id: "C") }
+        #expect(fate(of: daily[3], daily, Array(moved)) == found(moved[3], Array(moved)))
+        #expect(fate(of: daily[1], daily, Array(moved)) == found(daily[1], Array(moved)))
+    }
+
     @Test func theSeriesGetsAnotherTitleAndTime() {
         let all = ["01-06", "01-13", "01-20"].map { lunch("2027-\($0)T10:00:00Z", title: "Lunch") }
         #expect(fate(of: series[1], series, all) == found(all[1], all))
@@ -153,6 +160,9 @@ private func lunch(
         #expect(fate(of: series[1], series, [], calendars: [.home, work, copy]) == .unknown)
         let school = MacCalendarInfo(id: "work-3", name: "Work", account: "School", color: .blue)
         #expect(fate(of: series[1], series, [], calendars: [.home, school]) == .unknown)
+        // The person can give it another name.
+        let renamed = MacCalendarInfo(id: "work-1", name: "Team", account: "Example Mail", color: .blue)
+        #expect(fate(of: series[1], series, [], calendars: [.home, renamed]) == .missing)
     }
 
     @Test func withoutItsCalendarNobodyKnows() {

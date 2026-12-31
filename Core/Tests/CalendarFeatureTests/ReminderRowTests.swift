@@ -80,8 +80,11 @@ private let dayBefore = ReminderRule(1, .days, .before), monthAfter = ReminderRu
             day("2027-01-20"): DayMarks(calendars: [.work], hasOwn: false, count: 1, reminders: 2),
             day("2027-01-21"): DayMarks(calendars: [], hasOwn: false, count: 0, reminders: 1),
         ])
-        let month = spoken(in: draw(MonthView(reminders: reminders).environment(store)))
+        let window = draw(MonthView(reminders: reminders).environment(store)), month = spoken(in: window), withDots = picture(of: window)
         #expect(month.contains("Wednesday 20 January, 1 event, 2 reminders") && month.contains("Thursday 21 January, 1 reminder"))
+        store.showsReminders = false
+        window.layoutIfNeeded()
+        #expect(spoken(in: window).contains("Thursday 21 January") && picture(of: window) != withDots)
     }
 
     // MARK: The toggle

@@ -138,6 +138,9 @@ private let weekBefore = ReminderRule(1, .weeks, .before), monthAfter = Reminder
         var rang = onTheDay
         rang.isRead = true
         #expect(after(found, rang, at: "2027-01-14T09:30:00Z", in: "America/New_York") == rang)
+        // Also after the event: it is too late only when the event has moved.
+        let dayAfter = Reminder(subject: event(14, 10), dueAt: at("2027-01-15T09:00:00Z"), rule: ReminderRule(1, .days, .after))
+        #expect(after(.found(dayAfter.subject), dayAfter, at: "2027-01-15T05:00:00Z", in: "Asia/Tokyo")?.dueAt == at("2027-01-15T05:00:05Z"))
         // A moment stays that moment.
         #expect(after(.found(.macEvent()), toCome, in: "America/New_York") == toCome)
     }
@@ -278,6 +281,7 @@ private let weekBefore = ReminderRule(1, .weeks, .before), monthAfter = Reminder
         let store = makeStore(), own = ReminderSubject.event(days("2027-01-14"))
         await store.add([ReminderRule(0, .minutes, .before)], to: own)
         await store.add([minutesBefore], to: event)
+        await store.sync()
         #expect(scheduler.texts.values.map(\.body).sorted() == ["14 January, all day", "Starts in 10 minutes, at 16:00"])
         scheduler.calendar = calendar(in: "America/New_York")
         await store.sync()

@@ -207,6 +207,11 @@ import TestSupport
             center.post(name: .NSSystemTimeZoneDidChange, object: nil)
             await until { store.calendar.timeZone.identifier == "Asia/Tokyo" }
             #expect(store.calendar.timeZone.identifier == "Asia/Tokyo")
+            // Such as the first day of the week.
+            setup.calendar = calendar(firstWeekday: 1)
+            center.post(name: NSLocale.currentLocaleDidChangeNotification, object: nil)
+            await until { store.calendar.firstWeekday == 1 }
+            #expect(store.calendar.firstWeekday == 1)
         }
     }
 }

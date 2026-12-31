@@ -16,10 +16,11 @@ import TestSupport
         let store = setup.makeStore(), own = OwnEvent(id: UUID(), title: "Renew the domain", notes: "", time: days("2027-01-25", "2027-01-26"))
         store.save(own)
         store.leave()
-        // The reminder has the title and the time of before, as in an old notification.
+        // Two days later. The reminder has the title and the time of before, as in an old notification.
+        setup.now = at("2027-01-16T08:00:00Z")
         store.show(ReminderSubject(event: .init(own: own.id, time: days("2027-01-20")), title: "Domain"))
         #expect(store.chosenDay == day("2027-01-25") && store.selection == .event(.own(own.id), on: day("2027-01-25")))
-        #expect(store.selected?.title == "Renew the domain")
+        #expect(store.selected?.title == "Renew the domain" && store.today == day("2027-01-16"))
     }
 
     @Test func itGoesToOneOfCalendar() async {
@@ -108,6 +109,14 @@ import TestSupport
         store.show(own)
         #expect(Set(page(store)).isSuperset(of: ["Renew the domain", "Wednesday 20 January, all day", "Only in Tug", "Tug can’t find this event."]))
         #expect(!press("Edit…", in: draw(EventPage(others: OtherFeatures()).environment(store))))
+    }
+
+    /// Until then, nobody knows. One that is only in Tug needs no look.
+    @Test func itSaysNothingBeforeItHasLooked() async throws {
+        let store = await setup.openStore(), conference = macEvent("Conference", days("2031-07-01"))
+        #expect(store.searchResult(for: try #require(CalendarEvent(subject(conference), in: calendar()))) == nil)
+        let own = ReminderSubject(event: .init(own: UUID(), time: days("2031-07-01")), title: "Renew the domain")
+        #expect(store.searchResult(for: try #require(CalendarEvent(own, in: calendar()))) == "Tug can’t find this event.")
     }
 
     /// Nothing of the Calendar app shows any more then.

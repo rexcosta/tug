@@ -103,10 +103,12 @@ private let dayBefore = ReminderRule(1, .days, .before), tenMinutes = ReminderRu
     /// A day of a series that was moved. Its planned start finds it again.
     @Test func anEventOfCalendarGetsAReminder() async throws {
         let standup = standup(moments("2027-01-14T16:00:00Z", "2027-01-14T16:15:00Z"), planned: "2027-01-13T09:30:00Z")
-        setup.mac.events = [standup, self.standup(moments("2027-01-15T09:30:00Z", "2027-01-15T09:45:00Z"), planned: "2027-01-15T09:30:00Z")]
+        let next = self.standup(moments("2027-01-15T09:30:00Z", "2027-01-15T09:45:00Z"), planned: "2027-01-15T09:30:00Z")
+        setup.mac.events = [standup, next]
+        reminders.all = [Reminder(subject: ReminderSubject(next, among: [standup, next], in: calendar()), dueAt: at("2027-01-15T09:20:00Z"), rule: tenMinutes)]
         let store = setup.makeStore(), window = draw(CalendarWindow(calendar: store, others: OtherFeatures(reminders: reminders)), size: NSSize(width: 1040, height: 720))
         let following = Task { await store.follow(reminders, center: NotificationCenter()) { _ = try? await Task.sleep(for: $0) } }
-        await until { !store.isWaiting }
+        await until { !store.isWaiting && reminders.fates.count == 1 }
         store.selection = .event(standup.eventID, on: day("2027-01-14"))
 
         let subject = store.subject(of: try #require(store.selected)), mac = ReminderSubject.Event.Mac(
@@ -116,8 +118,9 @@ private let dayBefore = ReminderRule(1, .days, .before), tenMinutes = ReminderRu
         #expect(subject == ReminderSubject(event: .init(mac: mac, time: standup.time), title: "Team standup"))
         #expect(press("1 Month After", in: draw(VStack { EventReminderTimes(reminders: reminders, event: subject) })))
         // Tug follows it from now on.
-        await until { store.followed == [subject.id: standup] }
-        #expect(store.followed == [subject.id: standup] && reminders.all.map(\.subject) == [subject] && reminders.all.map(\.rule) == [monthAfter])
+        await until { store.followed[subject.id] == standup }
+        #expect(store.followed.count == 2 && store.followed[subject.id] == standup)
+        #expect(reminders.all.last?.subject == subject && reminders.all.map(\.rule) == [tenMinutes, monthAfter])
 
         // Also when the window has gone on to other days.
         store.move(months: 8)

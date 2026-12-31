@@ -9,6 +9,13 @@ import SwiftUI
     return window
 }
 
+/// How the window looks, to compare with another picture of it.
+@MainActor public func picture(of window: NSWindow) -> Data? {
+    guard let view = window.contentView, let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
+    view.cacheDisplay(in: view.bounds, to: picture)
+    return picture.tiffRepresentation
+}
+
 /// The views of AppKit of this kind, such as the switches in a form of SwiftUI.
 @MainActor public func views<Kind: NSView>(_ type: Kind.Type, in view: NSView?) -> [Kind] {
     guard let view else { return [] }
