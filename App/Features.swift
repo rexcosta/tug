@@ -60,6 +60,16 @@ final class Features {
         }, showWindow: { windows.open(NotesWindow.id) })
     }
 
+    /// What Tug follows also while no window is open. Until the task is cancelled.
+    func follow() async {
+        async let news: Void = news.keepFresh()
+        async let synced: Void = reminders.keepSynced()
+        async let calendar: Void = calendar.follow(reminders)
+        // In another time zone, a reminder for 9:00 comes at another moment.
+        for await _ in NotificationCenter.default.notifications(named: .NSSystemTimeZoneDidChange).map({ _ in () }) { await reminders.sync() }
+        _ = await (news, synced, calendar)
+    }
+
     /// For a click on a button of a notification, or on the notification itself.
     func answer(_ action: String, _ id: Reminder.ID, _ subject: ReminderSubject?) async {
         switch action {
@@ -92,6 +102,9 @@ final class Features {
         case .jira:
             jira.show(subject)
             windows.open(JiraWindow.id)
+        case .event:
+            calendar.show(subject)
+            windows.open(CalendarWindow.id)
         }
     }
 

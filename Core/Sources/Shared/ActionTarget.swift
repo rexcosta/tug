@@ -28,6 +28,8 @@ public enum ActionFolder: Hashable, Sendable {
     case news
     /// One for each project in Jira, because a project mostly has code of its own.
     case jira(site: String, project: String)
+    /// One for all events, because they have no repository either.
+    case events
 }
 
 /// Why an action can't run, as a whole sentence.

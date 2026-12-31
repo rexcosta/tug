@@ -55,6 +55,13 @@ import StorageFeature
         )
     }
 
+    /// Keeps Tug waiting before its next step on the disk, until the test calls what this gives. It counts for the folders that come after it.
+    public func holdSteps() -> () -> Void {
+        let isHeld = OSAllocatedUnfairLock(initialState: true)
+        beforeEachStep = { while isHeld.withLock(\.self) { usleep(1000) } }
+        return { isHeld.withLock { $0 = false } }
+    }
+
     /// The files of a new start.
     public func open(retryDelay: Duration = .seconds(60)) async throws -> FolderStorage {
         let folder = folder()

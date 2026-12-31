@@ -511,6 +511,8 @@ public final class DataFolder {
         }
         try await oldNotes.move(to: folder)
         await followPlan(in: folder, id: id)
+        // After that, because an older version brings its old number back.
+        try await Marker.raiseFormat(in: folder)
         openID = id
         let places = FolderStorage.Places(
             largeFiles: place.appending(path: "Large Files", directoryHint: .isDirectory), history: keepsHistory ? history(of: id) : nil
@@ -568,8 +570,9 @@ extension DataFolder.Problem {
 
 /// `tug.json`, which marks a folder as Tug's.
 struct Marker: Codable {
-    /// Of the whole folder. A Tug that finds a higher number than its own leaves the folder alone.
-    static let format = 1
+    /// Of the whole folder. A Tug that finds a higher number than its own leaves the folder alone. It is higher whenever an older Tug would lose
+    /// something at its next save: 2 has reminders and actions of events.
+    static let format = 2
     static let path = "tug.json"
 
     var format = Self.format
@@ -586,6 +589,13 @@ struct Marker: Codable {
     }
 
     func write(to folder: VersionedFolder) async throws { try await folder.write(encoded(), to: Self.path) }
+
+    static func raiseFormat(in folder: VersionedFolder) async throws {
+        // Without a good mark, a step to an older version went wrong. The folder opens all the same, so that the person can take another version.
+        guard let text = try await folder.read(path), var mark = try? JSONDecoder().decode(Marker.self, from: text), mark.format < format else { return }
+        mark.format = format
+        try await mark.write(to: folder)
+    }
 
     /// The ID of a folder that isn't open yet. Nil when it has no mark. Throws when it is one of a later Tug.
     static func id(in data: URL) throws -> UUID? {

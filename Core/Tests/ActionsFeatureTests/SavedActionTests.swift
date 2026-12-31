@@ -51,6 +51,15 @@ import TestSupport
         #expect(ActionStore(storage: storage).actions == [action])
     }
 
+    @Test func thoseOfEventsAreInTheFile() throws {
+        let storage = MemoryStorage(), store = ActionStore(storage: storage)
+        for action in store.actions { store.delete(action.id) }
+        FolderLinks(storage: storage).link(URL(filePath: "/Users/alice/Events"), for: .events)
+        let action = store.add(.event), text = String(decoding: try #require(storage.files["actions.json"]), as: UTF8.self)
+        #expect(text.contains(#""kind" : "event""#) && text.contains(#""event" : "/Users/alice/Events""#))
+        #expect(ActionStore(storage: storage).actions == [action] && Action.Kind.event.title == "Event")
+    }
+
     @Test func aFileThatCanNotBeUnderstoodIsSetAside() {
         let storage = MemoryStorage(["actions.json": Data("{ not json".utf8)])
         #expect(ActionStore(storage: storage).actions.count == 3 && FolderLinks(storage: storage).startFolder == nil)

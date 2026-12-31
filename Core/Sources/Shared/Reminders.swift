@@ -1,9 +1,9 @@
 import Foundation
 
-/// The PR, repository, note, news item or work item a reminder is about.
+/// The PR, repository, note, news item, work item or event a reminder is about.
 public struct ReminderSubject: Codable, Hashable, Identifiable, Sendable {
-    /// Which of the five it is. A `switch` over it makes the compiler find every place that must know each kind.
-    public enum Kind: Equatable, Sendable { case repository, pullRequest, note(UUID), news(News), jira(Jira) }
+    /// Which of the six it is. A `switch` over it makes the compiler find every place that must know each kind.
+    public enum Kind: Equatable, Sendable { case repository, pullRequest, note(UUID), news(News), jira(Jira), event(Event) }
 
     /// What a reminder keeps of a news item, which may have left its feed by the time the reminder goes off.
     public struct News: Codable, Hashable, Sendable {
@@ -37,9 +37,9 @@ public struct ReminderSubject: Codable, Hashable, Identifiable, Sendable {
     public var repo: String
     /// Only a PR has one.
     public var number: Int?
-    /// The title of the PR, the note, the news item or the work item when the reminder was set; nil for a repository.
+    /// The title of the PR, the note, the news item, the work item or the event when the reminder was set; nil for a repository.
     public var title: String?
-    /// The page on GitHub or in Jira, or the page of a news item; nil for a note.
+    /// The page on GitHub or in Jira, or the page of a news item; nil for a note and an event.
     public var url: URL?
     /// The note, for a reminder about one.
     public var note: UUID?
@@ -47,11 +47,14 @@ public struct ReminderSubject: Codable, Hashable, Identifiable, Sendable {
     public var news: News?
     /// The work item, for a reminder about one.
     public var jira: Jira?
+    /// The event, for a reminder about one.
+    public var event: Event?
 
     public var kind: Kind {
         if let note { return .note(note) }
         if let news { return .news(news) }
         if let jira { return .jira(jira) }
+        if let event { return .event(event) }
         return number == nil ? .repository : .pullRequest
     }
 
@@ -61,17 +64,25 @@ public struct ReminderSubject: Codable, Hashable, Identifiable, Sendable {
         case .note(let note): Self.id(ofNote: note)
         case .news(let news): Self.id(ofNews: news.item, in: news.feed)
         case .jira(let item): Self.id(ofJira: item)
+        case .event(let event): event.own.map(Self.id(ofEvent:)) ?? event.mac.map(Self.id(ofEvent:)) ?? "event:"
         }
     }
 
-    /// What the person looks for: "app-ios #1831", "app-ios", "TEAM-431", or the title of a note or a news item.
+    /// What the person looks for: "app-ios #1831", "app-ios", "TEAM-431", or the title of a note, a news item or an event.
     public var name: String {
         switch kind {
         case .repository, .pullRequest: number.map { "\(repo) #\($0)" } ?? repo
         case .note: title ?? "New Note"
         case .news(let news): title ?? news.source
         case .jira(let item): item.key
+        case .event: title ?? "New Event"
         }
+    }
+
+    /// A note shows the title that it has now, which may differ from the one that the reminder saved.
+    public func name(noteTitle: (UUID) -> String?) -> String {
+        if case .note(let id) = kind, let title = noteTitle(id) { return title }
+        return name
     }
 
     /// "note:<UUID>". GitHub names can't hold a colon, so it never matches a PR or a repository.
@@ -114,15 +125,28 @@ public struct Reminder: Codable, Hashable, Identifiable, Sendable {
     public var dueAt: Date
     /// Whether the person has seen it since it went off.
     public var isRead: Bool
+    /// Only a reminder of an event has one: when it comes, seen from the event.
+    public var rule: ReminderRule?
+    /// Whether it comes at another time than its rule says: it was put off, or the event moved so close that it came at once.
+    public var isOffRule: Bool
+    /// Since when its event is missing. It doesn't come then.
+    public var stoppedAt: Date?
 
-    /// Differs for each time of the same PR, because the history can have several.
+    /// Differs for each time of the same PR, because the history can have several. An event can also have several to come.
     public var id: String { "\(subject.id)@\(Int(dueAt.timeIntervalSince1970))" }
 
-    public init(subject: ReminderSubject, dueAt: Date, isRead: Bool = false) {
+    public init(
+        subject: ReminderSubject, dueAt: Date, isRead: Bool = false, rule: ReminderRule? = nil, isOffRule: Bool = false, stoppedAt: Date? = nil
+    ) {
         self.subject = subject
         self.dueAt = dueAt
         self.isRead = isRead
+        self.rule = rule
+        self.isOffRule = isOffRule
+        self.stoppedAt = stoppedAt
     }
+
+    private enum CodingKeys: String, CodingKey { case subject, dueAt, isRead, rule, isOffRule, stoppedAt }
 
     /// The first version saved reminders without `isRead`.
     public init(from decoder: any Decoder) throws {
@@ -130,9 +154,34 @@ public struct Reminder: Codable, Hashable, Identifiable, Sendable {
         subject = try container.decode(ReminderSubject.self, forKey: .subject)
         dueAt = try container.decode(Date.self, forKey: .dueAt)
         isRead = try container.decodeIfPresent(Bool.self, forKey: .isRead) ?? false
+        rule = try container.decodeIfPresent(ReminderRule.self, forKey: .rule)
+        isOffRule = try container.decodeIfPresent(Bool.self, forKey: .isOffRule) ?? false
+        stoppedAt = try container.decodeIfPresent(Date.self, forKey: .stoppedAt)
     }
 
-    public func isDue(at now: Date) -> Bool { dueAt <= now }
+    /// What only events have is in the file only when it says something.
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(subject, forKey: .subject)
+        try container.encode(dueAt, forKey: .dueAt)
+        try container.encode(isRead, forKey: .isRead)
+        try container.encodeIfPresent(rule, forKey: .rule)
+        if isOffRule { try container.encode(true, forKey: .isOffRule) }
+        try container.encodeIfPresent(stoppedAt, forKey: .stoppedAt)
+    }
+
+    /// Never while it has stopped.
+    public func isDue(at now: Date) -> Bool { stoppedAt == nil && dueAt <= now }
+
+    /// When the person has changed its event in the sheet, which says when each reminder comes, or that its time is over.
+    public func saved(with event: ReminderSubject, at now: Date, in calendar: Calendar) -> Reminder {
+        var new = self
+        new.subject = event
+        guard let rule, let time = event.event?.time, time != subject.event?.time else { return new }
+        new.dueAt = rule.date(for: time, in: calendar)
+        (new.isRead, new.isOffRule, new.stoppedAt) = (new.dueAt <= now, false, nil)
+        return new
+    }
 }
 
 /// The times the menu offers.

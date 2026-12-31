@@ -5,7 +5,7 @@ import UserNotifications
 /// Shows reminders as macOS notifications, which also come while the app is closed.
 public struct NotificationScheduler: ReminderScheduler {
     static let category = "reminder"
-    /// Without "Open in Browser": a note has nothing to open there, and for a news item a click does it. The
+    /// Without "Open in Browser": a note and an event have nothing to open there, and for a news item a click does it. The
     /// value is older than news, and notifications that wait in macOS have it.
     static let snoozeCategory = "note-reminder"
     public static let openInBrowser = "open-in-browser"
@@ -48,7 +48,7 @@ public struct NotificationScheduler: ReminderScheduler {
         Set(await center.pendingNotificationRequests().map(\.identifier))
     }
 
-    static func request(for reminder: Reminder) throws -> UNNotificationRequest {
+    static func request(for reminder: Reminder, in calendar: Calendar = .current) throws -> UNNotificationRequest {
         let subject = reminder.subject
         let content = UNMutableNotificationContent()
         content.title = "Look at \(subject.name)"
@@ -64,6 +64,10 @@ public struct NotificationScheduler: ReminderScheduler {
             content.categoryIdentifier = snoozeCategory
         case .news(let item):
             content.body = item.source
+            content.categoryIdentifier = snoozeCategory
+        case .event(let event):
+            content.title = oneLine(subject.name)
+            content.body = reminder.text(of: event, in: .gregorian(like: calendar))
             content.categoryIdentifier = snoozeCategory
         }
         content.sound = .default

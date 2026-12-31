@@ -12,10 +12,14 @@ final class FakeScheduler: ReminderScheduler, @unchecked Sendable {
     private var waiting: Set<Reminder.ID> = []
     private var showing: Set<Reminder.ID> = []
     private var scheduleCount = 0
+    private var askCount = 0
+    private var contents: [Reminder.ID: (title: String, body: String)] = [:]
 
     /// Holds a reminder on its way to macOS.
     var beforeScheduling: (@Sendable () async -> Void)?
     var isAllowed = true
+    /// How this Mac counts the days, and its time zone.
+    var calendar = TestSupport.calendar()
     var refuses: @Sendable (Reminder) -> Bool = { _ in false }
     var ids: Set<Reminder.ID> {
         get { lock.withLock { waiting } }
@@ -23,6 +27,10 @@ final class FakeScheduler: ReminderScheduler, @unchecked Sendable {
     }
     var shown: Set<Reminder.ID> { lock.withLock { showing } }
     var scheduled: Int { lock.withLock { scheduleCount } }
+    /// What those that wait will say.
+    var texts: [Reminder.ID: (title: String, body: String)] { lock.withLock { contents.filter { waiting.contains($0.key) } } }
+    /// How often Tug asked which ones wait.
+    var asked: Int { lock.withLock { askCount } }
 
     /// The time of these reminders has come.
     func goOff(_ ids: Set<Reminder.ID>) {
@@ -36,8 +44,10 @@ final class FakeScheduler: ReminderScheduler, @unchecked Sendable {
     func schedule(_ reminder: Reminder) async throws {
         await beforeScheduling?()
         if refuses(reminder) { throw Refused() }
+        let content = try NotificationScheduler.request(for: reminder, in: calendar).content
         lock.withLock {
             waiting.insert(reminder.id)
+            contents[reminder.id] = (content.title, content.body)
             scheduleCount += 1
         }
     }
@@ -47,7 +57,10 @@ final class FakeScheduler: ReminderScheduler, @unchecked Sendable {
             showing.subtract(ids)
         }
     }
-    func pending() async -> Set<Reminder.ID> { ids }
+    func pending() async -> Set<Reminder.ID> {
+        lock.withLock { askCount += 1 }
+        return ids
+    }
 }
 
 final class Clock { var now = at("2026-10-23T12:00:00Z") }

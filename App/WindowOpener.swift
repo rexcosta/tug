@@ -1,4 +1,5 @@
 import ActionsFeature
+import CalendarFeature
 import GitHubFeature
 import JiraFeature
 import NewsFeature
@@ -9,7 +10,7 @@ import SwiftUI
 
 /// A window that shows the sheets and messages of what belongs to it.
 enum AppWindow {
-    case github, notes, news, jira
+    case github, notes, news, jira, calendar
 
     /// What opens it.
     @MainActor var id: String {
@@ -18,6 +19,7 @@ enum AppWindow {
         case .notes: NotesWindow.id
         case .news: NewsWindow.id
         case .jira: JiraWindow.id
+        case .calendar: CalendarWindow.id
         }
     }
 }
@@ -30,6 +32,7 @@ extension ReminderSubject {
         case .note: .notes
         case .news: .news
         case .jira: .jira
+        case .event: .calendar
         }
     }
 }
@@ -41,6 +44,7 @@ extension Action.Kind {
         case .repository, .branch, .comment: .github
         case .news: .news
         case .jira: .jira
+        case .event: .calendar
         }
     }
 }

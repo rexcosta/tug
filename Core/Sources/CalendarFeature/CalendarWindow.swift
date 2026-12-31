@@ -1,5 +1,4 @@
 import AppKit
-import Combine
 import Shared
 import SwiftUI
 
@@ -7,50 +6,60 @@ import SwiftUI
 public struct CalendarWindow: View {
     public static let id = "calendar"
 
-    /// Midnight has passed, the Mac is in another time zone, or its weeks start on another day. macOS says so on any thread.
-    private static let timeNotices = Publishers.MergeMany(
-        [.NSCalendarDayChanged, .NSSystemTimeZoneDidChange, NSLocale.currentLocaleDidChangeNotification].map { NotificationCenter.default.publisher(for: $0) }
-    ).receive(on: DispatchQueue.main)
-
     let calendar: CalendarStore
+    let others: OtherFeatures
     @State private var isChoosing = false
 
-    public init(calendar: CalendarStore) { self.calendar = calendar }
+    /// `noteTitle`: the title that a note has now, or nil when it is gone. `show` does what a click on a reminder in the panel does.
+    public init(
+        calendar: CalendarStore, reminders: any EventReminding, actions: any ActionRunning, noteTitle: @escaping (UUID) -> String?,
+        show: @escaping (ReminderSubject) -> Void
+    ) {
+        self.calendar = calendar
+        others = OtherFeatures(reminders: reminders, actions: actions, noteTitle: noteTitle, show: show)
+    }
 
     public var body: some View {
         @Bindable var calendar = calendar
+        let reminders = others.reminders
 
         NavigationSplitView {
             VStack(spacing: 0) {
-                MonthView()
+                MonthView(reminders: reminders)
                 Divider()
                 // Before the list, which can be of any height. With a fixed one, the text would make the window higher than the screen.
                 if let line = AccessLine(calendar.access) { AccessView(line: line).layoutPriority(1) }
-                DayList()
+                DayList(others: others)
             }
             .navigationSplitViewColumnWidth(min: 300, ideal: 340, max: 520)
         } detail: {
-            EventPage()
+            EventPage(others: others)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle("Calendar")
         .navigationSubtitle(calendar.text.month(of: calendar.chosenDay))
         // Tells ⌘R that this window is in front.
         .focusedSceneValue(calendar)
+        .onAppear { calendar.lookAtTheDay() }
         .task(id: calendar.readTrigger) { await calendar.read() }
-        .task { await calendar.followChanges() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in calendar.cameToFront() }
-        .onReceive(Self.timeNotices) { _ in calendar.timeChanged() }
+        .onChange(of: followed) { calendar.lookAgain() }
+        .onChange(of: reminders.all) { old, new in calendar.remindersChanged(from: old, to: new) }
         .onDisappear { calendar.leave() }
-        .sheet(item: $calendar.editing) { EventSheet(draft: $0) }
+        .sheet(item: $calendar.editing) { EventSheet(draft: $0, reminders: reminders) }
         .confirmationDialog(
             "Delete “\(calendar.deleting?.title ?? "")”?",
             isPresented: Binding(get: { calendar.deleting != nil }, set: { if !$0 { calendar.deleting = nil } }), presenting: calendar.deleting
         ) { event in
-            Button("Delete", role: .destructive) { calendar.delete(event.id) }
+            Button("Delete", role: .destructive) { Task { await calendar.delete(event, telling: reminders) } }
             Button("Cancel", role: .cancel) {}
+        } message: { event in
+            if let text = whatGoes(with: event, reminders) { Text(text) }
         }
         .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Toggle(isOn: $calendar.showsReminders) { Label("Reminders", systemImage: "alarm") }
+                    .help(calendar.showsReminders ? "Hide the reminders of Tug" : "Show the reminders of Tug")
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button { isChoosing = true } label: {
                     // Filled while something is hidden: else an event would seem to be missing.
@@ -67,6 +76,17 @@ public struct CalendarWindow: View {
         // Last, so that the sheet has it too.
         .environment(calendar)
     }
+
+    /// The events of the Calendar app that have reminders, as those know them. After a new one, Tug looks for them at once.
+    private var followed: Set<ReminderSubject> { Set(others.reminders.all.map(\.subject).filter { $0.event?.mac != nil }) }
+}
+
+/// What the window gets from other features.
+struct OtherFeatures {
+    let reminders: any EventReminding
+    let actions: any ActionRunning
+    let noteTitle: (UUID) -> String?
+    let show: (ReminderSubject) -> Void
 }
 
 /// What the window says while Tug can't see the Calendar app. Nil with full access.

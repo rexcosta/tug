@@ -11,16 +11,15 @@ private struct Host: View {
     let isOn: Switch
     let calendar: CalendarStore
 
-    var body: some View { if isOn.isOpen { CalendarWindow(calendar: calendar) } }
+    var body: some View { if isOn.isOpen { CalendarWindow(calendar: calendar, others: OtherFeatures()) } }
 }
 
-/// One after the other: what macOS says, such as that a new day began, reaches the windows of all tests.
-@MainActor @Suite(.serialized, .timeLimit(.minutes(2))) struct CalendarWindowTests {
+@MainActor @Suite(.timeLimit(.minutes(2))) struct CalendarWindowTests {
     private let setup = CalendarSetup()
     private let standup = macEvent("Team standup", place: "Room 4", notes: "Say what is next.")
 
     private func draw(_ calendar: CalendarStore) -> NSWindow {
-        TestSupport.draw(CalendarWindow(calendar: calendar), size: NSSize(width: 1040, height: 720))
+        TestSupport.draw(CalendarWindow(calendar: calendar, others: OtherFeatures()), size: NSSize(width: 1040, height: 720))
     }
 
     /// A store that a view misses shows only when it is drawn, and then it ends Tug.
@@ -29,6 +28,7 @@ private struct Host: View {
         let store = setup.makeStore(), window = draw(store)
         await until { !store.isWaiting }
         window.layoutIfNeeded()
+        #expect(setup.mac.reads.count == 1)
         let list = spoken(in: window)
         #expect(list.contains("09:30, Team standup, until 09:45, Work"))
         #expect(list.contains("Until 14 March. Choose a later day to see more.") && list.contains("Nothing Selected"))
@@ -55,7 +55,7 @@ private struct Host: View {
         // Six weeks, the most that a month has.
         let store = setup.makeStore(), size = NSSize(width: 720, height: 440)
         store.choose(day("2027-05-14"))
-        let window = TestSupport.draw(CalendarWindow(calendar: store), size: size)
+        let window = TestSupport.draw(CalendarWindow(calendar: store, others: OtherFeatures()), size: size)
         await until { !store.isWaiting }
         window.layoutIfNeeded()
         #expect(window.contentRect(forFrameRect: window.frame).size == size)
@@ -94,32 +94,33 @@ private struct Host: View {
         #expect(store.chosenDay == day("2027-05-14") && spoken(in: window).contains("Today, 09:30 – 09:45"))
     }
 
-    /// The Mac says when midnight passes, but not on the main thread.
-    @Test func itFollowsTheDayUntilItCloses() async {
+    /// When the Mac wakes up, the window can be there before macOS says that a new day began.
+    @Test func itStartsWithTodayEachTime() async {
         let store = setup.makeStore(), isOn = Switch()
+        setup.now = at("2027-01-15T08:00:00Z")
         let window = TestSupport.draw(Host(isOn: isOn, calendar: store))
-        await until { setup.mac.isFollowed && !store.isWaiting }
-        setup.now = at("2027-01-15T00:00:00Z")
-        await Task.detached { NotificationCenter.default.post(name: .NSCalendarDayChanged, object: nil) }.value
-        await until { store.today == day("2027-01-15") }
+        await until { !store.isWaiting }
         #expect(store.today == day("2027-01-15") && store.chosenDay == day("2027-01-15"))
 
         store.choose(day("2027-01-20"))
         isOn.isOpen = false
-        await until { !setup.mac.isFollowed && store.chosenDay == store.today }
-        #expect(!setup.mac.isFollowed && store.chosenDay == day("2027-01-15"))
+        await until { store.chosenDay == store.today }
+        #expect(store.chosenDay == day("2027-01-15"))
         withExtendedLifetime(window) {}
     }
 
-    /// After the person allowed it in System Settings.
-    @Test func itReadsWhenTugComesToTheFront() async {
+    /// Tug follows all changes from its start on, such as that the person allowed it in System Settings.
+    @Test func itReadsAgainWhenSomethingChanges() async {
         (setup.mac.access, setup.mac.events) = (.refused, [standup])
-        let store = setup.makeStore(), window = draw(store)
+        let store = setup.makeStore(), window = draw(store), center = NotificationCenter()
+        let following = Task { await store.follow(FakeReminders(), center: center) { _ = try? await Task.sleep(for: $0) } }
         await until { setup.mac.isFollowed }
         setup.mac.access = .full
-        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+        center.post(name: NSApplication.didBecomeActiveNotification, object: nil)
         await until { store.list == ["2027-01-14 Team standup"] }
         #expect(store.list == ["2027-01-14 Team standup"])
+        following.cancel()
+        await following.value
         withExtendedLifetime(window) {}
     }
 
@@ -134,7 +135,7 @@ private struct Host: View {
     @Test func deletingAsksFirst() async throws {
         let store = await setup.openStore(), dentist = OwnEvent(id: UUID(), title: "Dentist", notes: "", time: days("2027-01-14"))
         store.save(dentist)
-        let page = TestSupport.draw(EventPage().environment(store))
+        let page = TestSupport.draw(EventPage(others: OtherFeatures()).environment(store))
         #expect(press("Delete…", in: page) && store.deleting == dentist && store.list == ["2027-01-14 Dentist"])
         #expect(press("Edit…", in: page) && store.editing == EventDraft(dentist, in: calendar()))
     }
@@ -144,7 +145,7 @@ private struct Host: View {
         setup.mac.events = [standup]
         let store = await setup.openStore()
         store.selection = .event(try #require(store.days.first?.rows.first).event.id, on: day("2027-01-14"))
-        let page = TestSupport.draw(EventPage().environment(store))
+        let page = TestSupport.draw(EventPage(others: OtherFeatures()).environment(store))
         #expect(spoken(in: page).contains("Team standup") && !press("Edit…", in: page) && !press("Delete…", in: page))
     }
 
@@ -152,19 +153,26 @@ private struct Host: View {
         let store = await setup.openStore()
         store.choose(day("2027-01-20"))
         store.newEvent()
-        let sheet = TestSupport.draw(EventSheet(draft: try #require(store.editing)).environment(store))
+        let sheet = TestSupport.draw(EventSheet(draft: try #require(store.editing), reminders: FakeReminders()).environment(store))
         #expect(press("Cancel", in: sheet) && store.list == ["2027-01-20"])
-        #expect(press("Create", in: sheet) && store.list == ["2027-01-20 New Event"] && store.selected?.title == "New Event")
+        #expect(press("Create", in: sheet))
+        await until { store.selected != nil }
+        #expect(store.list == ["2027-01-20 New Event"] && store.selected?.title == "New Event")
 
-        let changing = TestSupport.draw(EventSheet(draft: EventDraft(try #require(store.selected.flatMap(store.own)), in: calendar())).environment(store))
-        #expect(!press("Create", in: changing) && press("Save", in: changing) && store.list == ["2027-01-20 New Event"])
+        var draft = EventDraft(try #require(store.selected.flatMap(store.own)), in: calendar())
+        draft.title = "Dentist"
+        let changing = TestSupport.draw(EventSheet(draft: draft, reminders: FakeReminders()).environment(store))
+        #expect(!press("Create", in: changing) && press("Save", in: changing))
+        await until { store.selected?.title == "Dentist" }
+        #expect(store.list == ["2027-01-20 Dentist"])
     }
 
     /// For a new event on 20 January from 10:00 to 11:00. The day comes first, as in most countries.
     private func sheet(_ store: CalendarStore, cursorIn date: Int) throws -> NSWindow {
         store.choose(day("2027-01-20"))
         store.newEvent()
-        let view = EventSheet(draft: try #require(store.editing)).environment(store).environment(\.locale, Locale(identifier: "en_GB"))
+        let view = EventSheet(draft: try #require(store.editing), reminders: FakeReminders()).environment(store)
+            .environment(\.locale, Locale(identifier: "en_GB"))
         let sheet = TestSupport.draw(view), dates = views(NSDatePicker.self, in: sheet.contentView)
         #expect(dates.count == 2 && sheet.makeFirstResponder(dates[date]))
         return sheet
@@ -174,14 +182,18 @@ private struct Host: View {
     @Test func theEndCanBeTypedDayFirst() async throws {
         let store = await setup.openStore(), sheet = try sheet(store, cursorIn: 1)
         await type("2\t2\t", in: sheet)
-        #expect(press("Create", in: sheet) && store.selected?.time == moments("2027-01-20T10:00:00Z", "2027-02-02T11:00:00Z"))
+        #expect(press("Create", in: sheet))
+        await until { store.selected != nil }
+        #expect(store.selected?.time == moments("2027-01-20T10:00:00Z", "2027-02-02T11:00:00Z"))
     }
 
     /// A date field keeps a 2 for a moment, because it could become a 20.
     @Test func whatWasJustTypedCounts() async throws {
         let store = await setup.openStore(), sheet = try sheet(store, cursorIn: 0)
         await type("2", in: sheet)
-        #expect(press("Create", in: sheet) && store.selected?.time == moments("2027-01-02T10:00:00Z", "2027-01-02T11:00:00Z"))
+        #expect(press("Create", in: sheet))
+        await until { store.selected != nil }
+        #expect(store.selected?.time == moments("2027-01-02T10:00:00Z", "2027-01-02T11:00:00Z"))
     }
 
     /// Also when it is so only with the last digit.

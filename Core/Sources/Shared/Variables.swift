@@ -8,6 +8,7 @@ public enum Variable: String, CaseIterable, Sendable {
     case newsTitle = "news_title", newsURL = "news_url", newsSource = "news_source", newsText = "news_text"
     case jiraKey = "jira_key", jiraTitle = "jira_title", jiraType = "jira_type", jiraStatus = "jira_status", jiraURL = "jira_url"
     case jiraDescription = "jira_description", jiraComments = "jira_comments"
+    case eventTitle = "event_title", eventTime = "event_time", eventPlace = "event_place", eventNotes = "event_notes"
 
     /// The variable as the prompt holds it: `{repo_url}`.
     public var token: String { "{\(rawValue)}" }
@@ -41,6 +42,10 @@ public enum Variable: String, CaseIterable, Sendable {
         case .jiraURL: "The work item’s address in Jira"
         case .jiraDescription: "The text of its description, or nothing without one"
         case .jiraComments: "Its newest 100 comments as text, oldest first"
+        case .eventTitle: "The title of the event"
+        case .eventTime: "When it is, such as 2027-01-14 16:00 to 16:30"
+        case .eventPlace: "Its place, or nothing without one"
+        case .eventNotes: "Its notes, or nothing without any"
         }
     }
 
@@ -56,6 +61,7 @@ public enum Variable: String, CaseIterable, Sendable {
         case .commenter, .comment, .commentURL, .file, .line: [.comment]
         case .newsTitle, .newsURL, .newsSource, .newsText: [.news]
         case .jiraKey, .jiraTitle, .jiraType, .jiraStatus, .jiraURL, .jiraDescription, .jiraComments: [.jira]
+        case .eventTitle, .eventTime, .eventPlace, .eventNotes: [.event]
         }
     }
 }

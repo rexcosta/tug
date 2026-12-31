@@ -8,13 +8,13 @@ Your data is in the folder `Data` of the [folder that you chose](data-folder.md)
 
 - `Notes`: your [notes](notes.md) and their attachments. A [large attachment](data-folder.md#large-attachments) can be in `Large Files` next to `Data`. Then a small text file in the note says which one.
 - `actions.json`: your [actions](actions.md), and the folders for them
-- `calendar.json`: what you hid in the [Calendar](calendar.md#choose-the-calendars) window, with the name and the account of each calendar
+- `calendar.json`: what you hid in the [Calendar](calendar.md#choose-the-calendars) window, with the name and the account of each calendar, and whether reminders show there
 - `events.json`: your [events that are only in Tug](calendar.md#events-that-are-only-in-tug)
 - `firebase.json`: what you chose in the [Firebase](firebase.md) window, and the projects whose crashes Tug may read
 - `github.json`: the account you chose, the accounts you added, your pins, and your pings of the last 2 days
 - `jira.json`: for each login of [Jira](jira.md), with its site and email address: when Tug first read it, which comments you read or marked and which work items you opened in the last 30 days, and the last 10 people that you looked up
 - `news.json` and `news-read.json`: your [news](news.md) sources, and which of their items you have read
-- `reminders.json`: your [reminders](reminders.md), and their history of the last 90 days
+- `reminders.json`: your [reminders](reminders.md), and their history of the last 90 days. One of an event also has the title and the time of the event, and the name and the account of its calendar.
 
 With git on your Mac, Tug keeps [older versions](data-folder.md#older-versions) of these files in `~/Library/Application Support/Tug/History`.
 
@@ -32,7 +32,7 @@ An [export](notes.md#export-notes) of notes writes a zip file where you choose.
 
 The screenshots and videos that you take in [Emulators](emulators.md#captures) are files in the folder `Tug` in your Documents folder. They stay there until you delete them.
 
-The data of PRs, comments and news stays in memory, and is gone when you quit Tug. So are the crashes from Firebase, the work items and comments from Jira, the events of the Calendar app, how much of your disk is free, what a scan of [Cleanup](cleanup.md) finds, what you tick there, the picture of a device that [Emulators](emulators.md#a-device) shows, and what [Computer](computer.md#what-tug-reads-and-keeps) reads about your Mac and its programs. `gh` keeps the login of GitHub, `firebase` the one of Google and `acli` the one of Jira: Tug never sees your passwords or tokens. While `firebase` runs, its log is in a temporary folder that only you can read. Tug deletes this folder right after. If you quit Tug in the middle, macOS does it later. A video that Tug records, and each picture of a simulator, is in a temporary folder too, until it is complete.
+The data of PRs, comments and news stays in memory, and is gone when you quit Tug. So are the crashes from Firebase, the work items and comments from Jira, the events of the Calendar app except for what their reminders keep, how much of your disk is free, what a scan of [Cleanup](cleanup.md) finds, what you tick there, the picture of a device that [Emulators](emulators.md#a-device) shows, and what [Computer](computer.md#what-tug-reads-and-keeps) reads about your Mac and its programs. `gh` keeps the login of GitHub, `firebase` the one of Google and `acli` the one of Jira: Tug never sees your passwords or tokens. While `firebase` runs, its log is in a temporary folder that only you can read. Tug deletes this folder right after. If you quit Tug in the middle, macOS does it later. A video that Tug records, and each picture of a simulator, is in a temporary folder too, until it is complete.
 
 Tug sends nothing to iCloud itself, and has no analytics. But if iCloud Drive syncs your Documents folder, everything in `~/Documents/Tug` goes there too: your notes with their attachments, your reminders, your events that are only in Tug, your other data with the names and email addresses in it, and your screenshots and videos. If you don't want that, [choose a folder](data-folder.md#choose-the-folder) somewhere else for your data.
 
@@ -55,7 +55,7 @@ If Tug crashes while it records an Android emulator, the video stays on that emu
 - It reads your Firebase projects, their apps and the crashes of an app through `firebase`, with its login. It changes nothing in Firebase, except that `firebase` turns on Google's Crashlytics API in a project when it is off. Tug [asks you before](firebase.md#the-firebase-window).
 - It reads work items in Jira and their comments through `acli`, with its login. When you look up a person, it sends the name or the email address that you typed to Jira. It changes nothing there.
 - [Reminders](reminders.md) are notifications of your Mac. No server takes part.
-- It reads the events of the [Calendar](calendar.md) app through macOS, which keeps them on your Mac and syncs them with your accounts. Tug changes nothing there, and sends your events nowhere.
+- It reads the events of the [Calendar](calendar.md) app through macOS, which keeps them on your Mac and syncs them with your accounts. Tug changes nothing there, and sends your events nowhere. Only an [action](#actions) that you run on an event gives it to Claude Code.
 - [Cleanup](cleanup.md), [Emulators](emulators.md) and [Computer](computer.md) send nothing.
 
 ## Actions

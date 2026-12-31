@@ -30,6 +30,62 @@ public struct ReminderTimes: View {
     }
 }
 
+/// The rules a reminder of an event can have.
+public struct RuleTimes: View {
+    let time: EventTime
+    let isOff: (ReminderRule) -> Bool
+    let choose: (ReminderRule) -> Void
+    /// For a rule of the person's own.
+    let customize: () -> Void
+
+    public init(
+        time: EventTime, isOff: @escaping (ReminderRule) -> Bool, choose: @escaping (ReminderRule) -> Void, customize: @escaping () -> Void
+    ) {
+        self.time = time
+        self.isOff = isOff
+        self.choose = choose
+        self.customize = customize
+    }
+
+    public var body: some View {
+        ForEach(ReminderRule.offered(for: time), id: \.self) { rule in
+            Button(rule.menuTitle(for: time)) { choose(rule) }.disabled(isOff(rule))
+        }
+        Divider()
+        Button("Custom…", action: customize)
+    }
+}
+
+/// Sets a reminder of an event at once. Times that are over are off.
+public struct EventReminderTimes: View {
+    let reminders: any EventReminding
+    let event: ReminderSubject
+    /// The reminder that the new one takes the place of.
+    let replacing: Reminder.ID?
+    /// Runs before the sheet for a rule of the person's own opens.
+    let willCustomize: () -> Void
+
+    public init(
+        reminders: any EventReminding, event: ReminderSubject, replacing: Reminder.ID? = nil, willCustomize: @escaping () -> Void = {}
+    ) {
+        self.reminders = reminders
+        self.event = event
+        self.replacing = replacing
+        self.willCustomize = willCustomize
+    }
+
+    public var body: some View {
+        if let time = event.event?.time {
+            RuleTimes(time: time, isOff: { reminders.date(of: $0, for: time) == nil }) { rule in
+                Task { await reminders.add([rule], to: event, replacing: replacing) }
+            } customize: {
+                willCustomize()
+                reminders.customizeRule(for: event, replacing: replacing)
+            }
+        }
+    }
+}
+
 public struct ReminderMenuItems: View {
     let reminders: any Reminding
     let subject: ReminderSubject
@@ -118,6 +174,26 @@ extension ReminderPreset {
         case .in3Hours: "In 3 Hours"
         case .tomorrowMorning: "Tomorrow at \(clockTime(date(from: .now)))"
         case .in3Days: "In 3 Days"
+        }
+    }
+}
+
+extension Reminder {
+    /// In place of the time of one that has stopped.
+    public static let notInCalendar = "Not in Calendar anymore"
+
+    /// What the name leaves open: "Repository of your-org", "10 minutes before", "1 month after 14 January".
+    public func detail(in calendar: Calendar) -> String {
+        switch subject.kind {
+        case .repository: return "Repository of \(subject.owner)"
+        case .pullRequest, .jira: return oneLine(subject.title ?? "")
+        case .note: return "Note"
+        case .news(let item): return item.source
+        case .event(let event):
+            let calendar = Calendar.gregorian(like: calendar), text = EventText(today: Day(dueAt, in: calendar), calendar: calendar)
+            guard let rule, !isOffRule else { return "On \(text.start(of: event.time))" }
+            let title = rule.title(for: event.time)
+            return rule.side == .after && rule.unit >= .days ? "\(title) \(text.date(event.time.days(in: calendar).upperBound))" : title
         }
     }
 }

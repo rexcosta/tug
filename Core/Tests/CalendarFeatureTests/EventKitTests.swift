@@ -10,14 +10,19 @@ import TestSupport
 
     /// macOS has no access that only reads. So this test keeps Tug from writing: nothing there changes an event or a calendar.
     @Test func onlyOneFileKnowsEventKit() throws {
-        let sources = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Sources").standardizedFileURL
-        let files = try FileManager.default.subpathsOfDirectory(atPath: sources.path).filter { $0.hasSuffix(".swift") }
-        let texts = try files.map { ($0, try String(contentsOf: sources.appending(path: $0), encoding: .utf8)) }
-        #expect(texts.filter { $0.1.contains("import EventKit") }.map(\.0) == ["CalendarFeature/EventKitCalendar.swift"])
+        let project = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../..").standardizedFileURL
+        let files = try ["App", "Core/Sources"].flatMap { folder in
+            try FileManager.default.subpathsOfDirectory(atPath: project.appending(path: folder).path).map { "\(folder)/\($0)" }
+        }.filter { $0.hasSuffix(".swift") }
+        let texts = try files.map { ($0, try String(contentsOf: project.appending(path: $0), encoding: .utf8)) }
+        #expect(texts.count > 100 && texts.contains { $0.0 == "App/TugApp.swift" })
+        #expect(texts.filter { $0.1.contains("EventKit\n") || $0.1.contains("EKEvent") }.map(\.0) == ["Core/Sources/CalendarFeature/EventKitCalendar.swift"])
 
-        let code = texts.filter { $0.0 == "CalendarFeature/EventKitCalendar.swift" }.map(\.1).joined()
-        let writing = [".save(", ".remove(", ".commit(", ".saveCalendar(", ".removeCalendar(", ".requestWriteOnlyAccess", "EKEvent(", "EKCalendar("]
-        #expect(writing.filter { code.contains($0) } == [])
+        // All that Tug asks of it. A new one has to be looked at here: does it only read?
+        let code = texts.filter { $0.0.hasSuffix("/EventKitCalendar.swift") }.map(\.1).joined()
+        let calls = Set(code.matches(of: /\b(?:store|EKEventStore(?:\(\))?)\??\.(\w+)/).map { String($0.1) })
+        #expect(calls == ["authorizationStatus", "requestFullAccessToEvents", "calendars", "events", "predicateForEvents", "refreshSourcesIfNecessary"])
+        #expect(["EKEvent(", "EKCalendar(", "EKReminder("].filter { code.contains($0) } == [])
     }
 
     private func event(_ start: String, _ end: String, _ change: (EKEvent) -> Void = { _ in }) throws -> MacEvent {
@@ -26,7 +31,7 @@ import TestSupport
         calendar.cgColor = CGColor(red: 1, green: 0, blue: 0, alpha: 1)
         (event.calendar, event.title, event.startDate, event.endDate) = (calendar, "Dentist", at(start), at(end))
         change(event)
-        return try #require(MacEvent(event, in: CalendarFeatureTests.calendar()))
+        return try #require(MacEvent(event, in: TestSupport.calendar()))
     }
 
     @Test func anEventHasWhatShows() throws {
@@ -40,6 +45,14 @@ import TestSupport
     @Test func anEventCanBeWithoutMuch() throws {
         let empty = try event("2027-01-14T11:00:00Z", "2027-01-14T11:00:00Z") { $0.title = nil }
         #expect(empty.title.isEmpty && empty.place == nil && empty.notes.isEmpty && empty.time == moments("2027-01-14T11:00:00Z", "2027-01-14T11:00:00Z"))
+    }
+
+    /// The files keep no fractions. With one, an event would seem to have moved after each start of Tug.
+    @Test func everyTimeIsAWholeSecond() throws {
+        let event = try event("2027-01-14T11:00:00Z", "2027-01-14T11:45:00Z") {
+            ($0.startDate, $0.endDate) = ($0.startDate.addingTimeInterval(0.4), $0.endDate.addingTimeInterval(0.6))
+        }
+        #expect(event.time == moments("2027-01-14T11:00:00Z", "2027-01-14T11:45:00Z") && event.planned == at("2027-01-14T11:00:00Z"))
     }
 
     @Test func aWholeDayHasNoTimes() throws {

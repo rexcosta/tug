@@ -16,9 +16,9 @@ The main window is the [dashboard](dashboard.md). Its widgets show at a glance w
 | [Repositories](repositories.md) | The GitHub window, and its sidebar with sections, highlights and pins |
 | [Pull requests](pull-requests.md) | The list of open PRs, and the details of each, with its checks and comments |
 | [Ping reviewers](ping-reviewers.md) | A comment that reminds the reviewers of a PR that waits |
-| [Reminders](reminders.md) | Mac notifications to look at a PR or repository later |
+| [Reminders](reminders.md) | Mac notifications to look at a PR or repository later, or before and after an event |
 | [Notes](notes.md) | Notes with attachments and reminders, and how to export them |
-| [Calendar](calendar.md) | The events of your Mac's Calendar app, next to events that are only in Tug |
+| [Calendar](calendar.md) | The events of your Mac's Calendar app, next to events that are only in Tug, and their reminders |
 | [News](news.md) | The latest items of the websites you choose, and what you can do with them |
 | [Cleanup](cleanup.md) | The disk space that your dev tools leave behind, and how to delete it |
 | [Firebase](firebase.md) | How often your apps crash, for how many people, and where in the code |

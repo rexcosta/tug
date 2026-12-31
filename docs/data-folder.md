@@ -105,7 +105,7 @@ Tug doesn't start without your data, because it could save over it later. The wi
 | **Tug Can't Use Your Folder** | Click **Open System Settings**, allow the folder for Tug, and click **Try Again**. |
 | **Another Tug Is Open** | Quit the other one, and click **Try Again**. |
 | **Your Data May Not Be Complete** | Tug's file `tug.json` is missing, so someone may have deleted more. **Put It Back** brings the newest version back, and keeps what is there now in a folder named `Data (replaced …)`. If nothing is missing, click **Use It As It Is**. |
-| **Your Data Needs a Newer Tug** | A newer Tug changed the data. Install that one, or choose another folder. |
+| **Your Data Needs a Newer Tug** | A newer Tug has used this folder. It can keep things there that an older one doesn't know and would lose, such as the reminders of events. So the older one leaves the folder alone. Install the newer one, or choose another folder. |
 | **Tug Can't Use This Folder** | It has a folder named `Data` or `Large Files` that isn't Tug's. Choose another one. |
 | **Start Without Your Data?** | Tug can't use your data now, and the folder that you chose has none. **Start Empty** begins anew there. Your data stays where it is. If it is lost, **Put It Back** puts its newest version there. |
 | **Can't Open Your Data** | Tug says the reason. If you can, do something about it, and click **Try Again**. |

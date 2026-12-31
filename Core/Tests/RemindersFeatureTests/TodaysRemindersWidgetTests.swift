@@ -169,6 +169,29 @@ private func time(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
         #expect(store.upcoming.map(\.dueAt) == [time(14, 13)])
     }
 
+    /// Its times go by the event, as in the panel. The other reminders of the event stay.
+    @Test func aReminderOfAnEventGetsAnotherRule() async throws {
+        clock.now = time(14, 12)
+        let event = ReminderSubject.event(.moments(time(14, 16), to: time(14, 16, 30)))
+        await store.add([ReminderRule(1, .hours, .before), ReminderRule(1, .days, .after)], to: event)
+        #expect(press("Dentist, \(clockTime(time(14, 15))) · 1 hour before", in: draw()) && shown.subjects == [event])
+        #expect(try rightClick("Change", "10 Minutes Before") == ["Change", "Delete"])
+        await until { store.today.first?.dueAt == time(14, 15, 50) }
+        #expect(store.upcoming.map(\.rule) == [ReminderRule(10, .minutes, .before), ReminderRule(1, .days, .after)])
+        try rightClick("Change", "Custom…")
+        #expect(store.customizing?.subject == event && store.customizing?.replacing == store.today[0].id && store.customizing?.hasRule == true)
+    }
+
+    /// Its event isn't in Calendar any more, so it doesn't come. The panel says so.
+    @Test func aStoppedReminderIsNotForToday() async {
+        clock.now = time(14, 12)
+        let event = ReminderSubject.macEvent(.moments(time(14, 16), to: time(14, 16, 30)))
+        await store.add([ReminderRule(1, .hours, .before)], to: event)
+        #expect(rows == ["Dentist to come"])
+        await store.apply([event.id: .missing])
+        #expect(rows.isEmpty && store.upcoming.count == 1 && widget.state == .empty("No reminders for today."))
+    }
+
     @Test func aReminderThatIsToComeCanBeDeleted() async throws {
         await set([.pr(1): time(14, 15)])
         try rightClick("Delete")

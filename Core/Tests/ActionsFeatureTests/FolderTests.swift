@@ -56,6 +56,12 @@ import TestSupport
         #expect(links.folder(for: .jira(site: "other.atlassian.net", project: "TEAM")) == nil && links.folder(for: .news) == nil)
     }
 
+    @Test func allEventsHaveOneFolder() {
+        makeLinks().link(URL(filePath: "/Users/alice/Developer/app-ios"), for: .events)
+        let links = makeLinks()
+        #expect(links.folder(for: .events)?.path == "/Users/alice/Developer/app-ios" && links.folder(for: .news) == nil)
+    }
+
     @Test func thePanelOpensNextToTheFolderChosenLast() {
         #expect(makeLinks().startFolder == nil)
         makeLinks().link(URL(filePath: "/Users/alice/Developer/app-android"), for: place("your-org", "app-android"))

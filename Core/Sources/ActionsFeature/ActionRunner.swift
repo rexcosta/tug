@@ -93,7 +93,7 @@ public final class ActionRunner: ActionRunning {
         showMessage(kind)
     }
 
-    /// Asks for the person's copy of a repository, or for any folder for news or a Jira project, and links it.
+    /// Asks for the person's copy of a repository, or for any folder for news, a Jira project or events, and links it.
     /// Nil when the person cancels.
     @discardableResult
     public func chooseFolder(for place: ActionFolder) async -> URL? {
@@ -141,6 +141,7 @@ public final class ActionRunner: ActionRunning {
         case .repository(let owner, let name, _): "Choose your copy of \(owner)/\(name)"
         case .news: "Choose a folder for your news actions"
         case .jira(_, let project): "Choose a folder for your actions on \(project)"
+        case .events: "Choose a folder for your actions on events"
         }
     }
 

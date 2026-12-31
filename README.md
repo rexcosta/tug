@@ -12,16 +12,16 @@ Tug reads GitHub through the [GitHub CLI](https://cli.github.com) (`gh`) and its
 - **[Repositories](docs/repositories.md):** pin the ones you care about. Those where you are an author or reviewer are highlighted and come first.
 - **[Pull requests](docs/pull-requests.md):** each with its review status, checks and comments. Yours come first, drafts last.
 - **[Ping reviewers](docs/ping-reviewers.md):** on someone else's PR with no activity for more than 48 hours, post a comment that mentions its reviewers. Tug shows the comment and asks first.
-- **[Reminders](docs/reminders.md):** get a Mac notification to look at a PR or repository later.
+- **[Reminders](docs/reminders.md):** get a Mac notification to look at a PR or repository later, or before and after an event.
 - **[Notes](docs/notes.md):** keep notes with attached files, set reminders on them, and export some or all of them as a zip file.
-- **[Calendar](docs/calendar.md):** see the events of your Mac's Calendar app, next to events that are only in Tug.
+- **[Calendar](docs/calendar.md):** see the events of your Mac's Calendar app, next to events that are only in Tug. Set reminders before and after them, and run actions on them.
 - **[News](docs/news.md):** follow the websites you choose, and see what you haven't read. Set reminders, make notes and run actions on the items.
 - **[Cleanup](docs/cleanup.md):** find the disk space that your dev tools leave behind, and delete what you choose. Tug looks only where you allow it.
 - **[Firebase](docs/firebase.md):** see how often your apps crash, for how many people, and where in the code. The numbers come from Firebase Crashlytics.
 - **[Jira](docs/jira.md):** see the work that is assigned to you, and the comments that mention you. You can switch to someone else.
 - **[Emulators](docs/emulators.md):** see which of your Android emulators and iOS simulators run, start and stop them, take screenshots, and record videos.
 - **[Computer](docs/computer.md):** see how busy your Mac is, how much memory and disk are free, and what uses them. A simulator or an emulator counts as one thing.
-- **[Actions](docs/actions.md):** run Claude Code on a repository, the branch of a PR, a comment, a news item or a work item in Jira, with prompts you write once.
+- **[Actions](docs/actions.md):** run Claude Code on a repository, the branch of a PR, a comment, a news item, a work item in Jira or an event, with prompts you write once.
 - **[Refresh](docs/refresh.md):** every 5 minutes, or with ⌘R. If a refresh fails, the last data stays.
 
 Also see [keyboard shortcuts and menus](docs/keyboard-shortcuts.md) and [your data](docs/your-data.md). The [docs](docs/README.md) describe each feature in full.

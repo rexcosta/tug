@@ -1,4 +1,5 @@
 import Foundation
+import Shared
 import TestSupport
 @testable import CalendarFeature
 
@@ -14,7 +15,7 @@ func macEvent(
     id: String? = nil, planned: String? = nil, repeats: Bool = false, place: String? = nil, notes: String = ""
 ) -> MacEvent {
     MacEvent(
-        id: id ?? title, calendar: calendar, title: title, time: time, planned: planned.map(at) ?? time.start(in: CalendarFeatureTests.calendar()),
+        id: id ?? title, calendar: calendar, title: title, time: time, planned: planned.map(at) ?? time.start(in: TestSupport.calendar()),
         repeats: repeats, place: place, notes: notes
     )
 }
@@ -23,6 +24,7 @@ func macEvent(
 final class FakeMacCalendar: MacCalendar, @unchecked Sendable {
     private let lock = NSLock()
     private var recorded: [Range<Date>] = []
+    private var refused = 0
     private var listeners: [UUID: AsyncStream<Void>.Continuation] = [:]
 
     var access = CalendarAccess.full
@@ -39,6 +41,8 @@ final class FakeMacCalendar: MacCalendar, @unchecked Sendable {
 
     /// What Tug asked for.
     var reads: [Range<Date>] { lock.withLock { recorded } }
+    /// How often it gave nothing, because Tug had no access.
+    var refusals: Int { lock.withLock { refused } }
     var isFollowed: Bool { lock.withLock { !listeners.isEmpty } }
 
     func requestAccess() async {
@@ -47,7 +51,10 @@ final class FakeMacCalendar: MacCalendar, @unchecked Sendable {
     }
 
     func read(_ range: Range<Date>) async -> MacReading? {
-        guard access == .full else { return nil }
+        guard access == .full else {
+            lock.withLock { refused += 1 }
+            return nil
+        }
         lock.withLock { recorded.append(range) }
         let found = events.filter { event in
             let days = event.time.days(in: calendar())
@@ -71,5 +78,4 @@ final class FakeMacCalendar: MacCalendar, @unchecked Sendable {
 
     /// As when something changes in the Calendar app.
     func change() { for listener in lock.withLock({ Array(listeners.values) }) { listener.yield() } }
-    func stopChanges() { for listener in lock.withLock({ Array(listeners.values) }) { listener.finish() } }
 }

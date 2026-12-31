@@ -70,7 +70,7 @@ extension MacEvent {
         self.init(
             id: event.calendarItemExternalIdentifier ?? event.calendarItemIdentifier, calendar: MacCalendarInfo(home), title: event.title ?? "",
             time: EventTime(isAllDay: event.isAllDay, start: start, end: end, in: calendar),
-            planned: repeats ? event.occurrenceDate ?? start : start, repeats: repeats, place: event.location, notes: event.notes ?? ""
+            planned: (repeats ? event.occurrenceDate ?? start : start).inWholeSeconds, repeats: repeats, place: event.location, notes: event.notes ?? ""
         )
     }
 }

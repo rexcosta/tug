@@ -7,8 +7,13 @@ struct EventSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft: EventDraft
     @State private var inserter = PromptInserter()
+    @State private var typing = Typing()
+    let reminders: any EventReminding
 
-    init(draft: EventDraft) { _draft = State(initialValue: draft) }
+    init(draft: EventDraft, reminders: any EventReminding) {
+        _draft = State(initialValue: draft)
+        self.reminders = reminders
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -19,6 +24,7 @@ struct EventSheet: View {
                 DatePicker("Starts", selection: $draft.start, displayedComponents: parts)
                 DatePicker("Ends", selection: $draft.end, displayedComponents: parts)
                 LabeledContent("Notes") { PromptEditor(text: $draft.notes, inserter: inserter).frame(height: 90) }
+                LabeledContent("Reminders") { DraftReminders(draft: $draft, reminders: reminders) }
             }
             // The fields show the days of the window, also for someone whose Mac has another calendar.
             .environment(\.calendar, calendar.calendar)
@@ -42,16 +48,17 @@ struct EventSheet: View {
         }
         .padding(20)
         .frame(width: 460)
+        .endsTyping(typing)
     }
 
     private var parts: DatePickerComponents { draft.isAllDay ? .date : [.date, .hourAndMinute] }
 
     private func save() {
-        inserter.endEditing()
+        typing.end()
         // The last digit can make it a problem.
         guard draft.problem == nil else { return }
-        calendar.save(draft.event)
         dismiss()
+        Task { [draft] in await calendar.save(draft, telling: reminders) }
     }
 }
 

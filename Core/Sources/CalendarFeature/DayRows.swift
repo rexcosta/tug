@@ -10,7 +10,11 @@ struct CalendarEvent: Identifiable, Hashable, Sendable {
         case mac(String, planned: Date, calendar: String)
     }
 
+    /// What Tug has of it. Of an event that it can't find, that is only what a reminder knows.
+    enum Source: Hashable, Sendable { case own(UUID), mac(MacEvent), reminder(ReminderSubject) }
+
     let id: ID
+    let source: Source
     var title: String
     var time: EventTime
     /// Nil for one that is only in Tug.
@@ -20,17 +24,44 @@ struct CalendarEvent: Identifiable, Hashable, Sendable {
 }
 
 extension CalendarEvent {
+    /// Whether it is there. Else it is only what a reminder has of it.
+    var isFound: Bool { if case .reminder = source { false } else { true } }
+
     /// What an event has without a title, as in the Calendar app.
     static let noTitle = "New Event"
 
-    init(_ event: OwnEvent) { self.init(id: .own(event.id), title: event.title, time: event.time, place: nil, notes: event.notes) }
+    init(_ event: OwnEvent) {
+        self.init(id: .own(event.id), source: .own(event.id), title: event.title, time: event.time, place: nil, notes: event.notes)
+    }
 
     init(_ event: MacEvent) {
         self.init(
-            id: .mac(event.id, planned: event.planned, calendar: event.calendar.id), title: event.title.isBlank ? Self.noTitle : event.title,
-            time: event.time, calendar: event.calendar, place: event.place.flatMap { $0.isBlank ? nil : $0 }, notes: event.notes.isBlank ? "" : event.notes
+            id: event.eventID, source: .mac(event), title: event.shownTitle, time: event.time, calendar: event.calendar,
+            place: event.place.flatMap { $0.isBlank ? nil : $0 }, notes: event.notes.isBlank ? "" : event.notes
         )
     }
+
+    /// What a reminder has of its event.
+    init?(_ subject: ReminderSubject, in calendar: Calendar) {
+        guard let event = subject.event else { return nil }
+        if let own = event.own {
+            self.init(id: .own(own), source: .reminder(subject), title: subject.name, time: event.time, place: nil, notes: "")
+        } else if let mac = event.mac {
+            let home = MacCalendarInfo(mac.calendar)
+            self.init(
+                id: .mac(mac.id, planned: event.time.start(in: calendar), calendar: home.id), source: .reminder(subject), title: subject.name,
+                time: event.time, calendar: home, place: nil, notes: ""
+            )
+        } else {
+            return nil
+        }
+    }
+}
+
+extension MacEvent {
+    /// What tells it from all others.
+    var eventID: CalendarEvent.ID { .mac(id, planned: planned, calendar: calendar.id) }
+    var shownTitle: String { title.isBlank ? CalendarEvent.noTitle : title }
 }
 
 /// What an event is on one day. One over several days has a row on each.
@@ -46,13 +77,39 @@ struct DayRow: Equatable {
 struct DayRows: Identifiable, Equatable {
     let day: Day
     let rows: [DayRow]
+    var reminders: [Reminder] = []
 
     var id: Day { day }
+
+    /// By time, after what is all day. An event comes before a reminder for the same moment.
+    var items: [DayItem] { (rows.map(DayItem.event) + reminders.map(DayItem.reminder)).sorted { $0.time < $1.time } }
+}
+
+/// A row of the list.
+enum DayItem: Identifiable, Equatable {
+    enum ID: Hashable { case event(CalendarEvent.ID), reminder(Reminder.ID) }
+
+    case event(DayRow), reminder(Reminder)
+
+    var id: ID {
+        switch self {
+        case .event(let row): .event(row.event.id)
+        case .reminder(let reminder): .reminder(reminder.id)
+        }
+    }
+
+    /// What is all day, or began before the day, has none.
+    fileprivate var time: Date {
+        switch self {
+        case .event(let row): row.start ?? .distantPast
+        case .reminder(let reminder): reminder.dueAt
+        }
+    }
 }
 
 /// What is on each of these days: whole days first, and the rest by time. The first day always comes, and others only when they have something.
-func dayRows(of events: [CalendarEvent], from first: Day, count: Int, in calendar: Calendar) -> [DayRows] {
-    let last = first.adding(count - 1)
+func dayRows(of events: [CalendarEvent], _ reminders: [Reminder] = [], from first: Day, count: Int, in calendar: Calendar) -> [DayRows] {
+    let last = first.adding(count - 1), reminders = Dictionary(grouping: reminders) { Day($0.dueAt, in: calendar) }
     var rows: [Day: [DayRow]] = [first: []]
 
     for event in events {
@@ -63,7 +120,8 @@ func dayRows(of events: [CalendarEvent], from first: Day, count: Int, in calenda
             day = day.adding(1)
         }
     }
-    return rows.map { DayRows(day: $0, rows: $1.sorted(by: comesFirst)) }.sorted { $0.day < $1.day }
+    let days = Set(rows.keys).union(reminders.keys.filter { (first...last).contains($0) })
+    return days.sorted().map { DayRows(day: $0, rows: (rows[$0] ?? []).sorted(by: comesFirst), reminders: reminders[$0] ?? []) }
 }
 
 extension DayRow {
@@ -90,7 +148,9 @@ private func comesFirst(_ first: DayRow, _ second: DayRow) -> Bool {
 struct DayMarks: Equatable {
     /// Those that have something on it.
     let calendars: [MacCalendarInfo]
-    /// Whether something is on it that is only in Tug.
+    /// Whether an event is on it that is only in Tug.
     let hasOwn: Bool
+    /// How many events there are.
     let count: Int
+    var reminders = 0
 }

@@ -32,7 +32,7 @@ import TestSupport
     /// A store that a view misses shows only when it is drawn, and then it ends Tug.
     @Test(arguments: [RemindersPanel.Tab.upcoming, .history])
     func thePanelNeedsOnlyWhatItIsGiven(tab: RemindersPanel.Tab) async {
-        for subject in [ReminderSubject.pr(1), .repository, .aNote, .newsItem, .workItem] { await store.set(subject, .in1Hour) }
+        for subject in [ReminderSubject.pr(1), .repository, .aNote, .newsItem, .workItem, .event()] { await store.set(subject, .in1Hour) }
         if tab == .history { await goOff() }
         let title = Title()
         let window = draw(RemindersPanel(reminders: store, tab: tab, noteTitle: { _ in title.tell() }, show: { _ in }, close: {}))
@@ -49,7 +49,7 @@ import TestSupport
     /// What opens then is for the app to know.
     @Test(arguments: [
         (ReminderSubject.pr(1), "app-ios #1, PR 1"), (.repository, "app-ios, Repository of your-org"), (.aNote, "Release 2.0, Note"),
-        (.newsItem, "Item 7, Example"), (.workItem, "TEAM-431, Crash when saving a draft offline"),
+        (.newsItem, "Item 7, Example"), (.workItem, "TEAM-431, Crash when saving a draft offline"), (.event(), "Dentist, On "),
     ], [RemindersPanel.Tab.upcoming, .history])
     func aClickClosesThePanelAndShowsWhatTheReminderIsAbout(_ reminder: (subject: ReminderSubject, text: String), tab: RemindersPanel.Tab) async {
         await store.set(reminder.subject, .in1Hour)
@@ -82,6 +82,21 @@ import TestSupport
         func sheet(_ subject: ReminderSubject) -> NSWindow { draw(CustomReminderSheet(reminders: store, request: .init(subject))) }
         #expect(views(NSDatePicker.self, in: sheet(.pr(1)).contentView).first?.dateValue == store.upcoming.first?.dueAt)
         #expect(views(NSDatePicker.self, in: sheet(.pr(2)).contentView).isEmpty)
+    }
+
+    /// A date field keeps a 5 for a moment, because it could become a 50.
+    @Test func whatWasJustTypedCounts() async throws {
+        clock.now = .now
+        await store.set(.pr(1), .in3Days)
+        let view = CustomReminderSheet(reminders: store, request: .init(.pr(1))).environment(\.locale, Locale(identifier: "en_GB"))
+        let sheet = draw(view), date = try #require(views(NSDatePicker.self, in: sheet.contentView).first)
+        #expect(sheet.makeFirstResponder(date))
+        // Over the day, the month, the year and the hour to the minutes.
+        await type("\t\t\t\t5", in: sheet)
+        #expect(press("Set Reminder", in: sheet))
+        func minute() -> Int? { store.upcoming.first.map { Calendar.current.component(.minute, from: $0.dueAt) } }
+        await until { minute() == 5 }
+        #expect(minute() == 5)
     }
 
     /// Every window has the sheet and the messages, and the store has one of each at a time.

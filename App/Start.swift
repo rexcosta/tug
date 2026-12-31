@@ -19,10 +19,8 @@ final class Start {
         self.features = features
         for waiting in waiting { waiting.resume(returning: features) }
         waiting = []
-        // Here and not in a window, because both go on while no window is open.
-        async let reminders: Void = features.reminders.keepSynced()
-        await features.news.keepFresh()
-        await reminders
+        // Here and not in a window, because one can be closed.
+        await features.follow()
     }
 
     /// Returns when the folder is open.

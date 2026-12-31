@@ -45,7 +45,7 @@ struct TugApp: App {
                 CleanupCommands()
                 FirebaseCommands(firebase: features.firebase)
                 JiraCommands(jira: features.jira, actions: features.runner)
-                CalendarCommands(calendar: features.calendar)
+                CalendarCommands(calendar: features.calendar, actions: features.runner)
                 EmulatorCommands()
                 ComputerCommands()
             }
@@ -63,8 +63,8 @@ struct TugApp: App {
 
         Window("Actions", id: ActionsWindow.id) {
             FolderWindow(start: delegate.start) { ActionsWindow(actions: $0.actions, claude: $0.claude) }
-                // The five kinds of actions need this width, or a name breaks.
-                .frame(minWidth: 740, minHeight: 420)
+                // The six kinds of actions need this width, or a name breaks.
+                .frame(minWidth: 800, minHeight: 420)
         }
         .defaultSize(width: 860, height: 560)
 
@@ -110,8 +110,15 @@ struct TugApp: App {
         .defaultSize(width: 1040, height: 720)
 
         Window("Calendar", id: CalendarWindow.id) {
-            FolderWindow(start: delegate.start) { CalendarWindow(calendar: $0.calendar) }
-                .frame(minWidth: 720, minHeight: 440)
+            FolderWindow(start: delegate.start) { features in
+                CalendarWindow(
+                    calendar: features.calendar, reminders: features.reminders, actions: features.runner,
+                    noteTitle: { features.notes.note($0)?.title }, show: features.show
+                )
+                    .reminderDialogs(features.reminders, for: .calendar)
+                    .actionDialogs(features.runner, for: .calendar)
+            }
+            .frame(minWidth: 720, minHeight: 440)
         }
         .defaultSize(width: 1040, height: 720)
 

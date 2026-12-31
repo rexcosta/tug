@@ -3,10 +3,30 @@ import Shared
 
 /// An event that is only in Tug, while the person writes it.
 struct EventDraft: Identifiable, Equatable {
+    struct NewReminder: Identifiable, Equatable {
+        let id = UUID()
+        var rule: RuleDraft
+        /// Whether the person writes the rule. Else it is one of the menu.
+        let isCustom: Bool
+    }
+
+    /// A reminder, as it is once the event is saved.
+    struct ReminderRow: Identifiable, Equatable {
+        enum ID: Hashable { case saved(Reminder.ID), new(UUID) }
+
+        let id: ID
+        let title: String
+        let date: Date
+        let isOver: Bool
+    }
+
     let id: UUID
     let isNew: Bool
     var title: String
     var notes: String
+    var added: [NewReminder] = []
+    /// The reminders that the person deleted.
+    private(set) var gone: Set<Reminder.ID> = []
     /// The days and the times are apart. So the times are there again when the person switches back.
     var isAllDay: Bool { didSet { if isAllDay != oldValue { takeOver() } } }
 
@@ -42,7 +62,9 @@ struct EventDraft: Identifiable, Equatable {
     var problem: String? {
         // macOS takes "28" for the year 28. And in the file, a year has four digits.
         if [start, end].contains(where: { !(1000...9999).contains(calendar.component(.year, from: $0)) }) { return "The year needs four digits." }
-        return end < start ? "The end is before the start." : nil
+        if end < start { return "The end is before the start." }
+        let amounts = RuleDraft.amounts
+        return rules.count < added.count ? "A reminder needs a number from \(amounts.lowerBound) to \(amounts.upperBound)." : nil
     }
 
     var event: OwnEvent {
@@ -71,6 +93,36 @@ struct EventDraft: Identifiable, Equatable {
         get { isAllDay ? lastDay.start(in: calendar) : endTime }
         set { if isAllDay { lastDay = Day(newValue, in: calendar) } else { endTime = newValue } }
     }
+
+    // MARK: Reminders
+
+    /// Of the new reminders.
+    var rules: [ReminderRule] { added.compactMap(\.rule.rule) }
+
+    /// All of the event but those that the person is writing, the earliest first. `saved` can have others too.
+    func reminders(_ saved: [Reminder], now: Date) -> [ReminderRow] {
+        let event = ReminderSubject(event)
+        func row(_ id: ReminderRow.ID, _ rule: ReminderRule?, _ date: Date) -> ReminderRow {
+            ReminderRow(id: id, title: event.event.flatMap { rule?.title(for: $0.time) } ?? "Reminder", date: date, isOver: date <= now)
+        }
+        let old = saved.filter { $0.subject.id == event.id && !gone.contains($0.id) }
+            .map { row(.saved($0.id), $0.rule, $0.saved(with: event, at: now, in: calendar).dueAt) }
+        let new = added.filter { !$0.isCustom }
+            .compactMap { new in new.rule.rule.map { row(.new(new.id), $0, $0.date(for: self.event.time, in: calendar)) } }
+        return (old + new).sorted { $0.date < $1.date }
+    }
+
+    mutating func add(_ rule: ReminderRule) { added.append(NewReminder(rule: RuleDraft(rule), isCustom: false)) }
+    mutating func addCustom() { added.append(NewReminder(rule: .start, isCustom: true)) }
+
+    mutating func delete(_ id: ReminderRow.ID) {
+        switch id {
+        case .saved(let id): gone.insert(id)
+        case .new(let id): added.removeAll { $0.id == id }
+        }
+    }
+
+    // MARK: Times
 
     private var times: EventTime { .moments(startTime, to: endTime) }
 

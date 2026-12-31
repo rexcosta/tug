@@ -46,13 +46,17 @@ import TestSupport
     }
 
     /// Two clicks in a row, or a click in two windows.
-    @Test func aSecondClickMeanwhileDoesNothing() async {
-        let folder = place.choosing()
+    @Test func aSecondClickMeanwhileDoesNothing() async throws {
+        // It goes to the Trash while the folder opens.
+        try write("x", to: place.home("Notes/x.txt"))
+        let goOn = place.holdSteps(), folder = place.choosing()
         #expect(await folder.open() == nil)
         let first = Task { await folder.use() }
         await until { folder.isOpening }
         #expect(await folder.use() == nil)
         #expect(await folder.open() == nil)
+        #expect(folder.isOpening && folder.problem == nil)
+        goOn()
         #expect(await first.value != nil && folder.problem == nil)
     }
 

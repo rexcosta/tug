@@ -1,4 +1,5 @@
 import Foundation
+import Shared
 import Testing
 import TestSupport
 @testable import CalendarFeature
@@ -104,5 +105,73 @@ import TestSupport
 
     @Test(arguments: [("", "New Event"), (" \n", "New Event"), (" Dentist ", "Dentist")]) func withoutATitleItIsNewEvent(typed: String, title: String) {
         #expect(draft(days("2027-01-14"), title: typed).event.title == title)
+    }
+
+    // MARK: Reminders
+
+    /// What the sheet says about them on 14 January at 14:20.
+    private func reminders(_ draft: EventDraft, _ saved: [Reminder] = []) -> [String] {
+        draft.reminders(saved, now: at("2027-01-14T14:20:00Z")).map { "\($0.title): \($0.isOver ? "over" : $0.date.formatted(.iso8601))" }
+    }
+
+    private func reminder(of draft: EventDraft, _ rule: ReminderRule, _ due: String, isOffRule: Bool = false) -> Reminder {
+        Reminder(subject: ReminderSubject(draft.event), dueAt: at(due), rule: rule, isOffRule: isOffRule)
+    }
+
+    /// The person adds them.
+    @Test func aNewEventHasNoReminders() {
+        let new = EventDraft(on: day("2027-01-20"), now: at("2027-01-14T14:20:00Z"), in: calendar())
+        #expect(new.rules.isEmpty && new.gone.isEmpty && reminders(new).isEmpty)
+    }
+
+    /// Before the person saves. One that went off can come again.
+    @Test func theSheetSaysWhenEachComes() {
+        var draft = draft(moments("2027-01-08T16:00:00Z", "2027-01-08T16:30:00Z"))
+        let old = reminder(of: draft, ReminderRule(1, .days, .before), "2027-01-07T16:00:00Z")
+        draft.add(ReminderRule(1, .months, .after))
+        #expect(reminders(draft, [old]) == ["1 day before: over", "1 month after: 2027-02-08T09:00:00Z"])
+        draft.start = at("2027-01-09T16:00:00Z")
+        #expect(reminders(draft, [old]) == ["1 day before: over", "1 month after: 2027-02-09T09:00:00Z"])
+        draft.start = at("2027-01-20T16:00:00Z")
+        #expect(reminders(draft, [old]) == ["1 day before: 2027-01-19T16:00:00Z", "1 month after: 2027-02-20T09:00:00Z"])
+        draft.isAllDay = true
+        #expect(reminders(draft, [old]) == ["1 day before: 2027-01-19T09:00:00Z", "1 month after: 2027-02-20T09:00:00Z"])
+        draft.add(ReminderRule(2, .days, .before))
+        #expect(reminders(draft, [old]).first == "2 days before: 2027-01-18T09:00:00Z")
+    }
+
+    /// It keeps its new time until the event moves.
+    @Test func onePutOffSaysWhenItComes() {
+        var draft = draft(moments("2027-01-14T16:00:00Z", "2027-01-14T16:30:00Z"))
+        let putOff = reminder(of: draft, ReminderRule(10, .minutes, .before), "2027-01-14T16:55:00Z", isOffRule: true)
+        draft.title = "Dentist in Porto"
+        #expect(reminders(draft, [putOff]) == ["10 minutes before: 2027-01-14T16:55:00Z"])
+        draft.start = at("2027-01-14T18:00:00Z")
+        #expect(reminders(draft, [putOff]) == ["10 minutes before: 2027-01-14T17:50:00Z"])
+    }
+
+    /// Each kind, and only those of this event are there.
+    @Test func eachCanBeDeleted() throws {
+        var draft = draft(moments("2027-01-20T16:00:00Z", "2027-01-20T16:30:00Z"))
+        let old = reminder(of: draft, ReminderRule(1, .days, .before), "2027-01-19T16:00:00Z")
+        let other = Reminder(subject: ReminderSubject(note: UUID(), title: "Release"), dueAt: at("2027-01-19T09:00:00Z"))
+        draft.add(ReminderRule(1, .hours, .before))
+        draft.addCustom()
+        // Those with fields say themselves when they come.
+        #expect(reminders(draft, [old, other]) == ["1 day before: 2027-01-19T16:00:00Z", "1 hour before: 2027-01-20T15:00:00Z"])
+        for row in draft.reminders([old, other], now: at("2027-01-14T14:20:00Z")) { draft.delete(row.id) }
+        #expect(reminders(draft, [old, other]).isEmpty && draft.gone == [old.id] && draft.rules == [ReminderRule(2, .days, .before)])
+        draft.delete(.new(try #require(draft.added.first).id))
+        #expect(draft.rules.isEmpty && draft.added.isEmpty)
+    }
+
+    @Test func aRuleOfTheirOwnNeedsANumber() {
+        var draft = draft(days("2027-01-20"))
+        draft.addCustom()
+        #expect(draft.problem == nil)
+        draft.added[0].rule.amount = "1000"
+        #expect(draft.rules.isEmpty && draft.problem == "A reminder needs a number from 0 to 999.")
+        draft.end = at("2027-01-19T12:00:00Z")
+        #expect(draft.problem == "The end is before the start.")
     }
 }

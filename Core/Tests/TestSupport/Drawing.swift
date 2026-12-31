@@ -9,6 +9,13 @@ import SwiftUI
     return window
 }
 
+/// How the window looks, to compare with another picture of it.
+@MainActor public func picture(of window: NSWindow) -> Data? {
+    guard let view = window.contentView, let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
+    view.cacheDisplay(in: view.bounds, to: picture)
+    return picture.tiffRepresentation
+}
+
 /// The views of AppKit of this kind, such as the switches in a form of SwiftUI.
 @MainActor public func views<Kind: NSView>(_ type: Kind.Type, in view: NSView?) -> [Kind] {
     guard let view else { return [] }
@@ -86,6 +93,29 @@ private final class ClickedApplication: NSApplication {
     mouseEvent(.rightMouseDown, at: point, count: 1, in: window).flatMap { window.contentView?.menu(for: $0) }
 }
 
+/// What a right-click on each row of a list opens, from the top to the bottom, without the rows that have no menu.
+@MainActor public func rowMenus(in window: NSWindow) -> [NSMenu] {
+    views(NSTableView.self, in: window.contentView).flatMap { table in
+        (0..<table.numberOfRows).compactMap { row in
+            let box = table.convert(table.rect(ofRow: row), to: nil)
+            return mouseEvent(.rightMouseDown, at: NSPoint(x: box.midX, y: box.midY), count: 1, in: window).flatMap { table.menu(for: $0) }
+        }
+    }
+}
+
+extension NSMenu {
+    /// Chooses a command, also one in a submenu. False when there is none, or when it is off.
+    @MainActor public func choose(_ titles: String...) -> Bool {
+        var menu = self
+        for title in titles {
+            menu.delegate?.menuNeedsUpdate?(menu)
+            guard let item = menu.item(withTitle: title), item.isEnabled else { return false }
+            if let submenu = item.submenu { menu = submenu } else { menu.performActionForItem(at: menu.index(of: item)) }
+        }
+        return true
+    }
+}
+
 @MainActor private func mouseEvent(_ type: NSEvent.EventType, at point: NSPoint, count: Int, in window: NSWindow) -> NSEvent? {
     NSEvent.mouseEvent(
         with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
@@ -96,6 +126,16 @@ private final class ClickedApplication: NSApplication {
 /// Whether VoiceOver finds something of this kind, such as a menu.
 @MainActor public func has(_ role: NSAccessibility.Role, in window: NSWindow) -> Bool {
     described { first(in: window) { $0.accessibilityRole?() == role } != nil }
+}
+
+/// How many menus VoiceOver finds there. Until the window is on the screen, they don't say their names.
+@MainActor public func menuCount(in window: NSWindow) -> Int {
+    described {
+        func count(in element: AnyObject) -> Int {
+            (element.accessibilityChildren?() ?? []).reduce(element.accessibilityRole?() == .menuButton ? 1 : 0) { $0 + count(in: $1 as AnyObject) }
+        }
+        return count(in: window)
+    }
 }
 
 /// SwiftUI describes its views only while something such as VoiceOver wants that, and only this old method can say so.
