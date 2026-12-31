@@ -132,7 +132,7 @@ public final class EmulatorStore {
     /// Tug was to quit, and stayed because of a video.
     private var hasHeldQuit = false
 
-    /// When the window opens, Tug chooses what it shows, once each of these has answered. The person can be faster.
+    /// When the window opens, Tug chooses what it shows, once each of these has answered. The person can be faster. Nil while it is closed.
     @ObservationIgnored private var unansweredBeforeChoice: Set<Device.Platform>?
     /// How often the window opened. An answer to a question from before the last time says nothing about now.
     @ObservationIgnored private var openings = 0
@@ -179,7 +179,6 @@ public final class EmulatorStore {
         self.wait = wait
         // Known at once, so the window can open on the right screen.
         platforms = tools.mapValues { PlatformState(isInstalled: $0.isInstalled) }
-        unansweredBeforeChoice = Set(tools.keys)
         for platform in tools.keys {
             polls[platform] = Poll { await wait(Self.pause) } read: { [weak self] in await self?.read(platform) }
         }
@@ -645,6 +644,7 @@ public final class EmulatorStore {
 
     func closed() {
         isVisible = false
+        unansweredBeforeChoice = nil
         // They would be old when it opens again.
         pictures = [:]
         pictureProblems = [:]

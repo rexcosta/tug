@@ -31,9 +31,11 @@ import TestSupport
         )
     }
 
-    /// One that has read its devices.
+    /// One that has read its devices, and has a window. Nobody can see that, so the store reads only when a test asks.
     func openStore() async -> EmulatorStore {
         let store = makeStore()
+        store.opened()
+        store.isVisible = false
         await store.read()
         return store
     }
@@ -388,17 +390,37 @@ final class Trash: @unchecked Sendable {
         store.closed()
     }
 
+    /// The dashboard reads while the window is closed. If Tug chose then, nobody would know any more which device the person selected last.
+    @Test func itChoosesOnlyForTheWindow() async {
+        setup.defaults.set("\(iPadMini)", forKey: "lastDevice")
+        apple.set(.on, iPhone17)
+        let store = setup.makeStore()
+        await store.read()
+        #expect(store.selection == nil && setup.defaults.string(forKey: "lastDevice") == "\(iPadMini)")
+
+        // A window that closes before both have answered.
+        let gate = Gate()
+        android.beforeAnswer = { _ in await gate.pass() }
+        store.opened()
+        await until { android.count("devices") == 2 }
+        store.closed()
+        await gate.open()
+        await store.read()
+        #expect(store.selection == nil && setup.defaults.string(forKey: "lastDevice") == "\(iPadMini)")
+    }
+
     @Test func thePersonsOwnChoiceStays() async {
         apple.set(.on, iPhone17)
         let gate = Gate()
         android.beforeAnswer = { _ in await gate.pass() }
         let store = setup.makeStore()
-        let reading = Task { await store.read() }
+        store.opened()
         await until { store.hasRead }
         store.selection = .device(Device.iPhone18Pro.id)
         await gate.open()
-        await reading.value
+        await store.read()
         #expect(store.selectedDevice?.name == "iPhone 18 Pro")
+        store.closed()
     }
 
     // MARK: Again and again
