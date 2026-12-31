@@ -86,6 +86,29 @@ private final class ClickedApplication: NSApplication {
     mouseEvent(.rightMouseDown, at: point, count: 1, in: window).flatMap { window.contentView?.menu(for: $0) }
 }
 
+/// What a right-click on each row of a list opens, from the top to the bottom, without the rows that have no menu.
+@MainActor public func rowMenus(in window: NSWindow) -> [NSMenu] {
+    views(NSTableView.self, in: window.contentView).flatMap { table in
+        (0..<table.numberOfRows).compactMap { row in
+            let box = table.convert(table.rect(ofRow: row), to: nil)
+            return mouseEvent(.rightMouseDown, at: NSPoint(x: box.midX, y: box.midY), count: 1, in: window).flatMap { table.menu(for: $0) }
+        }
+    }
+}
+
+extension NSMenu {
+    /// Chooses a command, also one in a submenu. False when there is none, or when it is off.
+    @MainActor public func choose(_ titles: String...) -> Bool {
+        var menu = self
+        for title in titles {
+            menu.delegate?.menuNeedsUpdate?(menu)
+            guard let item = menu.item(withTitle: title), item.isEnabled else { return false }
+            if let submenu = item.submenu { menu = submenu } else { menu.performActionForItem(at: menu.index(of: item)) }
+        }
+        return true
+    }
+}
+
 @MainActor private func mouseEvent(_ type: NSEvent.EventType, at point: NSPoint, count: Int, in window: NSWindow) -> NSEvent? {
     NSEvent.mouseEvent(
         with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,

@@ -21,6 +21,14 @@ public struct CalendarCommands: Commands {
                 openWindow(id: CalendarWindow.id)
                 calendar.goToToday()
             }
+            Divider()
+            ShowRemindersToggle(calendar: calendar)
         }
     }
+}
+
+private struct ShowRemindersToggle: View {
+    @Bindable var calendar: CalendarStore
+
+    var body: some View { Toggle("Show Reminders", isOn: $calendar.showsReminders) }
 }

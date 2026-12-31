@@ -111,7 +111,9 @@ struct TugApp: App {
 
         Window("Calendar", id: CalendarWindow.id) {
             FolderWindow(start: delegate.start) { features in
-                CalendarWindow(calendar: features.calendar, reminders: features.reminders)
+                CalendarWindow(
+                    calendar: features.calendar, reminders: features.reminders, noteTitle: { features.notes.note($0)?.title }, show: features.show
+                )
                     .reminderDialogs(features.reminders, for: .calendar)
             }
             .frame(minWidth: 720, minHeight: 440)

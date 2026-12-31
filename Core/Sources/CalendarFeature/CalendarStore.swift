@@ -9,9 +9,14 @@ public final class CalendarStore {
     enum Selection: Hashable, Sendable {
         /// A row. An event over several days has one on each.
         case event(CalendarEvent.ID, on: Day)
+        /// A row too. It is on one day only.
+        case reminder(Reminder.ID)
         /// The event of a reminder, until Tug finds it. It stays when there is no such event any more.
         case subject(ReminderSubject)
     }
+
+    /// What the right side shows. For a reminder of an event, that is the event.
+    enum Page { case event(CalendarEvent), reminder(Reminder) }
 
     /// What decides when the window reads the Calendar app.
     struct Trigger: Hashable, Sendable {
@@ -40,7 +45,6 @@ public final class CalendarStore {
     private(set) var today: Day
     /// The first day of the list. The small month shows the month that it is in.
     private(set) var chosenDay: Day
-    /// What the right side shows.
     var selection: Selection? { didSet { seen = selected } }
     /// The selected event, as it was when Tug last read its days. By now, the list can be months away from them.
     private var seen: CalendarEvent?
@@ -92,18 +96,18 @@ public final class CalendarStore {
 
     var month: MonthGrid { MonthGrid(around: chosenDay, in: calendar) }
 
-    /// The chosen day, and those after it that have something.
-    var days: [DayRows] { dayRows(of: shownEvents, from: chosenDay, count: Self.length, in: calendar) }
+    /// The chosen day, and those after it that have something. `reminders`: all of Tug.
+    func days(with reminders: [Reminder]) -> [DayRows] { dayRows(of: shownEvents, shown(reminders), from: chosenDay, count: Self.length, in: calendar) }
 
     /// The last one that the list covers.
     var lastDay: Day { chosenDay.adding(Self.length - 1) }
 
     /// For the days of the small month that have something.
-    var marks: [Day: DayMarks] {
-        let shown = month.days, rows = dayRows(of: shownEvents, from: shown.lowerBound, count: month.weeks.count * 7, in: calendar)
-        return Dictionary(uniqueKeysWithValues: rows.filter { !$0.rows.isEmpty }.map { day in
-            let here = Set(day.rows.map(\.event.calendar?.id))
-            return (day.day, DayMarks(calendars: calendars.filter { here.contains($0.id) }, hasOwn: here.contains(nil), count: day.rows.count))
+    func marks(with reminders: [Reminder]) -> [Day: DayMarks] {
+        let month = month, days = dayRows(of: shownEvents, shown(reminders), from: month.days.lowerBound, count: month.weeks.count * 7, in: calendar)
+        return Dictionary(uniqueKeysWithValues: days.filter { !$0.items.isEmpty }.map { day in
+            let here = Set(day.rows.map(\.event.calendar?.id)), calendars = calendars.filter { here.contains($0.id) }
+            return (day.day, DayMarks(calendars: calendars, hasOwn: here.contains(nil), count: day.rows.count, reminders: day.reminders.count))
         })
     }
 
@@ -115,24 +119,39 @@ public final class CalendarStore {
         return shown.lowerBound < read.lowerBound || max(shown.upperBound, lastDay) > read.upperBound
     }
 
-    /// Nil when nothing is selected, or when the event is gone. A hidden one is still there.
-    var selected: CalendarEvent? {
-        guard case .event(let id, _) = selection else { return nil }
+    /// Nil when no event is selected, or when it is gone.
+    var selected: CalendarEvent? { if case .event(let id, _) = selection { event(id) } else { nil } }
+
+    /// Nil when it is gone. A hidden one is still there.
+    private func event(_ id: CalendarEvent.ID) -> CalendarEvent? {
         if let event = (macEvents + ownEvents.map(CalendarEvent.init)).first(where: { $0.id == id }) { return event }
         // Nobody knows whether it is gone when Tug didn't read its days this time.
         guard let seen, seen.id == id, found?.days.overlaps(seen.time.days(in: calendar)) != true else { return nil }
         return seen
     }
 
-    /// What the right side shows while Tug hasn't found the event of a reminder.
+    /// What a selection is about. Nil when it is gone. `reminders`: all of Tug.
+    func page(of selection: Selection, in reminders: [Reminder]) -> Page? {
+        switch selection {
+        case .event(let id, _): return event(id).map(Page.event)
+        case .subject(let subject): return event(of: subject).map(Page.event)
+        case .reminder(let id):
+            guard let reminder = reminders.first(where: { $0.id == id }) else { return nil }
+            return event(of: reminder.subject).map(Page.event) ?? .reminder(reminder)
+        }
+    }
+
+    /// The event of a reminder that the person clicked, while Tug hasn't found it.
     var sought: ReminderSubject? { if case .subject(let subject) = selection { subject } else { nil } }
 
-    /// What Tug says about the event that it can't find. Nil while it still looks.
-    var searchResult: String? {
-        guard let sought, let event = sought.event else { return nil }
-        if event.mac != nil, access == .full {
-            guard let found, found.days.contains(event.time.days(in: calendar).lowerBound) else { return nil }
-            if found.reading.look(for: sought, in: calendar).fate == .missing { return Reminder.notInCalendar }
+    /// What Tug says about an event that it can't find. Nil while it still looks.
+    func searchResult(for event: CalendarEvent) -> String? {
+        guard case .reminder(let subject) = event.source else { return nil }
+        if event.calendar != nil, access == .full {
+            // What the window has read is only around the chosen day.
+            let isRead = found?.days.contains(event.time.days(in: calendar).lowerBound) == true
+            guard let fate = follower.fates[subject.id] ?? (isRead ? found?.reading.look(for: subject, in: calendar).fate : nil) else { return nil }
+            if fate == .missing { return Reminder.notInCalendar }
         }
         return "Tug can’t find this event."
     }
@@ -142,6 +161,17 @@ public final class CalendarStore {
     private var shownEvents: [CalendarEvent] {
         let hidden = Set(calendars.filter(isHidden).map(\.id))
         return macEvents.filter { event in !hidden.contains { $0 == event.calendar?.id } } + (hidesOwn ? [] : ownEvents.map(CalendarEvent.init))
+    }
+
+    /// Those that show. On its own days, an event has an alarm clock for its reminders.
+    private func shown(_ reminders: [Reminder]) -> [Reminder] {
+        guard showsReminders else { return [] }
+        return reminders.filter { reminder in
+            guard reminder.stoppedAt == nil else { return false }
+            guard let event = reminder.subject.event else { return true }
+            let isHidden = event.mac.map { isHidden(MacCalendarInfo($0.calendar)) } ?? hidesOwn
+            return !isHidden && !event.time.days(in: calendar).contains(Day(reminder.dueAt, in: calendar))
+        }
     }
 
     // MARK: Days
@@ -253,15 +283,28 @@ public final class CalendarStore {
 
     /// The event can have moved since then, and Tug may not have read anything yet.
     private func findSought() {
-        guard let sought, let known = sought.event, let event = event(of: sought) else { return }
-        let day = event.time.days(in: calendar).lowerBound
+        guard let sought, let known = sought.event, let event = find(sought) else { return }
         // Unless the person has gone on to another day.
-        if chosenDay == known.time.days(in: calendar).lowerBound { chosenDay = day }
-        selection = .event(event.id, on: day)
+        if chosenDay == known.time.days(in: calendar).lowerBound { chosenDay = event.time.days(in: calendar).lowerBound }
+        select(event)
+    }
+
+    /// When the selected reminder goes, or comes at another time, its event stays on the right. Both are all of Tug.
+    func remindersChanged(from old: [Reminder], to new: [Reminder]) {
+        guard case .reminder(let id) = selection, !new.contains(where: { $0.id == id }) else { return }
+        if let event = old.first(where: { $0.id == id }).flatMap({ find($0.subject) }) { select(event) }
+    }
+
+    /// Also one whose days Tug hasn't read.
+    private func select(_ event: CalendarEvent) {
+        selection = .event(event.id, on: event.time.days(in: calendar).lowerBound)
         seen = event
     }
 
-    private func event(of subject: ReminderSubject) -> CalendarEvent? {
+    /// Without the event, what the reminder has of it. Nil for one about something else.
+    private func event(of subject: ReminderSubject) -> CalendarEvent? { find(subject) ?? CalendarEvent(subject, in: calendar) }
+
+    private func find(_ subject: ReminderSubject) -> CalendarEvent? {
         if let own = subject.event?.own { return ownEvents.first { $0.id == own }.map(CalendarEvent.init) }
         return (followed[subject.id] ?? found?.reading.look(for: subject, in: calendar).event).map(CalendarEvent.init)
     }
@@ -310,7 +353,7 @@ public final class CalendarStore {
         }
     }
 
-    // MARK: Hidden calendars
+    // MARK: What the person chose
 
     /// By account, and then by name.
     var calendars: [MacCalendarInfo] { found?.reading.calendars ?? [] }
@@ -321,7 +364,12 @@ public final class CalendarStore {
         set { choices.hidesOwn = newValue }
     }
 
-    /// Whether something that is there doesn't show.
+    var showsReminders: Bool {
+        get { choices.showsReminders }
+        set { choices.showsReminders = newValue }
+    }
+
+    /// Whether an event that is there doesn't show.
     var hidesSomething: Bool { hidesOwn || calendars.contains(where: isHidden) }
 
     func isHidden(_ calendar: MacCalendarInfo) -> Bool { choices.hides(calendar, among: calendars) }

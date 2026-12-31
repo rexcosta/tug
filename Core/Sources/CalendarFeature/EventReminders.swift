@@ -5,34 +5,29 @@ import SwiftUI
 struct EventReminders: View {
     @Environment(CalendarStore.self) private var calendar
     let event: CalendarEvent
-    let reminders: any EventReminding
+    let others: OtherFeatures
 
     var body: some View {
-        let subject = calendar.subject(of: event), all = reminders.all.filter { $0.subject.id == subject.id }
-        // While Tug can't find the event, nobody could say what becomes of a new one.
-        let canAdd = calendar.sought == nil
+        let reminders = others.reminders, subject = calendar.subject(of: event), all = reminders.all.filter { $0.subject.id == subject.id }
 
-        if canAdd || !all.isEmpty {
+        // While Tug can't find the event, nobody could say what becomes of a new one.
+        if event.isFound || !all.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 14) {
                     Text("Reminders").font(.headline)
-                    if canAdd { Menu("Add Reminder") { EventReminderTimes(reminders: reminders, event: subject) }.fixedSize() }
+                    if event.isFound { Menu("Add Reminder") { EventReminderTimes(reminders: reminders, event: subject) }.fixedSize() }
                 }
                 if !all.isEmpty {
                     ReminderGrid {
                         ForEach(all) { reminder in
-                            ReminderLine(title: reminder.title, time: time(of: reminder)) { Task { await reminders.remove(reminder.id) } }
+                            ReminderLine(title: reminder.title, time: others.when(reminder, in: calendar.text)) {
+                                Task { await reminders.remove(reminder.id) }
+                            }
                         }
                     }
                 }
             }
         }
-    }
-
-    private func time(of reminder: Reminder) -> String {
-        if reminder.stoppedAt != nil { return Reminder.notInCalendar }
-        let text = calendar.text
-        return reminders.hasGoneOff(reminder) ? "was \(text.moment(reminder.dueAt, inSentence: true))" : text.moment(reminder.dueAt)
     }
 }
 
@@ -129,6 +124,14 @@ private struct DeleteButton: View {
 }
 
 // MARK: - Words
+
+extension OtherFeatures {
+    /// "Today at 15:50", or "was today at 09:00" for one that went off.
+    @MainActor func when(_ reminder: Reminder, in text: EventText) -> String {
+        if reminder.stoppedAt != nil { return Reminder.notInCalendar }
+        return reminders.hasGoneOff(reminder) ? "was \(text.moment(reminder.dueAt, inSentence: true))" : text.moment(reminder.dueAt)
+    }
+}
 
 extension Reminder {
     /// Which one of its event it is. When it was put off, its time says so.

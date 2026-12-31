@@ -79,6 +79,12 @@ public struct ReminderSubject: Codable, Hashable, Identifiable, Sendable {
         }
     }
 
+    /// A note shows the title that it has now, which may differ from the one that the reminder saved.
+    public func name(noteTitle: (UUID) -> String?) -> String {
+        if case .note(let id) = kind, let title = noteTitle(id) { return title }
+        return name
+    }
+
     /// "note:<UUID>". GitHub names can't hold a colon, so it never matches a PR or a repository.
     public static func id(ofNote noteID: UUID) -> ID { "note:\(noteID.uuidString)" }
 

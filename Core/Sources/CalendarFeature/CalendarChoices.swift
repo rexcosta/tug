@@ -11,6 +11,18 @@ struct CalendarChoices: Codable, Equatable {
     var hidden: [Hidden] = []
     /// Those that are only in Tug.
     var hidesOwn = false
+    /// Those of Tug, also about other things than events.
+    var showsReminders = true
+
+    init() {}
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        hidden = try container.decode([Hidden].self, forKey: .hidden)
+        hidesOwn = try container.decode(Bool.self, forKey: .hidesOwn)
+        // The first version had no reminders.
+        showsReminders = try container.decodeIfPresent(Bool.self, forKey: .showsReminders) ?? true
+    }
 
     /// `calendars`: all that are there now.
     func hides(_ calendar: MacCalendarInfo, among calendars: [MacCalendarInfo]) -> Bool {

@@ -62,7 +62,7 @@ private let dayBefore = ReminderRule(1, .days, .before), tenMinutes = ReminderRu
 
     // MARK: The right side
 
-    private func page(_ store: CalendarStore) -> NSWindow { draw(EventPage(reminders: reminders).environment(store)) }
+    private func page(_ store: CalendarStore) -> NSWindow { draw(EventPage(others: OtherFeatures(reminders: reminders)).environment(store)) }
 
     @Test func theRightSideListsThem() async {
         let store = setup.makeStore()
@@ -104,7 +104,7 @@ private let dayBefore = ReminderRule(1, .days, .before), tenMinutes = ReminderRu
     @Test func anEventOfCalendarGetsAReminder() async throws {
         let standup = standup(moments("2027-01-14T16:00:00Z", "2027-01-14T16:15:00Z"), planned: "2027-01-13T09:30:00Z")
         setup.mac.events = [standup, self.standup(moments("2027-01-15T09:30:00Z", "2027-01-15T09:45:00Z"), planned: "2027-01-15T09:30:00Z")]
-        let store = setup.makeStore(), window = draw(CalendarWindow(calendar: store, reminders: reminders), size: NSSize(width: 1040, height: 720))
+        let store = setup.makeStore(), window = draw(CalendarWindow(calendar: store, others: OtherFeatures(reminders: reminders)), size: NSSize(width: 1040, height: 720))
         let following = Task { await store.follow(reminders, center: NotificationCenter()) { _ = try? await Task.sleep(for: $0) } }
         await until { !store.isWaiting }
         store.selection = .event(standup.eventID, on: day("2027-01-14"))
@@ -137,7 +137,7 @@ private let dayBefore = ReminderRule(1, .days, .before), tenMinutes = ReminderRu
         setup.mac.events = [review]
         let store = await setup.openStore()
         store.save(dentist)
-        let list = draw(DayList(reminders: reminders).environment(store))
+        let list = draw(DayList(others: OtherFeatures(reminders: reminders)).environment(store))
         #expect(spoken(in: list).contains("16:00, Dentist, until 16:30, Only in Tug") && spoken(in: list).contains("10:00, Review, until 11:00, Work"))
 
         reminders.all = [

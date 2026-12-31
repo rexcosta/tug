@@ -34,7 +34,8 @@ import TestSupport
                   "name" : "Work"
                 }
               ],
-              "hidesOwn" : true
+              "hidesOwn" : true,
+              "showsReminders" : true
             }
             """)
     }
@@ -99,12 +100,12 @@ import TestSupport
         ]
         let store = await setup.openStore()
         store.save(OwnEvent(id: UUID(), title: "Dentist", notes: "", time: days("2027-01-15")))
-        let marks = store.marks
+        let marks = store.marks(with: [])
         #expect(marks[day("2027-01-14")] == DayMarks(calendars: [.work, .home], hasOwn: false, count: 3))
         #expect(marks[day("2027-01-15")] == DayMarks(calendars: [.home], hasOwn: true, count: 2))
         #expect(marks[day("2026-12-31")]?.count == 1 && marks[day("2027-02-01")] == nil && marks[day("2027-01-16")] == nil)
         store.hide(true, .home)
-        #expect(store.marks[day("2027-01-14")] == DayMarks(calendars: [.work], hasOwn: false, count: 2))
-        #expect(store.marks[day("2026-12-31")] == nil)
+        #expect(store.marks(with: [])[day("2027-01-14")] == DayMarks(calendars: [.work], hasOwn: false, count: 2))
+        #expect(store.marks(with: [])[day("2026-12-31")] == nil)
     }
 }

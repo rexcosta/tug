@@ -4,9 +4,10 @@ import SwiftUI
 /// The month of the chosen day. A click on a day chooses it.
 struct MonthView: View {
     @Environment(CalendarStore.self) private var calendar
+    let reminders: any EventReminding
 
     var body: some View {
-        let month = calendar.month, marks = calendar.marks
+        let month = calendar.month, marks = calendar.marks(with: reminders.all)
 
         VStack(spacing: 6) {
             HStack(spacing: 4) {
@@ -73,6 +74,7 @@ private struct DayButton: View {
                 HStack(spacing: 2) {
                     ForEach((marks?.calendars ?? []).prefix(Self.mostDots)) { EventMark(calendar: $0, size: 5) }
                     if marks?.hasOwn == true { EventMark(calendar: nil, size: 5) }
+                    if marks.map({ $0.reminders > 0 }) == true { Circle().frame(width: 5, height: 5).rowColor(.secondary) }
                 }
                 .frame(height: 5)
                 .opacity(isInMonth ? 1 : 0.5)
@@ -91,10 +93,10 @@ private struct DayButton: View {
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 
-    /// "Wednesday 20 January, 2 events"
+    /// "Wednesday 20 January, 2 events, 1 reminder"
     private var label: String {
-        let count = marks?.count ?? 0, name = calendar.text.header(of: day)
-        return count == 0 ? name : "\(name), \(count == 1 ? "1 event" : "\(count) events")"
+        let counts = [(marks?.count ?? 0, "event"), (marks?.reminders ?? 0, "reminder")].filter { $0.0 > 0 }
+        return ([calendar.text.header(of: day)] + counts.map { "\($0) \($1)\($0 == 1 ? "" : "s")" }).joined(separator: ", ")
     }
 }
 

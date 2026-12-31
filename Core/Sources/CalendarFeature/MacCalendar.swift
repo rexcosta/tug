@@ -14,6 +14,11 @@ struct MacCalendarInfo: Identifiable, Hashable, Sendable {
     let account: String
     let color: Color
 
+    init(id: String, name: String, account: String, color: Color) { (self.id, self.name, self.account, self.color) = (id, name, account, color) }
+
+    /// What a reminder knows of it.
+    init(_ home: ReminderSubject.Event.Mac.Home) { self.init(id: home.id, name: home.name, account: home.account, color: .gray) }
+
     /// By account, and then by name.
     func comesBefore(_ other: MacCalendarInfo) -> Bool {
         let order = account.localizedStandardCompare(other.account)

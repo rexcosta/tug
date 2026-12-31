@@ -393,14 +393,6 @@ struct ReminderDialogs: ViewModifier {
 
 // MARK: - Text
 
-extension ReminderSubject {
-    /// A note shows the title it has now, which may differ from the one the reminder saved.
-    func name(noteTitle: (UUID) -> String?) -> String {
-        if case .note(let id) = kind, let title = noteTitle(id) { return title }
-        return name
-    }
-}
-
 extension ReminderUnit {
     var title: String {
         switch self {

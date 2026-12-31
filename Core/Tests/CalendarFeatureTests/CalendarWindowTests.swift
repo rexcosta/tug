@@ -11,7 +11,7 @@ private struct Host: View {
     let isOn: Switch
     let calendar: CalendarStore
 
-    var body: some View { if isOn.isOpen { CalendarWindow(calendar: calendar, reminders: FakeReminders()) } }
+    var body: some View { if isOn.isOpen { CalendarWindow(calendar: calendar, others: OtherFeatures()) } }
 }
 
 @MainActor @Suite(.timeLimit(.minutes(2))) struct CalendarWindowTests {
@@ -19,7 +19,7 @@ private struct Host: View {
     private let standup = macEvent("Team standup", place: "Room 4", notes: "Say what is next.")
 
     private func draw(_ calendar: CalendarStore) -> NSWindow {
-        TestSupport.draw(CalendarWindow(calendar: calendar, reminders: FakeReminders()), size: NSSize(width: 1040, height: 720))
+        TestSupport.draw(CalendarWindow(calendar: calendar, others: OtherFeatures()), size: NSSize(width: 1040, height: 720))
     }
 
     /// A store that a view misses shows only when it is drawn, and then it ends Tug.
@@ -55,7 +55,7 @@ private struct Host: View {
         // Six weeks, the most that a month has.
         let store = setup.makeStore(), size = NSSize(width: 720, height: 440)
         store.choose(day("2027-05-14"))
-        let window = TestSupport.draw(CalendarWindow(calendar: store, reminders: FakeReminders()), size: size)
+        let window = TestSupport.draw(CalendarWindow(calendar: store, others: OtherFeatures()), size: size)
         await until { !store.isWaiting }
         window.layoutIfNeeded()
         #expect(window.contentRect(forFrameRect: window.frame).size == size)
@@ -135,7 +135,7 @@ private struct Host: View {
     @Test func deletingAsksFirst() async throws {
         let store = await setup.openStore(), dentist = OwnEvent(id: UUID(), title: "Dentist", notes: "", time: days("2027-01-14"))
         store.save(dentist)
-        let page = TestSupport.draw(EventPage(reminders: FakeReminders()).environment(store))
+        let page = TestSupport.draw(EventPage(others: OtherFeatures()).environment(store))
         #expect(press("Delete…", in: page) && store.deleting == dentist && store.list == ["2027-01-14 Dentist"])
         #expect(press("Edit…", in: page) && store.editing == EventDraft(dentist, in: calendar()))
     }
@@ -145,7 +145,7 @@ private struct Host: View {
         setup.mac.events = [standup]
         let store = await setup.openStore()
         store.selection = .event(try #require(store.days.first?.rows.first).event.id, on: day("2027-01-14"))
-        let page = TestSupport.draw(EventPage(reminders: FakeReminders()).environment(store))
+        let page = TestSupport.draw(EventPage(others: OtherFeatures()).environment(store))
         #expect(spoken(in: page).contains("Team standup") && !press("Edit…", in: page) && !press("Delete…", in: page))
     }
 

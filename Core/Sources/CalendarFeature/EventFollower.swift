@@ -7,6 +7,8 @@ import Shared
 final class EventFollower {
     /// As they are now, by the IDs that their reminders have and had.
     private(set) var events: [ReminderSubject.ID: MacEvent] = [:]
+    /// What became of all of them, by the IDs that their reminders had.
+    private(set) var fates: [ReminderSubject.ID: EventFate] = [:]
 
     @ObservationIgnored private let mac: any MacCalendar
     @ObservationIgnored private let calendar: () -> Calendar
@@ -35,16 +37,16 @@ final class EventFollower {
         let calendar = Calendar.gregorian(like: calendar()), subjects = Set(reminders.all.map(\.subject).filter { $0.event?.mac != nil })
         let days = subjects.compactMap { $0.event?.time.days(in: calendar) }
         guard let first = days.map(\.lowerBound).min(), let last = days.map(\.upperBound).max() else {
-            events = [:]
+            (events, fates) = ([:], [:])
             return
         }
         // An event can move far.
         guard let reading = await read(first.adding(-2, .year)...last.adding(2, .year), in: calendar), !Task.isCancelled else {
-            if mac.access != .full { events = [:] }
+            if mac.access != .full { (events, fates) = ([:], [:]) }
             return
         }
         let (fates, events) = await Self.look(for: subjects, in: reading, calendar)
-        self.events = events
+        (self.events, self.fates) = (events, fates)
         await reminders.apply(fates)
     }
 

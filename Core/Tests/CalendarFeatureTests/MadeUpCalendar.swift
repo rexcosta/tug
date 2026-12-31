@@ -29,12 +29,33 @@ func event(_ title: String = "Renew the domain", _ time: EventTime) -> CalendarE
     }
 }
 
+extension OtherFeatures {
+    /// Most tests need only the reminders.
+    @MainActor init(reminders: any EventReminding = FakeReminders()) { self.init(reminders: reminders, noteTitle: { _ in nil }, show: { _ in }) }
+}
+
+extension CalendarWindow {
+    init(calendar: CalendarStore, others: OtherFeatures) {
+        self.init(calendar: calendar, reminders: others.reminders, noteTitle: others.noteTitle, show: others.show)
+    }
+}
+
 extension CalendarStore {
-    /// What the list shows, by day, such as "2027-01-14 Dentist". A day without events has only its date.
-    var list: [String] {
-        days.flatMap { day in
+    /// Without reminders.
+    var days: [DayRows] { days(with: []) }
+    var list: [String] { list(with: []) }
+
+    /// What the list shows, by day, such as "2027-01-14 Dentist", or "2027-01-14 09:00 Dentist" for a reminder. A day without anything has only
+    /// its date.
+    func list(with reminders: [Reminder]) -> [String] {
+        days(with: reminders).flatMap { day in
             let date = String(format: "%04d-%02d-%02d", day.day.year, day.day.month, day.day.day)
-            return day.rows.isEmpty ? [date] : day.rows.map { "\(date) \($0.event.title)" }
+            return day.items.isEmpty ? [date] : day.items.map { item in
+                switch item {
+                case .event(let row): "\(date) \(row.event.title)"
+                case .reminder(let reminder): "\(date) \(text.clock(reminder.dueAt)) \(reminder.subject.name)"
+                }
+            }
         }
     }
 }

@@ -1,58 +1,82 @@
 import Shared
 import SwiftUI
 
-/// The selected event, or that there is none.
+/// The right side: the selected event, or a reminder about something else. Or that nothing is selected.
 struct EventPage: View {
     @Environment(CalendarStore.self) private var calendar
-    let reminders: any EventReminding
+    let others: OtherFeatures
 
     var body: some View {
-        if let event = calendar.selected ?? calendar.sought.flatMap({ CalendarEvent($0, in: calendar.calendar) }) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    header(of: event)
-                    if let text = calendar.searchResult { Label(text, systemImage: "calendar.badge.exclamationmark").foregroundStyle(.secondary) }
-                    if let own = calendar.own(event) {
-                        HStack(spacing: 10) { OwnEventButtons(event: own, calendar: calendar) }.controlSize(.large)
-                    }
-                    EventReminders(event: event, reminders: reminders)
-                    if !event.notes.isEmpty { notes(of: event) }
+        switch calendar.selection.flatMap({ calendar.page(of: $0, in: others.reminders.all) }) {
+        case .event(let event):
+            // Another one starts at its own top.
+            Page(title: event.title) { facts(of: event) } content: { content(of: event) }.id(event.id)
+        case .reminder(let reminder):
+            Page(title: reminder.subject.name(noteTitle: others.noteTitle)) {
+                Fact(others.when(reminder, in: calendar.text)) { Image(systemName: "alarm") }
+                Fact(reminder.detail(in: calendar.calendar)) { Image(systemName: "info.circle") }
+            } content: {
+                Button("Show") { others.show(reminder.subject) }.controlSize(.large)
+            }
+            .id(reminder.id)
+        case nil:
+            ContentUnavailableView("Nothing Selected", systemImage: "calendar", description: Text("Select an event or a reminder."))
+        }
+    }
+
+    @ViewBuilder private func facts(of event: CalendarEvent) -> some View {
+        Fact(calendar.text.when(event.time)) { Image(systemName: "clock") }
+        Fact(event.home) { EventMark(calendar: event.calendar, size: 9) }
+        if let place = event.place { Fact(place) { Image(systemName: "mappin.and.ellipse") } }
+    }
+
+    @ViewBuilder private func content(of event: CalendarEvent) -> some View {
+        if let text = calendar.searchResult(for: event) { Label(text, systemImage: "calendar.badge.exclamationmark").foregroundStyle(.secondary) }
+        if let own = calendar.own(event) {
+            HStack(spacing: 10) { OwnEventButtons(event: own, calendar: calendar) }.controlSize(.large)
+        }
+        EventReminders(event: event, others: others)
+        if !event.notes.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Notes").font(.headline)
+                Text(event.notes).textSelection(.enabled)
+            }
+        }
+    }
+}
+
+private struct Page<Facts: View, Content: View>: View {
+    let title: String
+    @ViewBuilder let facts: Facts
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(title).font(.title2).bold()
+                    VStack(alignment: .leading, spacing: 4) { facts }.foregroundStyle(.secondary)
                 }
-                .padding(24)
-                .frame(maxWidth: 720, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .textSelection(.enabled)
+                content
             }
-            // Another event starts at its own top.
-            .id(event.id)
-        } else {
-            ContentUnavailableView("Nothing Selected", systemImage: "calendar", description: Text("Select an event."))
+            .padding(24)
+            .frame(maxWidth: 720, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
+}
 
-    private func header(of event: CalendarEvent) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(event.title).font(.title2).bold()
-            VStack(alignment: .leading, spacing: 4) {
-                fact(calendar.text.when(event.time)) { Image(systemName: "clock") }
-                fact(event.home) { EventMark(calendar: event.calendar, size: 9) }
-                if let place = event.place { fact(place) { Image(systemName: "mappin.and.ellipse") } }
-            }
-            .foregroundStyle(.secondary)
-        }
-        .textSelection(.enabled)
-    }
+private struct Fact<Icon: View>: View {
+    let text: String
+    let icon: Icon
 
-    private func fact(_ text: String, icon: () -> some View) -> some View {
+    init(_ text: String, @ViewBuilder icon: () -> Icon) { (self.text, self.icon) = (text, icon()) }
+
+    var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            icon().frame(width: 16).accessibilityHidden(true)
+            icon.frame(width: 16).accessibilityHidden(true)
             Text(text)
-        }
-    }
-
-    private func notes(of event: CalendarEvent) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Notes").font(.headline)
-            Text(event.notes).textSelection(.enabled)
         }
     }
 }
