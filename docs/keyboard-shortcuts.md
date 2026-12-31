@@ -47,6 +47,7 @@ The **Window** menu brings back the Tug window, the GitHub window, the Actions w
 
 | Where | Commands |
 | --- | --- |
+| A reminder in **Today's Reminders** on the dashboard | **Mark as Read** and **Remind Again** when it went off. **Change** and **Delete** when it is still to come. |
 | A source in **Unread News** on the dashboard | **Mark All as Read** |
 | A repository in the GitHub window | **Pin** or **Unpin**, **Remind Me**, **Run Action**, **Choose Folder for Actions…** |
 | A PR in the GitHub window | **Open in Browser**, **Remind Me**, **Run Action** |

@@ -28,7 +28,8 @@ The first time, macOS asks whether Tug may send notifications. If you said no, T
 
 - An alarm clock next to a PR, a repository, a note, a news item or a work item means that it has a reminder. The alarm clock is orange when the reminder went off and you haven't seen it yet. Hold the pointer over it to see the time.
 - The details of a PR or a work item say when its reminder goes off, or went off.
-- The alarm clock in the toolbar of the [dashboard](dashboard.md) opens your reminders. When reminders went off that you haven't seen, it is orange and shows how many.
+- The widget [Today's Reminders](dashboard.md#todays-reminders) on the dashboard shows the reminders that went off and that you haven't seen, and those that are still to come today.
+- The alarm clock in the toolbar of the [dashboard](dashboard.md) opens the [panel](#the-reminders-panel) with all your reminders. When reminders went off that you haven't seen, it is orange and shows how many.
 
 ## When a reminder goes off
 
@@ -54,12 +55,12 @@ Click the alarm clock in the toolbar of the dashboard. The panel has two tabs.
 
 **History** lists the reminders that went off in the last 90 days, the newest first.
 
-- The reminders in the history are unread until you open it. A dot marks them, and the toolbar counts them. While you have unread ones, the panel opens on the history.
+- A reminder that went off is unread until you open the history, click its notification, or click it on the [dashboard](dashboard.md#todays-reminders). A dot marks the unread ones, and the toolbar counts them. While you have unread ones, the panel opens on the history.
 - Right-click a reminder and choose **Mark as Unread**, or **Mark as Read** if it is unread.
 - **Remind Again** gives a reminder a new time, and moves it back to **Upcoming**.
 - **Clear History** deletes the history.
 
-The reminders you have seen in the history also leave Notification Center.
+The reminders you have read also leave Notification Center.
 
 ## How many reminders
 
