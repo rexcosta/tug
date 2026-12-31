@@ -85,7 +85,7 @@ Double-click a capture to open it. You can also drag it into another app, such a
 
 - **Open**
 - **Copy**, to paste it as a file. You can also paste a screenshot as a picture, where an app takes pictures.
-- **Make a Note**, to make a [note](notes.md) with a copy of it. The Notes window opens.
+- **Make a Note**, to make a [note](notes.md) with a copy of it. The Notes window opens. For a large video, Tug asks [where to keep it](data-folder.md#large-attachments).
 - **Show in Finder**
 - **Move to Trash**, or press Delete after a click on the capture. Tug doesn't ask first, because you can take it back out of the Trash.
 
