@@ -25,7 +25,7 @@ Tug keeps these in its preferences:
 - which folder has your data
 - the project folders and tools that Tug may [clean](cleanup.md)
 - the device that you selected last in [Emulators](emulators.md), and that Tug made the folder for your captures
-- which sections of the sidebar are open
+- which sections of the sidebar are open in the GitHub window
 
 An [export](notes.md#export-notes) of notes writes a zip file where you choose.
 

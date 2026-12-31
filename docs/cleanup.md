@@ -19,7 +19,7 @@ Tug doesn't take your home folder, a folder that holds it, or your Library, beca
 
 ## The Cleanup window
 
-Open it with **Cleanup** in the toolbar, with ⇧⌘K, or with **Cleanup > Show Cleanup** in the menu bar. It lists what Tug found, the largest first, in three groups:
+Open it with **Cleanup** in the toolbar of the [dashboard](dashboard.md), with ⇧⌘K, or with **Cleanup > Show Cleanup** in the menu bar. It lists what Tug found, the largest first, in three groups:
 
 | Group | What is in it | Ticked at first |
 | --- | --- | --- |

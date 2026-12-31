@@ -4,7 +4,7 @@ A note is text that you keep in Tug, with files attached to it, such as screensh
 
 ## The Notes window
 
-Open it with **Notes** in the toolbar, with ⇧⌘N, or with **Notes > Show Notes** in the menu bar.
+Open it with **Notes** in the toolbar of the [dashboard](dashboard.md), with ⇧⌘N, or with **Notes > Show Notes** in the menu bar.
 
 The list on the left has your notes, the one you changed last at the top. Each row shows the first line of the note and when you last changed it, a paperclip when it has attachments, and an alarm clock when it has a reminder.
 

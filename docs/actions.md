@@ -11,7 +11,7 @@ Tug looks for the `claude` command on the `PATH` and in the folders where its in
 
 ## The Actions window
 
-Open it with **Actions** in the toolbar, with ⇧⌘A, or with **Actions > Show Actions** in the menu bar.
+Open it with **Actions** in the toolbar of the [dashboard](dashboard.md), with ⇧⌘A, or with **Actions > Show Actions** in the menu bar.
 
 The list on the left has your actions, and the kind of each. To change the list:
 
@@ -93,9 +93,9 @@ Review PR #1831 "Fix the login screen" by alice: https://github.com/your-org/app
 
 | Kind | Where to run it |
 | --- | --- |
-| Repository | Right-click a repository in the sidebar and choose **Run Action**, or use **Actions > Run on This Repository**. |
-| Branch | Right-click a PR and choose **Run Action**, click **Run Action** in its details, or use **Actions > Run on This PR**. |
-| Comment | Right-click a comment in the details of a PR, or click its **…** button, and choose **Run Action**. |
+| Repository | In the [GitHub window](repositories.md#the-github-window), right-click a repository and choose **Run Action**, or use **Actions > Run on This Repository**. |
+| Branch | In the GitHub window, right-click a PR and choose **Run Action**, click **Run Action** in its details, or use **Actions > Run on This PR**. |
+| Comment | In the GitHub window, right-click a comment in the details of a PR, or click its **…** button, and choose **Run Action**. |
 | News | Right-click an item in the [News window](news.md) and choose **Run Action**. |
 | Jira | Right-click a mention or a work item in the [Jira window](jira.md) and choose **Run Action**, or click **Run Action** on the right. |
 
@@ -118,7 +118,7 @@ Tug remembers the folder of your copy of each repository.
 - The first time you run an action on a repository, Tug asks you to choose its folder. The panel opens next to the folder you chose last.
 - Tug checks the git remotes of the folder. If none of them points to the repository, Tug says so, and you can **Choose Another**, **Use Anyway** or **Cancel**.
 - If you move or delete the folder, Tug asks again the next time.
-- To choose another folder, right-click the repository in the sidebar and choose **Choose Folder for Actions…**.
+- To choose another folder, right-click the repository in the GitHub window and choose **Choose Folder for Actions…**.
 
 A news item has no repository. So the first time you run an action on one, Tug asks you to choose a folder, and then uses it for all news. Choose one of your projects, or the folder that holds them all. To choose another, use **News > Choose Folder for Actions…**.
 

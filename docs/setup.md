@@ -5,7 +5,7 @@ Tug reads GitHub through the [GitHub CLI](https://cli.github.com) (`gh`), with t
 ## What you need
 
 - macOS 14 or later
-- `gh`: install it with `brew install gh`, or [another way](https://cli.github.com)
+- `gh`, only if you use the [GitHub](repositories.md#the-github-window) window: install it with `brew install gh`, or [another way](https://cli.github.com)
 - git 2.32 or later, only for [older versions](data-folder.md#older-versions) of your data. It comes with Xcode and its Command Line Tools: install them with `xcode-select --install`.
 - [Claude Code](https://code.claude.com/docs/en/setup), only if you use [actions](actions.md)
 - `firebase`, only if you use the [Firebase](firebase.md#what-you-need) window
@@ -17,15 +17,15 @@ Tug reads GitHub through the [GitHub CLI](https://cli.github.com) (`gh`), with t
 
 Tug asks where to keep your data. Click **Use This Folder** for `~/Documents/Tug`, or choose another folder. See [The data folder](data-folder.md#choose-the-folder).
 
-## At launch
+## When you open the GitHub window
 
-Tug checks `gh` and its login each time it starts:
+Tug checks `gh` and its login each time you open the GitHub window:
 
 - **If `gh` is missing,** Tug shows **Install the GitHub CLI** and the command to run in Terminal. Tug looks again when you come back to it, or when you click **Check Again**.
 - **If `gh` isn't logged in,** Tug shows **Log in to GitHub**. See [Log in](#log-in).
 - **If GitHub can't be reached,** Tug shows **Can't read GitHub** and the reason. Click **Try Again**.
 
-Otherwise, Tug shows the dashboard.
+Otherwise, the window shows your repositories and their PRs. The rest of Tug works without `gh`.
 
 An app opened from the Finder doesn't get the `PATH` of your shell. So besides the `PATH`, Tug looks for `gh` in the folders where Homebrew, MacPorts and other installers put it: `/opt/homebrew/bin`, `/usr/local/bin`, `/opt/local/bin`, `~/.local/bin` and `~/bin`.
 
@@ -41,6 +41,6 @@ You can also log in in Terminal with `gh auth login`, and then come back to Tug.
 
 ## Which login Tug uses
 
-Tug uses the account that is active in `gh`, and only that one. To use another account, switch to it in Terminal with `gh auth switch`, then refresh Tug with ⌘R.
+Tug uses the account that is active in `gh`, and only that one. To use another account, switch to it in Terminal with `gh auth switch`, then press ⌘R in the GitHub window.
 
 If `gh` loses its login later, Tug shows the login step again at the next [refresh](refresh.md).

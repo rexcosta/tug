@@ -4,7 +4,7 @@ News shows the latest items of the websites you choose, such as the blog of a pr
 
 ## The News window
 
-Open it with **News** in the toolbar, with ⌥⌘N, or with **News > Show News** in the menu bar.
+Open it with **News** in the toolbar of the [dashboard](dashboard.md), with ⌥⌘N, or with **News > Show News** in the menu bar.
 
 The list on the left has **All News** and your sources, from A to Z. Select one to see its items on the right, the newest first. Each row shows:
 
@@ -33,7 +33,7 @@ To remove a source, select it and click **−**, or right-click it and choose **
 
 ## Unread items
 
-A dot marks the items you haven't read. Next to each source is how many it has, and **News** in the toolbar shows how many there are in all.
+A dot marks the items you haven't read. Next to each source is how many it has, and **News** in the toolbar of the dashboard shows how many there are in all. The widget [Unread News](dashboard.md#unread-news) shows which sources have any.
 
 - An item counts as read when you open it. To change that, right-click it and choose **Mark as Read** or **Mark as Unread**.
 - To mark all the items of a source, right-click the source and choose **Mark All as Read**. This works for **All News** too. **News > Mark All as Read** does the same for the one you selected.

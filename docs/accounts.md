@@ -1,6 +1,6 @@
 # Accounts
 
-Tug shows the repositories of one GitHub user or organization at a time. Choose it in the menu at the top of the sidebar.
+The [GitHub window](repositories.md#the-github-window) shows the repositories of one GitHub user or organization at a time. Choose it in the menu at the top of the sidebar.
 
 ## Choose an account
 

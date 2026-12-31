@@ -1,6 +1,6 @@
 # Pull requests
 
-The middle column lists the open PRs of the selected [repository](repositories.md). Select a PR to see its details on the right.
+The middle column of the [GitHub window](repositories.md#the-github-window) lists the open PRs of the selected [repository](repositories.md). Select a PR to see its details on the right.
 
 ## The list
 

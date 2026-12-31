@@ -30,7 +30,7 @@ To stop waiting, click **Cancel**. You can also log in in Terminal with `acli ji
 
 ## The Jira window
 
-Open it with **Jira** in the toolbar, with ⇧⌘J, or with **Jira > Show Jira** in the menu bar. On the left are the lists: first the [mentions](#mentions), then the [work](#work). On the right is the [work item](#a-work-item) that you select.
+Open it with **Jira** in the toolbar of the [dashboard](dashboard.md), with ⇧⌘J, or with **Jira > Show Jira** in the menu bar. On the left are the lists: first the [mentions](#mentions), then the [work](#work). On the right is the [work item](#a-work-item) that you select.
 
 ### The person
 

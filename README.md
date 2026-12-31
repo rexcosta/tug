@@ -6,7 +6,8 @@ Tug reads GitHub through the [GitHub CLI](https://cli.github.com) (`gh`) and its
 
 ## Features
 
-- **[Setup](docs/setup.md):** at launch, Tug looks for `gh` and its login, and can log you in.
+- **[Dashboard](docs/dashboard.md):** the main window. Its widgets show at a glance what is new in the other features.
+- **[Setup](docs/setup.md):** Tug looks for `gh` and its login, and can log you in.
 - **[Accounts](docs/accounts.md):** show your own account, one of your organizations, or any other by name.
 - **[Repositories](docs/repositories.md):** pin the ones you care about. Those where you are an author or reviewer are highlighted and come first.
 - **[Pull requests](docs/pull-requests.md):** each with its review status, checks and comments. Yours come first, drafts last.
@@ -27,7 +28,7 @@ Also see [keyboard shortcuts and menus](docs/keyboard-shortcuts.md) and [your da
 ## Requirements
 
 - macOS 14 or later
-- The GitHub CLI (`gh`): see [Setup](docs/setup.md#what-you-need)
+- The GitHub CLI (`gh`), for the GitHub window only: see [Setup](docs/setup.md#what-you-need)
 - Claude Code, for actions only: see [Actions](docs/actions.md#what-you-need)
 - The Firebase CLI (`firebase`), for the Firebase window only: see [Firebase](docs/firebase.md#what-you-need)
 - The Atlassian CLI (`acli`), for the Jira window only: see [Jira](docs/jira.md#what-you-need)
@@ -55,9 +56,10 @@ Don't run Tug from a temporary folder such as `/tmp`. macOS refuses its notifica
   - `ActionsFeature`: the actions that run Claude Code, with their window
   - `CalendarFeature`: the events of the Calendar app and those that are only in Tug, with their window
   - `CleanupFeature`: the cleanup, with its window and its settings
+  - `DashboardFeature`: the main window, which shows the widgets of the other features
   - `EmulatorsFeature`: the Android emulators and iOS simulators, with their window
   - `FirebaseFeature`: the crashes from Firebase, with their window
-  - `GitHubFeature`: the main window, with the repositories and PRs from GitHub
+  - `GitHubFeature`: the repositories and PRs from GitHub, with their window
   - `JiraFeature`: the work and the mentions in Jira, with their window
   - `NewsFeature`: the news from RSS and Atom feeds, with their window
   - `NotesFeature`: the notes, with their window

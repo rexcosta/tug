@@ -21,7 +21,7 @@ Events that are only in Tug need no access.
 
 ## The Calendar window
 
-Open it with **Calendar** in the toolbar, with ⇧⌘C, or with **Calendar > Show Calendar** in the menu bar. On the left are a small month and the [list](#the-list). On the right is the [event](#an-event) that you select.
+Open it with **Calendar** in the toolbar of the [dashboard](dashboard.md), with ⇧⌘C, or with **Calendar > Show Calendar** in the menu bar. On the left are a small month and the [list](#the-list). On the right is the [event](#an-event) that you select.
 
 ### The month
 

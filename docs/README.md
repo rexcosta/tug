@@ -2,23 +2,18 @@
 
 Tug is a Mac app that shows the open pull requests of any GitHub user or organization you can read, and helps you keep them moving. Each page below describes one feature.
 
-## The window
+## The windows
 
-The window has three columns:
-
-1. The sidebar: the [account](accounts.md) you chose, and its [repositories](repositories.md).
-2. The open [pull requests](pull-requests.md) of the repository you selected.
-3. The details of the PR you selected: its checks and comments, and buttons to open it in the browser, [remind you](reminders.md) of it, [run an action](actions.md) on it or [ping its reviewers](ping-reviewers.md).
-
-The toolbar has **News**, **Notes**, **Calendar**, **Cleanup**, **Firebase**, **Jira**, **Emulators**, **Actions**, the alarm clock of your **Reminders**, and **Refresh**.
+The main window is the [dashboard](dashboard.md). Its widgets show at a glance what is new, and its toolbar opens the windows of the features: [**GitHub**](repositories.md#the-github-window), [**News**](news.md), [**Notes**](notes.md), [**Calendar**](calendar.md), [**Cleanup**](cleanup.md), [**Firebase**](firebase.md), [**Jira**](jira.md), [**Emulators**](emulators.md) and [**Actions**](actions.md). The toolbar also has the alarm clock of your [reminders](reminders.md), and **Refresh**.
 
 ## Features
 
 | Page | What it covers |
 | --- | --- |
+| [Dashboard](dashboard.md) | The main window, and what each of its widgets shows |
 | [Setup](setup.md) | What Tug needs, and how it finds `gh` and logs you in |
 | [Accounts](accounts.md) | Whose repositories Tug shows |
-| [Repositories](repositories.md) | The sidebar: its sections, highlights and pins |
+| [Repositories](repositories.md) | The GitHub window, and its sidebar with sections, highlights and pins |
 | [Pull requests](pull-requests.md) | The list of open PRs, and the details of each, with its checks and comments |
 | [Ping reviewers](ping-reviewers.md) | A comment that reminds the reviewers of a PR that waits |
 | [Reminders](reminders.md) | Mac notifications to look at a PR or repository later |
