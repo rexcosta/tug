@@ -105,15 +105,18 @@ private let weekBefore = ReminderRule(1, .weeks, .before), monthAfter = Reminder
         #expect(after(.found(event(20)), stopped)?.dueAt == at("2027-01-19T16:00:00Z") && after(.found(event(20)), stopped)?.stoppedAt == nil)
     }
 
-    /// An account that syncs again looks for some minutes as if all its events were deleted.
+    /// An account that syncs again looks for some minutes as if all its events were deleted. The Mac can fall asleep in these minutes, and wake up
+    /// long after the start. So the hour begins with the first look after it.
     @Test func aMissingEventHasAnHour() throws {
-        let start = "2027-01-14T16:00:00Z"
-        #expect([toCome, late].compactMap { after(.missing, $0) }.map { after(.missing, $0, at: start) } == [nil, nil])
-
-        let stopped = try #require(after(.missing, late, at: "2027-01-14T15:50:00Z"))
-        #expect(stopped.stoppedAt == at("2027-01-14T15:50:00Z") && after(.missing, stopped, at: start) == stopped)
-        #expect(after(.missing, stopped, at: "2027-01-14T16:49:59Z") == stopped && after(.missing, stopped, at: "2027-01-14T16:50:00Z") == nil)
-        #expect(after(.found(.macEvent()), stopped, at: "2027-01-14T16:30:00Z") == late)
+        for reminder in [toCome, late] {
+            let stopped = try #require(after(.missing, reminder, at: "2027-01-13T15:50:00Z"))
+            #expect(stopped.stoppedAt == at("2027-01-13T15:50:00Z") && after(.missing, stopped, at: "2027-01-14T15:59:59Z") == stopped)
+            let awake = try #require(after(.missing, stopped, at: "2027-01-14T18:00:00Z"))
+            #expect(awake.stoppedAt == at("2027-01-14T18:00:00Z") && after(.missing, awake, at: "2027-01-14T18:59:59Z") == awake)
+            #expect(after(.missing, awake, at: "2027-01-14T19:00:00Z") == nil)
+        }
+        let awake = try #require(after(.missing, late).flatMap { after(.missing, $0, at: "2027-01-14T18:00:00Z") })
+        #expect(after(.found(.macEvent()), awake, at: "2027-01-14T18:03:00Z") == late)
     }
 
     /// Accounts can drop old events, and the reminder has all that it needs.
@@ -158,7 +161,9 @@ private let weekBefore = ReminderRule(1, .weeks, .before), monthAfter = Reminder
         let reminder = Reminder(subject: wholeDay("2027-01-14"), dueAt: at("2027-02-14T09:00:00Z"), rule: monthAfter)
         let stopped = try #require(after(.missing, reminder, at: "2027-01-14T11:00:00Z"))
         #expect(stopped.stoppedAt == at("2027-01-14T11:00:00Z"))
-        #expect(after(.missing, stopped, at: "2027-01-14T23:59:00Z") == stopped && after(.missing, stopped, at: "2027-01-15T00:00:00Z") == nil)
+        #expect(after(.missing, stopped, at: "2027-01-14T23:59:00Z") == stopped)
+        let over = try #require(after(.missing, stopped, at: "2027-01-15T00:00:00Z"))
+        #expect(after(.missing, over, at: "2027-01-15T00:59:00Z") == over && after(.missing, over, at: "2027-01-15T01:00:00Z") == nil)
     }
 
     /// macOS and the files keep whole seconds.
