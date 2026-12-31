@@ -21,6 +21,7 @@ import TestSupport
         #expect(Prompt.fill("{comment}", kind: .comment, values: [.comment: "Run {repo} and {comments}", .repo: "app-ios"])
             == "Run {repo} and {comments}")
         #expect(Prompt.fill("{jira_description}", kind: .jira, values: [.jiraDescription: "{jira_title}", .jiraTitle: "x"]) == "{jira_title}")
+        #expect(Prompt.fill("{event_title}", kind: .event, values: [.eventTitle: "{event_notes}", .eventNotes: "x"]) == "{event_notes}")
     }
 
     @Test func theEditorWarnsOnceAboutEachProblem() {
@@ -28,6 +29,7 @@ import TestSupport
         #expect(warnings == [.unknown("reop"), .otherKind(.comment, .branch)])
         #expect(warnings.map(\.message) == ["{reop} is not a variable.", "{comment} is not available in branch actions."])
         #expect(Prompt.warnings(in: "{repo}", kind: .news).map(\.message) == ["{repo} is not available in news actions."])
+        #expect(Prompt.warnings(in: "{event_time} {news_url}", kind: .event).map(\.message) == ["{news_url} is not available in event actions."])
         #expect(Prompt.warnings(in: "{repo} {jira_key}", kind: .jira).map(\.message) == ["{repo} is not available in Jira actions."])
     }
 

@@ -19,8 +19,8 @@ enum PromptWarning: Hashable, Sendable {
 /// Fills the variables of a prompt in.
 enum Prompt {
     /// Puts each variable of the kind in place, once: a value is never read for variables again,
-    /// so text from GitHub, Jira or a website, such as `{repo}` in a comment, stays as written. A variable without a
-    /// value becomes empty; all other text in braces stays.
+    /// so text from GitHub, Jira, an event or a website, such as `{repo}` in a comment, stays as written. A variable
+    /// without a value becomes empty; all other text in braces stays.
     static func fill(_ prompt: String, kind: Action.Kind, values: [Variable: String]) -> String {
         let available = Set(Variable.available(for: kind))
 

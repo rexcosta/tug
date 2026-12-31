@@ -141,7 +141,10 @@ private struct RowMenu: View {
     var body: some View {
         switch calendar.page(of: row, in: others.reminders.all) {
         case .event(let event):
-            if event.isFound { Menu("Remind Me") { EventReminderTimes(reminders: others.reminders, event: calendar.subject(of: event)) } }
+            if event.isFound {
+                Menu("Remind Me") { EventReminderTimes(reminders: others.reminders, event: calendar.subject(of: event)) }
+                Menu("Run Action") { RunActionItems(target: .event(event, in: calendar.calendar), actions: others.actions) }
+            }
             if let own = calendar.own(event) {
                 Divider()
                 OwnEventButtons(event: own, calendar: calendar)

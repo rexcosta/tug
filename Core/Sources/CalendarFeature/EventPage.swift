@@ -32,8 +32,17 @@ struct EventPage: View {
 
     @ViewBuilder private func content(of event: CalendarEvent) -> some View {
         if let text = calendar.searchResult(for: event) { Label(text, systemImage: "calendar.badge.exclamationmark").foregroundStyle(.secondary) }
-        if let own = calendar.own(event) {
-            HStack(spacing: 10) { OwnEventButtons(event: own, calendar: calendar) }.controlSize(.large)
+        if event.isFound {
+            HStack(spacing: 10) {
+                Menu {
+                    RunActionItems(target: .event(event, in: calendar.calendar), actions: others.actions)
+                } label: {
+                    Label("Run Action", systemImage: "terminal")
+                }
+                .fixedSize()
+                if let own = calendar.own(event) { OwnEventButtons(event: own, calendar: calendar) }
+            }
+            .controlSize(.large)
         }
         EventReminders(event: event, others: others)
         if !event.notes.isEmpty {

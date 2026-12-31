@@ -1,9 +1,9 @@
 import Foundation
 
-/// Text from a website, for a prompt.
+/// Text that someone else wrote, for a prompt.
 public enum PromptText {
-    /// The most characters that the comments of a PR or a work item, its description, or the text of a news item can have
-    /// in a prompt. It keeps the command that starts Claude within the limits of macOS.
+    /// The most characters that the comments of a PR or a work item, its description, the text of a news item, or the notes
+    /// of an event can have in a prompt. It keeps the command that starts Claude within the limits of macOS.
     public static let limit = 100_000
 
     /// What the text says about a comment.

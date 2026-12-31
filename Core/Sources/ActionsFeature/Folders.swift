@@ -3,7 +3,8 @@ import GHWrapper
 import Observation
 import Shared
 
-/// The folders where actions open Terminal: the person's own copy of each repository, one for news, and one for each Jira project.
+/// The folders where actions open Terminal: the person's own copy of each repository, one for news, one for each Jira project, and one for
+/// events.
 @MainActor @Observable
 final class FolderLinks {
     private var links: [String: String]
@@ -53,6 +54,7 @@ final class FolderLinks {
         case .repository(let owner, let name, _): "\(owner)/\(name)".lowercased()
         case .news: "news"
         case .jira(let site, let project): "jira:\(site)/\(project)".lowercased()
+        case .events: "event"
         }
     }
 

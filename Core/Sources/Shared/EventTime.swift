@@ -47,7 +47,7 @@ public struct Day: Hashable, Comparable, Codable, Sendable {
     }
 
     /// "2027-01-14"
-    var text: String { String(format: "%04d-%02d-%02d", year, month, day) }
+    public var text: String { String(format: "%04d-%02d-%02d", year, month, day) }
 
     public static func < (first: Day, second: Day) -> Bool { (first.year, first.month, first.day) < (second.year, second.month, second.day) }
 

@@ -1,11 +1,16 @@
+import Shared
 import SwiftUI
 
 /// The Calendar menu of the menu bar.
 public struct CalendarCommands: Commands {
     @Environment(\.openWindow) private var openWindow
     let calendar: CalendarStore
+    let actions: any ActionRunning
 
-    public init(calendar: CalendarStore) { self.calendar = calendar }
+    public init(calendar: CalendarStore, actions: any ActionRunning) {
+        self.calendar = calendar
+        self.actions = actions
+    }
 
     public var body: some Commands {
         CommandMenu("Calendar") {
@@ -23,6 +28,8 @@ public struct CalendarCommands: Commands {
             }
             Divider()
             ShowRemindersToggle(calendar: calendar)
+            Divider()
+            Button("Choose Folder for Actions…") { Task { await actions.chooseFolder(for: .events) } }
         }
     }
 }

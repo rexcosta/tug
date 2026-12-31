@@ -31,12 +31,14 @@ func event(_ title: String = "Renew the domain", _ time: EventTime) -> CalendarE
 
 extension OtherFeatures {
     /// Most tests need only the reminders.
-    @MainActor init(reminders: any EventReminding = FakeReminders()) { self.init(reminders: reminders, noteTitle: { _ in nil }, show: { _ in }) }
+    @MainActor init(reminders: any EventReminding = FakeReminders()) {
+        self.init(reminders: reminders, actions: FakeActions(), noteTitle: { _ in nil }, show: { _ in })
+    }
 }
 
 extension CalendarWindow {
     init(calendar: CalendarStore, others: OtherFeatures) {
-        self.init(calendar: calendar, reminders: others.reminders, noteTitle: others.noteTitle, show: others.show)
+        self.init(calendar: calendar, reminders: others.reminders, actions: others.actions, noteTitle: others.noteTitle, show: others.show)
     }
 }
 

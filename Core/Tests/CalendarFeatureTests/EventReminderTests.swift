@@ -77,7 +77,7 @@ private let dayBefore = ReminderRule(1, .days, .before), tenMinutes = ReminderRu
             "1 day before", "was 13 January at 16:00", "7 hours before", "was today at 09:00",
             "10 minutes before", "Today at 15:50", "1 month after", "14 February at 09:00",
         ])
-        #expect(texts.count { $0.hasPrefix("Delete the reminder ") } == 4 && menuCount(in: window) == 1)
+        #expect(texts.count { $0.hasPrefix("Delete the reminder ") } == 4 && menuCount(in: window) == 2)
 
         #expect(press("Delete the reminder 7 hours before", in: window))
         await until { reminders.all.count == 4 }

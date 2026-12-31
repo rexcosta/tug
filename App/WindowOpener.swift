@@ -44,6 +44,7 @@ extension Action.Kind {
         case .repository, .branch, .comment: .github
         case .news: .news
         case .jira: .jira
+        case .event: .calendar
         }
     }
 }

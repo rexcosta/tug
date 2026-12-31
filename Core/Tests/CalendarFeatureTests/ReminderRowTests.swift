@@ -31,7 +31,7 @@ private let dayBefore = ReminderRule(1, .days, .before), monthAfter = ReminderRu
             "2027-01-20 09:30 Release checklist", "2027-01-20 09:40 Item 7", "2027-01-21 09:00 TEAM-431", "2027-02-14 09:00 Dentist",
         ])
         // As in the panel. The note has another title by now.
-        let others = OtherFeatures(reminders: reminders, noteTitle: { _ in "Release 2.0" }, show: { _ in })
+        let others = OtherFeatures(reminders: reminders, actions: FakeActions(), noteTitle: { _ in "Release 2.0" }, show: { _ in })
         let rows = spoken(in: draw(DayList(others: others).environment(store), size: NSSize(width: 340, height: 900)))
         #expect(Set(rows).isSuperset(of: [
             "09:00, Unread reminder, app-ios #1, PR 1", "09:00, Reminder, app-ios, Repository of your-org", "09:30, Reminder, Release 2.0, Note",
@@ -120,7 +120,7 @@ private let dayBefore = ReminderRule(1, .days, .before), monthAfter = ReminderRu
         let following = Task { await store.follow(reminders, center: NotificationCenter()) { _ = try? await Task.sleep(for: $0) } }
         await until { !store.followed.isEmpty }
         window.layoutIfNeeded()
-        #expect(spoken(in: window).contains("Main Street 12") && menuCount(in: window) == 1)
+        #expect(spoken(in: window).contains("Main Street 12") && menuCount(in: window) == 2)
         #expect(store.chosenDay == day("2027-01-14") && store.selection == .reminder(entry.id))
 
         // It is gone now. A reminder after it still comes.
@@ -150,7 +150,7 @@ private let dayBefore = ReminderRule(1, .days, .before), monthAfter = ReminderRu
         var shown: [ReminderSubject] = []
         reminders.all = [entry]
         store.selection = .reminder(entry.id)
-        let others = OtherFeatures(reminders: reminders, noteTitle: { _ in "Release 2.0" }, show: { shown.append($0) })
+        let others = OtherFeatures(reminders: reminders, actions: FakeActions(), noteTitle: { _ in "Release 2.0" }, show: { shown.append($0) })
         let window = draw(EventPage(others: others).environment(store))
         #expect(Set(spoken(in: window)).isSuperset(of: ["Release 2.0", "Note", "was today at 09:00"]) && shown.isEmpty)
         #expect(press("Show", in: window) && shown == [.aNote])
@@ -166,7 +166,7 @@ private let dayBefore = ReminderRule(1, .days, .before), monthAfter = ReminderRu
         let store = setup.makeStore()
         reminders.all = [reminder(.aNote, "2027-01-14T15:00:00Z"), reminder(.event(), "2027-01-15T09:00:00Z"), reminder(.pr(1), "2027-01-16T09:00:00Z")]
         var shown: [ReminderSubject] = []
-        let others = OtherFeatures(reminders: reminders, noteTitle: { _ in nil }, show: { shown.append($0) })
+        let others = OtherFeatures(reminders: reminders, actions: FakeActions(), noteTitle: { _ in nil }, show: { shown.append($0) })
         let list = draw(DayList(others: others).environment(store), size: NSSize(width: 340, height: 420))
         let table = try #require(views(NSTableView.self, in: list.contentView).first)
         func click(twice: Bool) {
@@ -235,9 +235,9 @@ private let dayBefore = ReminderRule(1, .days, .before), monthAfter = ReminderRu
             reminder(.macEvent(), "2027-02-14T09:00:00Z", monthAfter),
         ]
         var shown: [ReminderSubject] = []
-        let others = OtherFeatures(reminders: reminders, noteTitle: { _ in nil }, show: { shown.append($0) })
+        let others = OtherFeatures(reminders: reminders, actions: FakeActions(), noteTitle: { _ in nil }, show: { shown.append($0) })
         let menus = rowMenus(in: draw(DayList(others: others).environment(store), size: NSSize(width: 340, height: 900)))
-        #expect(menus.map { $0.items.map(\.title) } == [["Remind Me"], ["Show"], ["Remind Me", "", "Edit…", "Delete…"]])
+        #expect(menus.map { $0.items.map(\.title) } == [["Remind Me", "Run Action"], ["Show"], ["Remind Me", "Run Action", "", "Edit…", "Delete…"]])
         guard menus.count == 3 else { return }
         #expect(menus[1].choose("Show") && shown == [.aNote])
         #expect(menus[2].choose("Edit…") && store.editing?.title == "Dentist")

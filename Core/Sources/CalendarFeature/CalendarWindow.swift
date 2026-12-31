@@ -12,10 +12,11 @@ public struct CalendarWindow: View {
 
     /// `noteTitle`: the title that a note has now, or nil when it is gone. `show` does what a click on a reminder in the panel does.
     public init(
-        calendar: CalendarStore, reminders: any EventReminding, noteTitle: @escaping (UUID) -> String?, show: @escaping (ReminderSubject) -> Void
+        calendar: CalendarStore, reminders: any EventReminding, actions: any ActionRunning, noteTitle: @escaping (UUID) -> String?,
+        show: @escaping (ReminderSubject) -> Void
     ) {
         self.calendar = calendar
-        others = OtherFeatures(reminders: reminders, noteTitle: noteTitle, show: show)
+        others = OtherFeatures(reminders: reminders, actions: actions, noteTitle: noteTitle, show: show)
     }
 
     public var body: some View {
@@ -83,6 +84,7 @@ public struct CalendarWindow: View {
 /// What the window gets from other features.
 struct OtherFeatures {
     let reminders: any EventReminding
+    let actions: any ActionRunning
     let noteTitle: (UUID) -> String?
     let show: (ReminderSubject) -> Void
 }
