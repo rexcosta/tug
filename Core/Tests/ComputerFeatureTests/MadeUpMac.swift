@@ -55,3 +55,8 @@ func dockerPrograms() -> [Program] {
         program(811, "\(folder)/Docker Desktop.app/Contents/Frameworks/Docker Desktop Helper.app/Contents/MacOS/Docker Desktop Helper", parent: 810),
     ]
 }
+
+/// Three containers. By memory they are api, postgres-dev, redis. By processor they are postgres-dev, api, redis.
+let apiContainer = Container(id: "1a2b3c4d5e6f", name: "api", image: "node:22", memory: 640 * MB, processor: 5.6)
+let postgresContainer = Container(id: "2b3c4d5e6f7a", name: "postgres-dev", image: "postgres:17", memory: 212 * MB, processor: 70)
+let redisContainer = Container(id: "3c4d5e6f7a8b", name: "redis", image: "redis:8", memory: 18 * MB, processor: nil)

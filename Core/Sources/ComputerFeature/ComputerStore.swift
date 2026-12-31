@@ -24,7 +24,17 @@ public final class ComputerStore {
     static let shortestSystem: TimeInterval = 1
     /// An answer of `ps` from longer ago is too old for a share, as after the Mac slept.
     static let longestSystem: TimeInterval = 30
+    /// `docker` costs more than `ps`, and takes a second or two to answer.
+    static let dockerPause: Duration = .seconds(10)
+    /// An answer of Docker that is younger than this is new enough. One click can ask twice, when it makes the window both seen and the
+    /// front one.
+    static let shortestDocker: TimeInterval = 1
     static let noSystem = "Tug can’t look inside macOS’s own programs on this Mac."
+    static let noDocker = "Docker isn’t on this Mac."
+    static let noDockerCommand = "Tug can’t find the docker command on this Mac."
+    static let dockerElsewhere = "Docker works with another machine."
+    static let dockerStopped = "Docker isn’t running."
+    static let noContainers = "No container runs."
     static let noNumbers = "macOS gave no numbers for this Mac."
     private static let orderKey = "computerOrder"
 
@@ -68,6 +78,8 @@ public final class ComputerStore {
     private(set) var problem: String?
     /// The last reading that was good.
     private(set) var readAt: Date?
+    /// What Docker said last. Nil until it has answered.
+    private(set) var docker: DockerAnswer?
 
     private var simulators: [String: SimulatorFacts] = [:]
     private var emulators: [String: EmulatorName] = [:]
@@ -83,14 +95,17 @@ public final class ComputerStore {
     @ObservationIgnored private var largeAt: [Row.Kind: Date] = [:]
     /// The answer of `ps` before, for the shares inside System.
     @ObservationIgnored private var psBefore: (at: Date, lines: [Int32: PSLine])?
+    /// When Docker answered last.
+    @ObservationIgnored private var dockerAt: Date?
     @ObservationIgnored private var hasAskedForMac = false
     /// Each emulator is asked for its name once, until Tug quits.
     @ObservationIgnored private var askedEmulators: Set<String> = []
 
-    /// Each has a poll of its own: a slow disk or a slow `ps` must not hold the numbers of the Mac.
+    /// Each has a poll of its own: a slow disk, a slow `ps` or a slow Docker must not hold the numbers of the Mac.
     @ObservationIgnored private lazy var macPoll = Poll { [weak self] in await self?.pauseAfterReading() } read: { [weak self] in await self?.readMac() }
     @ObservationIgnored private lazy var diskPoll = Poll { [wait] in await wait(Self.diskPause) } read: { [weak self] in await self?.readDisk() }
     @ObservationIgnored private lazy var systemPoll = Poll { [wait] in await wait(Self.systemPause) } read: { [weak self] in await self?.readSystem() }
+    @ObservationIgnored private lazy var dockerPoll = Poll { [wait] in await wait(Self.dockerPause) } read: { [weak self] in await self?.readDocker() }
 
     @ObservationIgnored private let tools: any ComputerTools
     @ObservationIgnored private let defaults: UserDefaults
@@ -142,7 +157,9 @@ public final class ComputerStore {
     /// The small line of a row: "14 processes", "iOS simulator · iOS 27.0", "Android emulator · API 36", "macOS itself", or "".
     func detail(of row: Row) -> String {
         switch row.id {
-        case .app, .program, .docker: row.count > 1 ? "\(row.count.formatted()) processes" : ""
+        case .app, .program: row.count > 1 ? "\(row.count.formatted()) processes" : ""
+        // When Docker gave no list, the line counts its processes, as for an app.
+        case .docker: containerCount ?? (row.count > 1 ? "\(row.count.formatted()) processes" : "")
         case .simulator(let udid):
             switch simulators[udid]?.system {
             case let system? where system.hasPrefix("iOS"): "iOS simulator · \(system)"
@@ -169,6 +186,76 @@ public final class ComputerStore {
         }
     }
 
+    // MARK: Docker
+
+    /// The row of Docker Desktop, while its programs run.
+    private var dockerRow: Row? { rows.first { $0.id == .docker } }
+
+    /// The containers that run, in the order of the list.
+    var containers: [Container] {
+        guard case .running(let found) = docker else { return [] }
+        return found.sorted { first, second in
+            // Those without a share come last.
+            let (one, other) = order == .processor ? (first.processor ?? -1, second.processor ?? -1) : (0, 0)
+            if one != other { return one > other }
+            if (first.memory ?? 0) != (second.memory ?? 0) { return (first.memory ?? 0) > (second.memory ?? 0) }
+            return first.name != second.name ? first.name < second.name : first.id < second.id
+        }
+    }
+
+    /// The share of the whole Mac that a container uses. Docker counts one core as 100, so Tug divides its number by the cores of the
+    /// Mac. Nil when Docker didn't say, and until the Mac's cores are known.
+    func share(of container: Container) -> Double? {
+        guard let cores = numbers?.cores, cores > 0 else { return nil }
+        return container.processor.map { $0 / Double(cores) }
+    }
+
+    /// What all containers hold together. Nil when none says.
+    var containerMemory: UInt64? {
+        guard case .running(let found) = docker else { return nil }
+        let known = found.compactMap(\.memory)
+        // The sizes are what a command wrote. Together they can be more than a count of bytes holds, and that must not end Tug.
+        return known.isEmpty ? nil : known.reduce(0) { sum, memory in
+            let (more, isTooMuch) = sum.addingReportingOverflow(memory)
+            return isTooMuch ? .max : more
+        }
+    }
+
+    /// "3 containers", "1 container", "No containers". Nil when Docker gave no list.
+    private var containerCount: String? {
+        guard case .running(let found) = docker else { return nil }
+        return found.isEmpty ? "No containers" : found.count == 1 ? "1 container" : "\(found.count.formatted()) containers"
+    }
+
+    /// What the window says in place of the containers. Nil while there are some to list, and before Docker has answered.
+    var dockerNote: String? {
+        switch docker {
+        case nil: nil
+        // While Docker Desktop runs, Docker is on this Mac: only its command is in none of the places where Tug looks.
+        case .missing: dockerRow == nil ? Self.noDocker : Self.noDockerCommand
+        case .elsewhere: Self.dockerElsewhere
+        case .stopped: Self.dockerStopped
+        case .running(let found): found.isEmpty ? Self.noContainers : nil
+        }
+    }
+
+    /// What Docker said when it gave no answer, for the help of the note.
+    var dockerHelp: String? {
+        if case .stopped(let words) = docker, !words.isEmpty { words } else { nil }
+    }
+
+    /// What stands next to the title of the box: "3 containers · holds 4.8 GB". "" when there is nothing to say.
+    var dockerSummary: String {
+        let count: String? = if case .running(let found) = docker, !found.isEmpty { containerCount } else { nil }
+        return [count, dockerRow.map { "holds \(memoryText($0.memory))" }].compactMap(\.self).joined(separator: " · ")
+    }
+
+    /// The sentence under the containers, inside the row Docker. The containers are inside Docker's virtual machine, so their memory is a
+    /// part of what Docker holds.
+    func dockerSentence(_ row: Row) -> String {
+        "Docker itself holds \(memoryText(row.memory)) on this Mac." + (containerMemory.map { " Its containers use \(memoryText($0)) of that." } ?? "")
+    }
+
     // MARK: The window
 
     func opened() {
@@ -184,12 +271,15 @@ public final class ComputerStore {
     func closed() {
         isVisible = false
         (numbers, rows, disk, problem, readAt, last, largeAt, simulators, programs) = (nil, [], nil, nil, nil, nil, [:], [:], [])
+        (docker, dockerAt) = (nil, nil)
         forgetSystem()
     }
 
     /// The person may have started or quit something meanwhile.
     func cameToFront() {
         Task { await macPoll.now() }
+        // In a task of its own: Docker takes seconds, and the numbers of the Mac don't wait for it.
+        Task { await dockerPoll.now() }
     }
 
     // MARK: Reading
@@ -198,6 +288,8 @@ public final class ComputerStore {
         macPoll.isOn = isVisible
         diskPoll.isOn = isVisible
         systemPoll.isOn = isVisible && selection == .row(.system)
+        // Whatever is selected: the list says how many containers run.
+        dockerPoll.isOn = isVisible
     }
 
     /// Whether the person waits for an answer. The readings every 2 seconds don't count.
@@ -214,9 +306,12 @@ public final class ComputerStore {
     }
 
     private func readEverything() async {
+        // At the same time as the others, and waited for last: Docker takes seconds to answer.
+        async let asked: Void = dockerPoll.now()
         await macPoll.now()
         await diskPoll.now()
         if selection == .row(.system) { await systemPoll.now() }
+        await asked
     }
 
     private func pauseAfterReading() async {
@@ -278,6 +373,14 @@ public final class ComputerStore {
         case .failure:
             (systemParts, systemProblem, psBefore) = (nil, Self.noSystem, nil)
         }
+    }
+
+    private func readDocker() async {
+        if let dockerAt, now().timeIntervalSince(dockerAt) < Self.shortestDocker { return }
+        let answer = await tools.docker()
+        // An answer that comes after the window was closed would bring back what was forgotten.
+        guard isVisible else { return }
+        (docker, dockerAt) = (answer, now())
     }
 
     private func forgetSystem() {

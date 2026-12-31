@@ -2,6 +2,7 @@ import AndroidWrapper
 import AppKit
 import Darwin
 import Foundation
+import Shared
 
 /// With the system calls of this Mac. Nothing here runs on the main actor, and nothing waits for anything else: a slow `ps` or a slow
 /// disk doesn't hold the next look at the programs.
@@ -203,6 +204,15 @@ struct LiveComputer: ComputerTools {
         return EmulatorName(name: device.displayName ?? device.name, apiLevel: device.apiLevel)
     }
 
+    /// Without the program `docker`, no command runs. Each of its commands gets 10 seconds: after that, Tug ends it, and Docker counts
+    /// as not running.
+    @concurrent func docker() async -> DockerAnswer {
+        guard let path = dockerPlaces(home: NSHomeDirectory()).first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else { return .missing }
+        return await dockerAnswer { arguments in
+            await attempt { () async throws(ComputerError) in try Self.output(of: path, arguments, environment: nil, atMost: 10) }
+        }
+    }
+
     /// What a program writes. Its arguments go one by one, never through a shell. After `seconds`, Tug ends it.
     private static func output(of path: String, _ arguments: [String], environment: [String: String]?, atMost seconds: Double) throws(ComputerError) -> String {
         let process = Process()
@@ -218,7 +228,7 @@ struct LiveComputer: ComputerTools {
         let number = process.processIdentifier
         let limit = DispatchWorkItem { kill(number, SIGTERM) }
         DispatchQueue.global().asyncAfter(deadline: .now() + seconds, execute: limit)
-        // Both of these programs write little to their second pipe, so it can wait.
+        // `ps`, `system_profiler` and `docker` write little to their second pipe, so it can wait.
         let answer = String(decoding: written.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         let complaint = String(decoding: complaints.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         process.waitUntilExit()

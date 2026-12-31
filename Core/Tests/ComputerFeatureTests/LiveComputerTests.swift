@@ -45,4 +45,16 @@ import Testing
         #expect(disk.total > 0 && disk.free > 0 && disk.free < disk.total && !disk.name.isEmpty)
         #expect(lines.count > 100 && lines[1] != nil)
     }
+
+    @Test(.enabled(if: isOn)) func dockerAnswersOrIsNotThere() async {
+        let answer = await LiveComputer().docker()
+        switch answer {
+        case .missing: print("docker: not on this Mac")
+        case .elsewhere: print("docker: works with another machine")
+        case .stopped: print("docker: gave no answer")
+        case .running(let found):
+            print("docker: \(found.count) containers, \(found.count { $0.memory != nil }) with memory, \(found.count { $0.image != nil }) with an image")
+            #expect(found.allSatisfy { !$0.id.isEmpty && !$0.name.isEmpty })
+        }
+    }
 }
