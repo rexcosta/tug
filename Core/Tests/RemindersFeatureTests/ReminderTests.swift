@@ -249,6 +249,21 @@ private let firstSoon = "your-org/app-ios#1@1792760400", firstLater = "your-org/
         #expect(scheduler.ids == [firstSoon])
     }
 
+    /// As after going back to an older version of the data.
+    @Test func remindersThatPassedMeanwhileDoNotRingAtOnce() async {
+        let store = makeStore()
+        await store.set(first, at: soon)
+        await store.set(second, at: later)
+        // macOS doesn't have those of the older version, and still has one that isn't in it.
+        scheduler.ids = ["gone"]
+        clock.now = later.addingTimeInterval(3600)
+        let next = makeStore()
+        let before = scheduler.scheduled
+        await next.sync()
+        #expect(scheduler.scheduled == before && scheduler.ids.isEmpty)
+        #expect(next.history.count == 2 && next.upcoming.isEmpty)
+    }
+
     @Test func enteringTheHistoryReadsItAndTellsWhatWasNew() async {
         let store = await storeWithHistory()
         await store.setRead(true, firstSoon)

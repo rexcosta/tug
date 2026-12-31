@@ -2,6 +2,7 @@ import ActionsFeature
 import AppKit
 import RemindersFeature
 import Shared
+import StorageFeature
 import UserNotifications
 
 /// Owns the state of the app, because a click on a notification can arrive before there is a window.
@@ -12,7 +13,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// macOS waits until everything is saved, also at logout.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let features = start.features else { return .terminateNow }
-        Task { sender.reply(toApplicationShouldTerminate: await features.finish()) }
+        Task {
+            let canQuit = await features.finish()
+            // When this doesn't work, the person has to open Tug, and it then does the same.
+            if !canQuit { start.folder.forgetPlan() } else if start.folder.hasPlan { try? Restart.openAfterQuitting() }
+            sender.reply(toApplicationShouldTerminate: canQuit)
+        }
         return .terminateLater
     }
 

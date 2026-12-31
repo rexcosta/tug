@@ -7,11 +7,18 @@ public struct DataSettings: View {
     let folder: DataFolder
     @State private var older: OlderVersions
     @State private var isInICloud = false
+    /// Why a button didn't work.
+    @State private var problem: String?
+    private let quit: () -> Void
+    private let ask: (Question) -> Bool
 
-    public init(folder: DataFolder, storage: FolderStorage) { self.init(folder: folder, older: OlderVersions(storage: storage)) }
+    /// `quit` ends Tug as always. After that, it opens again.
+    public init(folder: DataFolder, storage: FolderStorage, quit: @escaping () -> Void) {
+        self.init(folder: folder, older: OlderVersions(storage: storage), quit: quit, ask: Self.ask)
+    }
 
-    init(folder: DataFolder, older: OlderVersions) {
-        self.folder = folder
+    init(folder: DataFolder, older: OlderVersions, quit: @escaping () -> Void = {}, ask: @escaping (Question) -> Bool = { _ in false }) {
+        (self.folder, self.quit, self.ask) = (folder, quit, ask)
         _older = State(initialValue: older)
     }
 
@@ -33,7 +40,12 @@ public struct DataSettings: View {
                     Text(problem).foregroundStyle(.secondary)
                 } else {
                     VersionList(older: older).frame(height: 260)
+                    HStack {
+                        Spacer()
+                        Button("Go Back…", action: goBack).disabled(older.chosen == nil)
+                    }
                 }
+                if let problem { Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.secondary) }
             } header: {
                 HStack {
                     Text("Older Versions")
@@ -49,6 +61,41 @@ public struct DataSettings: View {
             let data = place.appending(path: "Data")
             isInICloud = await (try? onDisk { FileManager.default.isUbiquitousItem(at: data) }) ?? false
         }
+    }
+
+    /// Here, and not in a task: Tug would hang when it quits from one.
+    private func goBack() {
+        guard let version = older.chosen, ask(.goBack(to: version.date)) else { return }
+        do {
+            try folder.plan(.goBack(version: version.id))
+            problem = nil
+            quit()
+        } catch { problem = error.localizedDescription }
+    }
+
+    /// What Tug asks before it does something.
+    struct Question: Equatable {
+        let title: String
+        let text: String
+        let button: String
+        var isDestructive = false
+
+        static func goBack(to date: Date) -> Question {
+            Question(
+                title: "Go back to \(date.formatted(date: .abbreviated, time: .shortened))?",
+                text: "Everything in Tug will be as it was then: notes, reminders, actions, news and what you chose. Tug opens again. What you have now stays in the list.",
+                button: "Go Back"
+            )
+        }
+    }
+
+    /// No sheet: Tug can't quit while one is open.
+    private static func ask(_ question: Question) -> Bool {
+        let alert = NSAlert()
+        (alert.messageText, alert.informativeText) = (question.title, question.text)
+        alert.addButton(withTitle: question.button).hasDestructiveAction = question.isDestructive
+        alert.addButton(withTitle: "Cancel")
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     /// Tug can't know about other backups, such as Time Machine.

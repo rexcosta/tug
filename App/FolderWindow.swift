@@ -9,7 +9,7 @@ struct FolderWindow<Content: View>: View {
     var body: some View {
         Group {
             if let features = start.features {
-                content(features).folderProblems(of: features.storage)
+                content(features).folderProblems(of: features.storage, in: start.folder)
             } else {
                 DataFolderView(folder: start.folder) { step in Task { await start.open(with: step) } }
             }

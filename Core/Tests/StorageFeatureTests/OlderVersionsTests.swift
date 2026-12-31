@@ -61,4 +61,22 @@ import VersionedFolder
         let window = draw(DataSettings(folder: folder, older: older), size: NSSize(width: 560, height: 700))
         #expect(window.contentView?.fittingSize.width ?? 0 > 0)
     }
+
+    @Test(arguments: [true, false]) func goBackAsksAndThenQuits(isSure: Bool) async throws {
+        let folder = place.folder(), storage = try #require(await folder.open()), older = OlderVersions(storage: storage)
+        for text in ["1", "2"] {
+            storage.write(Data(text.utf8), to: "actions.json")
+            await older.read()
+        }
+        // The newest one is what is there now.
+        older.selection = older.days[0].versions[0].id
+        #expect(older.chosen == nil)
+        let version = older.days[0].versions[1]
+        older.selection = version.id
+        var asked: [DataSettings.Question] = [], quits = 0
+        let view = DataSettings(folder: folder, older: older, quit: { quits += 1 }, ask: { asked.append($0); return isSure })
+        #expect(press("Go Back…", in: draw(view, size: NSSize(width: 560, height: 900))))
+        #expect(asked == [.goBack(to: version.date)] && quits == (isSure ? 1 : 0))
+        #expect(folder.plan?.step == (isSure ? .goBack(version: version.id) : nil))
+    }
 }

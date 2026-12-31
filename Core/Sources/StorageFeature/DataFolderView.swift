@@ -80,7 +80,7 @@ public struct DataFolderView: View {
 
 extension View {
     /// Says under the content of a window that Tug can't save something, or couldn't understand a file. Tug goes on in both cases.
-    public func folderProblems(of storage: FolderStorage) -> some View {
+    public func folderProblems(of storage: FolderStorage, in folder: DataFolder) -> some View {
         // No `safeAreaInset`: a split view would go on under it.
         VStack(spacing: 0) {
             self.frame(maxHeight: .infinity)
@@ -88,6 +88,11 @@ extension View {
                 ProblemBar(text: "Tug can’t save your data: \(problem)") {
                     Button("Try Again") { storage.save() }
                         .help("Tug also tries again by itself.")
+                }
+            }
+            if let problem = folder.stepProblem {
+                ProblemBar(text: "Tug couldn’t go back to the older version, and nothing has changed: \(problem)") {
+                    Button("OK") { folder.stepProblem = nil }
                 }
             }
             ForEach(storage.unreadable, id: \.self) { name in

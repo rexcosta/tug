@@ -62,6 +62,13 @@ public final class DataFolder {
     /// While the data is copied to its new place, which can take a while.
     private(set) var isMoving = false
 
+    /// What Tug does at its next start. It starts again by itself when it can quit.
+    private(set) var plan: Plan?
+    public var hasPlan: Bool { plan != nil }
+    /// Why the step that was planned before this start didn't work. The data is what it was before.
+    var stepProblem: String?
+    @ObservationIgnored private var openID: UUID?
+
     /// The folder that the person chose last, when it couldn't be opened, and whether they were sure.
     private(set) var tried: (place: URL, isSure: Bool)?
 
@@ -102,6 +109,31 @@ public final class DataFolder {
     /// Where the data is, with the folders `Data` and `Large Files`. Nil until the person has chosen.
     package var place: URL? { usual == nil ? home : remembered?.place }
     private var remembered: Remembered? { usual == nil ? nil : preferences.flatMap(Remembered.init) }
+
+    // MARK: The next start
+
+    func plan(_ step: NextStep) throws {
+        guard let openID else { return }
+        let plan = Plan(step: step, folder: openID)
+        try plan.save(in: home)
+        self.plan = plan
+    }
+
+    /// For when Tug doesn't quit after all.
+    public func forgetPlan() {
+        guard hasPlan else { return }
+        plan = nil
+        do { try Plan.delete(in: home) } catch { stepProblem = error.localizedDescription }
+    }
+
+    private func followPlan(in folder: VersionedFolder, id: UUID) async {
+        do {
+            guard let plan = try await onDisk({ [home] in try Plan.take(in: home) }), plan.folder == id else { return }
+            switch plan.step {
+            case .goBack(let version): try await folder.goBack(to: version, ofFolder: id)
+            }
+        } catch { stepProblem = (error as? VersionedFolder.Problem)?.text ?? error.localizedDescription }
+    }
 
     // MARK: Opening
 
@@ -317,6 +349,8 @@ public final class DataFolder {
             }
         }
         try await oldNotes.move(to: folder)
+        await followPlan(in: folder, id: id)
+        openID = id
         let places = FolderStorage.Places(
             largeFiles: place.appending(path: "Large Files", directoryHint: .isDirectory), history: keepsHistory ? history(of: id) : nil
         )
