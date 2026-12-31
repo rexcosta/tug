@@ -31,6 +31,7 @@ The toolbar has **News**, **Notes**, **Cleanup**, **Firebase**, **Jira**, **Emul
 | [Actions](actions.md) | Prompts you write once and run with Claude Code |
 | [Refresh](refresh.md) | When Tug reads GitHub again, and what happens when that fails |
 | [Keyboard shortcuts and menus](keyboard-shortcuts.md) | Every shortcut, and the commands in each menu |
+| [The data folder](data-folder.md) | Where your data is, its older versions, and how to get a deleted note back |
 | [Your data](your-data.md) | What Tug keeps on your Mac, and what it sends |
 
 To build Tug, see the [README](../README.md).

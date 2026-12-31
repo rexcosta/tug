@@ -71,4 +71,33 @@ import TestSupport
         #expect(await storage.finish(within: .milliseconds(1)) == "The disk or git needs longer than usual.")
         #expect(await storage.finish() == nil && !storage.isSaving && place.text("Data/a.json") == "typed")
     }
+
+    /// In the folder itself, as `docs/data-folder.md` says.
+    @Test func terminalBringsADeletedNoteBack() async throws {
+        do {
+            let storage = try await place.open()
+            storage.write(Data("text".utf8), to: "\(note)/note.json")
+            _ = await storage.finish()
+            await storage.makeLastVersion(within: patience)
+            storage.remove(note)
+            _ = await storage.finish()
+            await storage.makeLastVersion(within: patience)
+        }
+        let line = try #require(try git("log", "--oneline", "--", "Notes").split(separator: "\n").first { $0.hasSuffix("1 note deleted") })
+        let version = String(line.prefix { $0 != " " })
+        #expect(try git("show", "--name-status", version).contains("D\t\(note)/note.json"))
+        _ = try git("restore", "--source=\(version)~1", "--", note)
+        #expect(try await place.open().read("\(note)/note.json") == Data("text".utf8))
+    }
+
+    private func git(_ arguments: String...) throws -> String {
+        let git = Process(), output = Pipe()
+        (git.executableURL, git.arguments) = (URL(filePath: "/usr/bin/git"), arguments)
+        (git.currentDirectoryURL, git.standardOutput) = (place.file("Data"), output)
+        try git.run()
+        let data = try output.fileHandleForReading.readToEnd() ?? Data()
+        git.waitUntilExit()
+        #expect(git.terminationStatus == 0)
+        return String(decoding: data, as: UTF8.self)
+    }
 }

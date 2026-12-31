@@ -75,9 +75,9 @@ An Android emulator keeps its video until Tug has copied it. So if you close its
 
 ## Captures
 
-A capture is a screenshot or a video. Captures are files in the folder `Tug` in your Documents folder. Tug makes this folder when you take the first one.
+A capture is a screenshot or a video. Captures are files in the folder `Tug` in your Documents folder. Tug makes this folder when you take the first one, if [your data](data-folder.md) isn't in it already.
 
-macOS can ask then if Tug may use your Documents folder. Tug takes and records nothing before you allow it. If you didn't, Tug says so. Click **Open System Settings**, allow it for Tug, and try again.
+If you didn't allow it before, macOS can ask then if Tug may use your Documents folder. Tug takes and records nothing before you allow it. If you didn't, Tug says so. Click **Open System Settings**, allow it for Tug, and try again.
 
 **Its Captures** on the right has those of the device, and **All Captures** in the list has all of them, the newest first. The name of the file says which device it shows, and when, such as `iPhone 18 Pro (iOS 27.2) 2026-12-25 at 21.41.07.png`. Two devices with the same name and system share their captures.
 

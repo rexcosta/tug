@@ -67,7 +67,7 @@ Don't run Tug from a temporary folder such as `/tmp`. macOS refuses its notifica
 - [firebase-wrapper](https://github.com/rexcosta/firebase-wrapper): the Swift package that runs `firebase`. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
 - [jira-wrapper](https://github.com/rexcosta/jira-wrapper): the Swift package that runs `acli`. `Core` gets it from GitHub, version 1.1.0 or a later 1.x.
 - [mobile-emulators](https://github.com/rexcosta/mobile-emulators): the Swift package that runs the Android emulators and the iOS simulators. `Core` gets it from GitHub, version 1.0.1 or a later 1.x.
-- [versioned-folder](https://github.com/rexcosta/versioned-folder): the Swift package that reads and writes this folder. It can keep older versions with git, through [git-wrapper](https://github.com/rexcosta/git-wrapper), but Tug doesn't use that yet. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
+- [versioned-folder](https://github.com/rexcosta/versioned-folder): the Swift package that reads and writes this folder. It also keeps their older versions with git, through [git-wrapper](https://github.com/rexcosta/git-wrapper). `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
 - `docs`: the description of each feature
 
 ```sh
@@ -83,7 +83,7 @@ LIVE_EMULATORS=1 swift test --filter LiveEmulatorTests   # lists the emulators a
 
 Change the bundle identifier from `com.example.Tug`, and sign and notarize the app with your Apple Developer account. Tug cannot use the App Sandbox, because it runs `gh`, `firebase`, `acli` and the tools of Android Studio and Xcode, so it cannot go on the Mac App Store.
 
-If you used an older Tug yourself, start this version once before you change the identifier. It moves your reminders, your actions, and what you chose for GitHub, Firebase, Jira and the news, from the preferences to the [data folder](docs/your-data.md). With another identifier, Tug cannot find the old preferences.
+If you used an older Tug yourself, start this version once before you change the identifier. It moves your reminders, your actions, and what you chose for GitHub, Firebase, Jira and the news, from the preferences to the [data folder](docs/data-folder.md). With another identifier, Tug cannot find the old preferences.
 
 ## License
 

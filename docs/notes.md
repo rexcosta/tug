@@ -9,7 +9,7 @@ Open it with **Notes** in the toolbar, with ⇧⌘N, or with **Notes > Show Note
 The list on the left has your notes, the one you changed last at the top. Each row shows the first line of the note and when you last changed it, a paperclip when it has attachments, and an alarm clock when it has a reminder.
 
 - Click **+**, or press ⌘N, to make a note. You can also make one from a [news item](news.md#what-you-can-do-with-an-item), a [work item in Jira](jira.md#what-you-can-do-with-a-work-item), or a [screenshot or video of an emulator](emulators.md#captures).
-- Click **−** to delete the selected notes, with their attachments and reminders. Tug asks first. The notes go to the Trash.
+- Click **−** to delete the selected notes, with their attachments and reminders. Tug asks first. You can [get them back](data-folder.md#get-a-deleted-note-back).
 - Right-click a note and choose **Remind Me**, **Export…** or **Delete…**.
 - Type in the search field at the top of the list to see only the notes that hold those words.
 - To select several notes, ⌘-click or ⇧-click them. ⌘A selects all the notes in the list.
@@ -18,7 +18,7 @@ The list on the left has your notes, the one you changed last at the top. Each r
 
 Select a note to see it on the right, and type its text. The first line is its title, in the list and in notifications. The text is plain: it has no fonts or styles.
 
-Tug saves each change as you type. A note that you leave empty, with no text and no attachments, is deleted when you select another note, close the window or quit Tug. While Tug still copies a file into it, it stays, unless you quit. If it had a text before, it goes to the Trash with that text.
+Tug saves each change as you type. A note that you leave empty, with no text and no attachments, is deleted when you select another note, close the window or quit Tug. While Tug still copies a file into it, it stays, unless you quit. If it had a text before, you can [get it back](data-folder.md#get-a-deleted-note-back) with that text.
 
 ## Attachments
 
@@ -28,7 +28,7 @@ Tug copies each file into the note, so the note keeps it when you move or delete
 
 - The attachments show in the order you added them, each with a small picture of the file or its icon, and its name and size.
 - Double-click an attachment to open it in its app. Changes that you make there change the note's copy.
-- Right-click an attachment and choose **Open**, or **Remove…** to take it out of the note. Tug asks first, and puts its copy in the Trash. When nothing else is in the note, all of the note goes there, in a folder whose name is a long ID.
+- Right-click an attachment and choose **Open**, or **Remove…** to take it out of the note. Tug asks first. Its copy goes to the [older versions](data-folder.md#older-versions) of your data, or to the Trash if there are none. When nothing else is in the note, all of the note goes there.
 
 ## Reminders
 
@@ -51,7 +51,9 @@ Tug makes the zip file while you go on working. If it can't, it says why. If an 
 
 ## Where notes are kept
 
-Notes and their attachments stay on your Mac, in a folder that only Tug uses: see [Your data](your-data.md). They leave it only when you [export](#export-notes) or delete them. They never go to GitHub, and nothing goes to iCloud. When you delete a note, it goes to the Trash with its attachments, in a folder whose name is a long ID.
+Notes and their attachments are in [Tug's folder](data-folder.md), and never go to GitHub. If iCloud Drive syncs your Documents folder and Tug's folder is in there, they go to iCloud too.
+
+When you delete a note, it goes, with its attachments, to the [older versions](data-folder.md#older-versions) of your data. If there are none, it goes to the Trash, in a folder whose name is a long ID.
 
 If Tug can't save, such as on a full disk, every window says so at the bottom. What you wrote stays in Tug, and Tug tries again by itself. When you quit before that, it asks first.
 
