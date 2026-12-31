@@ -92,6 +92,8 @@ final class Features {
         case .jira:
             jira.show(subject)
             windows.open(JiraWindow.id)
+        case .event:
+            windows.open(CalendarWindow.id)
         }
     }
 

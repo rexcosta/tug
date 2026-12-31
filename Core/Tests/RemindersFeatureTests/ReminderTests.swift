@@ -12,6 +12,7 @@ final class FakeScheduler: ReminderScheduler, @unchecked Sendable {
     private var waiting: Set<Reminder.ID> = []
     private var showing: Set<Reminder.ID> = []
     private var scheduleCount = 0
+    private var askCount = 0
 
     /// Holds a reminder on its way to macOS.
     var beforeScheduling: (@Sendable () async -> Void)?
@@ -23,6 +24,8 @@ final class FakeScheduler: ReminderScheduler, @unchecked Sendable {
     }
     var shown: Set<Reminder.ID> { lock.withLock { showing } }
     var scheduled: Int { lock.withLock { scheduleCount } }
+    /// How often Tug asked which ones wait.
+    var asked: Int { lock.withLock { askCount } }
 
     /// The time of these reminders has come.
     func goOff(_ ids: Set<Reminder.ID>) {
@@ -47,7 +50,10 @@ final class FakeScheduler: ReminderScheduler, @unchecked Sendable {
             showing.subtract(ids)
         }
     }
-    func pending() async -> Set<Reminder.ID> { ids }
+    func pending() async -> Set<Reminder.ID> {
+        lock.withLock { askCount += 1 }
+        return ids
+    }
 }
 
 final class Clock { var now = at("2026-10-23T12:00:00Z") }

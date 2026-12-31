@@ -1,5 +1,6 @@
 import Foundation
 import Shared
+import TestSupport
 
 /// Subjects of each kind, as the features make them from their own types.
 extension ReminderSubject {
@@ -16,6 +17,10 @@ extension ReminderSubject {
         news: News(feed: URL(string: "https://example.com/feed")!, item: "7", source: "Example"), title: "Item 7",
         url: URL(string: "https://example.com/7")!
     )
+    /// One that is only in Tug. Without a time, it is on 14 January 2027, from 16:00 to 16:30 in Lisbon.
+    static func event(_ time: EventTime = moments("2027-01-14T16:00:00Z", "2027-01-14T16:30:00Z"), title: String = "Dentist") -> Self {
+        Self(event: Event(own: UUID(uuidString: "33333333-8B86-D011-B42D-00C04FC964FF")!, time: time), title: title)
+    }
     static let workItem = Self(
         jira: Jira(site: "mysite.atlassian.net", key: "TEAM-431"), title: "Crash when saving a draft offline",
         url: URL(string: "https://mysite.atlassian.net/browse/TEAM-431")!

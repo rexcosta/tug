@@ -278,7 +278,7 @@ struct ReminderSummary: View {
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Text(subject.name(noteTitle: noteTitle)).font(.body.weight(.medium)).lineLimit(1)
-                Text(subject.detail).lineLimit(1)
+                Text(reminder.detail).lineLimit(1)
                 Text(reminderTime(reminder.dueAt)).foregroundStyle(.secondary)
             }
             .font(.callout)
@@ -296,6 +296,7 @@ struct ReminderSummary: View {
         case .note: "Show the note"
         case .news: "Open in the browser"
         case .jira: "Show \(subject.name)"
+        case .event: "Show the event"
         }
     }
 }
@@ -362,14 +363,17 @@ extension ReminderSubject {
         if case .note(let id) = kind, let title = noteTitle(id) { return title }
         return name
     }
+}
 
-    /// What says more than the name, such as the title of a PR.
+extension Reminder {
+    /// What says more than the name of the subject, such as the title of a PR, or which one it is of an event.
     var detail: String {
-        switch kind {
-        case .repository: "Repository of \(owner)"
-        case .pullRequest, .jira: oneLine(title ?? "")
+        switch subject.kind {
+        case .repository: "Repository of \(subject.owner)"
+        case .pullRequest, .jira: oneLine(subject.title ?? "")
         case .note: "Note"
         case .news(let item): item.source
+        case .event(let event): rule?.title(for: event.time) ?? ""
         }
     }
 }

@@ -14,10 +14,10 @@ protocol ReminderScheduler: Sendable {
     func pending() async -> Set<Reminder.ID>
 }
 
-/// The person's reminders: those to come, one at most for each PR or repository, and the
-/// history of those that went off. Only its time moves a reminder from one to the other.
+/// The person's reminders: those to come, and the history of those that went off. Only its time moves a reminder from
+/// one to the other. An event can have several to come, and everything else has one at most.
 @MainActor @Observable
-public final class ReminderStore: Reminding {
+public final class ReminderStore: EventReminding {
     enum Problem: Equatable, Sendable { case notAllowed, failed(String) }
 
     /// What the person is choosing a time of their own for.
@@ -48,13 +48,14 @@ public final class ReminderStore: Reminding {
     var customizing: Customizing?
 
     /// The earliest first.
-    private var all: [Reminder]
+    public private(set) var all: [Reminder]
     /// The time that `upcoming` and `history` are right for.
     private var checkedAt: Date
 
     @ObservationIgnored private let scheduler: any ReminderScheduler
     @ObservationIgnored private let storage: any Storage
     @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private let calendar: () -> Calendar
     @ObservationIgnored private let showWindow: (ReminderSubject) -> Void
     @ObservationIgnored private var lastArrangement: Task<[Reminder.ID: String], Never>?
     @ObservationIgnored private var nextCheck: Task<Void, Never>?
@@ -66,11 +67,12 @@ public final class ReminderStore: Reminding {
 
     init(
         scheduler: any ReminderScheduler, storage: any Storage, now: @escaping () -> Date = Date.init,
-        showWindow: @escaping (ReminderSubject) -> Void = { _ in }
+        calendar: @escaping () -> Calendar = { .current }, showWindow: @escaping (ReminderSubject) -> Void = { _ in }
     ) {
         self.scheduler = scheduler
         self.storage = storage
         self.now = now
+        self.calendar = calendar
         self.showWindow = showWindow
         checkedAt = now()
         all = storage.load(File.self, from: Self.path)?.reminders ?? []
@@ -79,14 +81,16 @@ public final class ReminderStore: Reminding {
 
     // MARK: What shows
 
-    /// The soonest first.
+    /// The soonest first. Those that have stopped are there too, until they go or their event is back.
     var upcoming: [Reminder] { all.filter { !hasGoneOff($0) } }
+    /// Those that really come.
+    private var waiting: [Reminder] { upcoming.filter { $0.stoppedAt == nil } }
     /// The newest first.
     var history: [Reminder] { all.filter(hasGoneOff).reversed() }
     var unread: [Reminder] { history.filter { !$0.isRead } }
     var unreadCount: Int { unread.count }
     /// What the person missed on any day, and then what is still to come today.
-    var today: [Reminder] { unread + upcoming.filter(isToday) }
+    var today: [Reminder] { unread + waiting.filter(isToday) }
 
     // These two go by the last check as well. With the time of now, a reminder would be in no part of `today` between midnight and that check.
     func hasGoneOff(_ reminder: Reminder) -> Bool { reminder.isDue(at: checkedAt) }
@@ -100,31 +104,46 @@ public final class ReminderStore: Reminding {
     /// Sets the reminder of a PR or repository, in place of the one that is to come. With an entry
     /// of the history, the reminder also takes the place of that entry.
     func set(_ subject: ReminderSubject, at date: Date, replacing entry: Reminder.ID? = nil) async {
+        // macOS keeps whole seconds.
+        var reminder = Reminder(subject: subject, dueAt: Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down)))
+        // One of an event is only put off: when the event moves later on, the rule counts again.
+        if let rule = all.first(where: { $0.id == entry })?.rule { (reminder.rule, reminder.isOffRule) = (rule, true) }
+        await put([reminder], replacing: entry)
+    }
+
+    public func add(_ rules: [ReminderRule], to event: ReminderSubject, replacing entry: Reminder.ID? = nil) async {
+        guard let time = event.event?.time else { return }
+        await put(rules.map { Reminder(subject: event, dueAt: $0.date(for: time, in: calendar()), rule: $0) }, replacing: entry)
+    }
+
+    /// All have the same subject. Two for one moment are one, because macOS tells them apart by their ID: the last one counts.
+    private func put(_ reminders: [Reminder], replacing entry: Reminder.ID?) async {
+        guard let subject = reminders.first?.subject else { return }
         problem = nil
         problemSubject = subject
         defer { if problem != nil { showWindow(subject) } }
-        // macOS keeps whole seconds.
-        let reminder = Reminder(subject: subject, dueAt: Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down)))
 
-        guard !reminder.isDue(at: now()) else {
-            problem = .failed("That time has already passed")
-            return
-        }
+        let time = now(), new = Dictionary(reminders.filter { !$0.isDue(at: time) }.map { ($0.id, $0) }) { $1 }
+        if reminders.contains(where: { $0.isDue(at: time) }) { problem = .failed("That time has already passed") }
+        guard !new.isEmpty else { return }
         guard await scheduler.requestPermission() else {
             problem = .notAllowed
             return
         }
 
         check()
-        let replaced = all.filter { $0.id == entry || $0.id == upcoming(for: subject.id)?.id }
-        save(all.filter { !replaced.contains($0) } + [reminder])
+        let next = subject.event == nil ? upcoming(for: subject.id)?.id : nil
+        let replaced = all.filter { $0.id == entry || $0.id == next || new[$0.id] != nil }
+        save(all.filter { !replaced.contains($0) } + new.values)
 
-        if let reason = await arrange()[reminder.id] {
-            save(all.filter { $0.id != reminder.id } + replaced)
+        let failures = await arrange().filter { new[$0.key] != nil }
+        if let reason = failures.values.first {
+            let left = all.filter { failures[$0.id] == nil }
+            save(left + replaced.filter { old in !left.contains { $0.id == old.id } })
             problem = .failed(reason)
             // Makes macOS wait again for the one that was to be replaced.
             _ = await arrange()
-        } else if let entry {
+        } else if let entry, new[entry] == nil {
             await scheduler.cancel([entry])
         }
     }
@@ -243,7 +262,7 @@ public final class ReminderStore: Reminding {
             _ = await lastArrangement?.value
             let pending = await scheduler.pending()
             check()
-            let wanted = upcoming.prefix(Self.mostAtOnce)
+            let wanted = waiting.prefix(Self.mostAtOnce)
             var failures: [Reminder.ID: String] = [:]
 
             // One that is just due can still wait for macOS to show it.
@@ -268,7 +287,7 @@ public final class ReminderStore: Reminding {
     /// The history and its count change at the moment a reminder goes off, not at the next sync.
     private func checkAgainAtNextReminder() {
         nextCheck?.cancel()
-        guard let next = upcoming.first else { return }
+        guard let next = waiting.first else { return }
         let delay = max(0, next.dueAt.timeIntervalSince(now()))
 
         nextCheck = Task { [weak self] in

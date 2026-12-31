@@ -43,8 +43,11 @@ public struct Day: Hashable, Comparable, Codable, Sendable {
 
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.singleValueContainer()
-        try container.encode(String(format: "%04d-%02d-%02d", year, month, day))
+        try container.encode(text)
     }
+
+    /// "2027-01-14"
+    var text: String { String(format: "%04d-%02d-%02d", year, month, day) }
 
     public static func < (first: Day, second: Day) -> Bool { (first.year, first.month, first.day) < (second.year, second.month, second.day) }
 

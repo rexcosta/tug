@@ -56,14 +56,14 @@ private struct TodaysReminderRow: View {
                 HStack(spacing: 4) {
                     // Not `ReminderMark`: it knows only the subject, which can also have a reminder that is still to come.
                     if isMissed { Image(systemName: "alarm.fill").imageScale(.small).foregroundStyle(.orange).accessibilityLabel("Unread") }
-                    Text("\(time) · \(subject.detail)")
+                    Text("\(time) · \(reminder.detail)")
                 }
                 .font(.callout)
                 .foregroundStyle(.secondary)
             }
             .lineLimit(1)
         }
-        .help("\(name)\n\(subject.detail)")
+        .help("\(name)\n\(reminder.detail)")
         // As in the panel.
         .contextMenu {
             if isMissed {

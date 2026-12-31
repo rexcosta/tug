@@ -8,3 +8,11 @@
     func customize(_ subject: ReminderSubject, replacing entry: Reminder.ID?)
     func remove(_ id: Reminder.ID) async
 }
+
+/// What the Calendar window needs besides that. An event can have several reminders to come, each with a rule.
+@MainActor public protocol EventReminding: Reminding {
+    /// The earliest first, with the history.
+    var all: [Reminder] { get }
+    /// With an entry, the reminders also take its place.
+    func add(_ rules: [ReminderRule], to event: ReminderSubject, replacing entry: Reminder.ID?) async
+}

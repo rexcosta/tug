@@ -50,6 +50,82 @@ import TestSupport
         #expect(makeStore(storage).upcoming == [Reminder(subject: .pr(1), dueAt: at("2026-10-23T13:00:00Z"))])
     }
 
+    /// Those of an event have more, and only what they need.
+    @Test func theFileOfAnEvent() {
+        let json = """
+            {
+              "reminders" : [
+                {
+                  "dueAt" : "2026-10-23T12:30:00Z",
+                  "isOffRule" : true,
+                  "isRead" : false,
+                  "rule" : {
+                    "amount" : 1,
+                    "side" : "before",
+                    "unit" : "days"
+                  },
+                  "stoppedAt" : "2026-10-23T12:00:00Z",
+                  "subject" : {
+                    "event" : {
+                      "firstDay" : "2026-10-24",
+                      "lastDay" : "2026-10-24",
+                      "mac" : {
+                        "calendar" : {
+                          "account" : "iCloud",
+                          "id" : "home-1",
+                          "name" : "Home"
+                        },
+                        "id" : "A",
+                        "isOnlyOfDay" : true,
+                        "isOnlyOfWeek" : false,
+                        "planned" : "2026-10-24",
+                        "repeats" : true
+                      }
+                    },
+                    "owner" : "",
+                    "repo" : "",
+                    "title" : "Team lunch"
+                  }
+                },
+                {
+                  "dueAt" : "2026-10-24T09:00:00Z",
+                  "isRead" : false,
+                  "rule" : {
+                    "amount" : 0,
+                    "side" : "before",
+                    "unit" : "minutes"
+                  },
+                  "subject" : {
+                    "event" : {
+                      "end" : "2026-10-24T09:30:00Z",
+                      "own" : "33333333-8B86-D011-B42D-00C04FC964FF",
+                      "start" : "2026-10-24T09:00:00Z"
+                    },
+                    "owner" : "",
+                    "repo" : "",
+                    "title" : "Dentist"
+                  }
+                }
+              ]
+            }
+            """
+        let home = ReminderSubject.Event.Mac.Home(id: "home-1", name: "Home", account: "iCloud")
+        let mac = ReminderSubject.Event.Mac(
+            id: "A", planned: .day(day("2026-10-24")), repeats: true, calendar: home, isOnlyOfDay: true, isOnlyOfWeek: false
+        )
+        let lunch = Reminder(
+            subject: ReminderSubject(event: .init(mac: mac, time: days("2026-10-24")), title: "Team lunch"), dueAt: at("2026-10-23T12:30:00Z"),
+            rule: ReminderRule(1, .days, .before), isOffRule: true, stoppedAt: at("2026-10-23T12:00:00Z")
+        )
+        let dentist = Reminder(
+            subject: .event(moments("2026-10-24T09:00:00Z", "2026-10-24T09:30:00Z")), dueAt: at("2026-10-24T09:00:00Z"), rule: ReminderRule(0, .minutes, .before)
+        )
+        let storage = MemoryStorage()
+        storage.save(["reminders": [lunch, dentist]], to: "reminders.json")
+        #expect(storage.files["reminders.json"].map { String(decoding: $0, as: UTF8.self) } == json)
+        #expect(makeStore(storage).upcoming == [lunch, dentist])
+    }
+
     @Test func aFileThatCanNotBeUnderstoodIsSetAside() {
         let storage = MemoryStorage(["reminders.json": Data("{ not json".utf8)])
         #expect(makeStore(storage).upcoming.isEmpty && storage.setAside == ["reminders.json"])
