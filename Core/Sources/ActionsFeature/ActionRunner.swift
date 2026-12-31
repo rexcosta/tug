@@ -20,19 +20,24 @@ public final class ActionRunner: ActionRunning {
     @ObservationIgnored private let scripts: URL
     @ObservationIgnored private let open: (URL) async throws -> Void
     @ObservationIgnored private let showWindow: () -> Void
+    @ObservationIgnored private let showMessage: (Action.Kind) -> Void
 
-    /// `showWindow` opens the Actions window, for a new action.
-    public convenience init(actions: ActionStore, claude: ClaudeStatus, storage: any Storage, showWindow: @escaping () -> Void) {
+    /// `showWindow` opens the Actions window, for a new action. `showMessage` opens the window with the messages about actions of a kind: the
+    /// person can run one from somewhere else.
+    public convenience init(
+        actions: ActionStore, claude: ClaudeStatus, storage: any Storage, showWindow: @escaping () -> Void,
+        showMessage: @escaping (Action.Kind) -> Void
+    ) {
         self.init(
             actions: actions, claude: claude, folders: FolderLinks(storage: storage), scripts: TerminalScript.parent, open: TerminalLauncher.open,
-            showWindow: showWindow
+            showWindow: showWindow, showMessage: showMessage
         )
     }
 
     /// The scripts go into a folder of their own in `scripts`, and `open` runs one.
     init(
         actions: ActionStore, claude: ClaudeStatus, folders: FolderLinks, scripts: URL, open: @escaping (URL) async throws -> Void,
-        showWindow: @escaping () -> Void
+        showWindow: @escaping () -> Void, showMessage: @escaping (Action.Kind) -> Void
     ) {
         self.actions = actions
         self.claude = claude
@@ -40,6 +45,7 @@ public final class ActionRunner: ActionRunning {
         self.scripts = scripts
         self.open = open
         self.showWindow = showWindow
+        self.showMessage = showMessage
     }
 
     public func actions(of kind: Action.Kind) -> [Action] { actions.actions(of: kind) }
@@ -56,9 +62,8 @@ public final class ActionRunner: ActionRunning {
 
         await claude.checkIfMissing()
         guard let claudePath = claude.path else {
-            kind = target.kind
             needsClaude = true
-            return
+            return show(for: target.kind)
         }
 
         var folder = folders.folder(for: target.folder)
@@ -69,9 +74,8 @@ public final class ActionRunner: ActionRunning {
         do {
             values = try await target.values(Prompt.variables(in: action.prompt))
         } catch {
-            kind = target.kind
             failure = error.localizedDescription
-            return
+            return show(for: target.kind)
         }
 
         let prompt = Prompt.fill(action.prompt, kind: action.kind, values: values)
@@ -79,9 +83,14 @@ public final class ActionRunner: ActionRunning {
             let script = try TerminalScript.write(prompt: prompt, folder: folder, claude: claudePath, in: scripts)
             try await open(script)
         } catch {
-            kind = target.kind
             failure = "Can’t open Terminal: \(error.localizedDescription)"
+            show(for: target.kind)
         }
+    }
+
+    private func show(for kind: Action.Kind) {
+        self.kind = kind
+        showMessage(kind)
     }
 
     /// Asks for the person's copy of a repository, or for any folder for news or a Jira project, and links it.

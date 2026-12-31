@@ -9,12 +9,12 @@ import SwiftUI
 
 /// A window that shows the sheets and messages of what belongs to it.
 enum AppWindow {
-    case dashboard, notes, news, jira
+    case github, notes, news, jira
 
     /// What opens it.
     @MainActor var id: String {
         switch self {
-        case .dashboard: DashboardStore.windowID
+        case .github: GitHubWindow.id
         case .notes: NotesWindow.id
         case .news: NewsWindow.id
         case .jira: JiraWindow.id
@@ -26,7 +26,7 @@ extension ReminderSubject {
     /// Where the sheet and the messages of its reminders show. Only there, because the store has one of each at a time.
     var window: AppWindow {
         switch kind {
-        case .repository, .pullRequest: .dashboard
+        case .repository, .pullRequest: .github
         case .note: .notes
         case .news: .news
         case .jira: .jira
@@ -38,7 +38,7 @@ extension Action.Kind {
     /// Where the messages about an action of this kind show.
     var window: AppWindow {
         switch self {
-        case .repository, .branch, .comment: .dashboard
+        case .repository, .branch, .comment: .github
         case .news: .news
         case .jira: .jira
         }

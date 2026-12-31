@@ -1,27 +1,18 @@
 import Shared
 import SwiftUI
 
-extension DashboardStore {
-    /// macOS saves the size and the place of the main window under it. The window is generic, so it can't hold it.
-    public static let windowID = "dashboard"
-}
+/// The repositories of an account on GitHub, their PRs, and the details of one of them.
+public struct GitHubWindow: View {
+    public static let id = "github"
 
-/// The main window: the repositories of an account, their PRs, and the details of one of them.
-public struct DashboardWindow<Buttons: ToolbarContent>: View {
-    let store: DashboardStore
+    let store: GitHubStore
     let comments: CommentsStore
     let others: OtherFeatures
-    let buttons: Buttons
 
-    /// `buttons` are those of the other features. They show once GitHub is set up, before the one that refreshes.
-    public init(
-        store: DashboardStore, comments: CommentsStore, reminders: any Reminding, actions: any ActionRunning,
-        @ToolbarContentBuilder buttons: () -> Buttons
-    ) {
-        self.store = store
+    public init(github: GitHubStore, comments: CommentsStore, reminders: any Reminding, actions: any ActionRunning) {
+        store = github
         self.comments = comments
         others = OtherFeatures(reminders: reminders, actions: actions)
-        self.buttons = buttons()
     }
 
     public var body: some View {
@@ -29,7 +20,7 @@ public struct DashboardWindow<Buttons: ToolbarContent>: View {
             if let problem = store.setupProblem {
                 SetupView(problem: problem)
             } else if store.account != nil {
-                DashboardView(others: others, buttons: buttons)
+                AccountView(others: others)
             } else if let error = store.refreshError {
                 ContentUnavailableView {
                     Label("Can’t read GitHub", systemImage: "wifi.exclamationmark")
@@ -43,6 +34,10 @@ public struct DashboardWindow<Buttons: ToolbarContent>: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .navigationTitle(store.selectedRepository?.name ?? "GitHub")
+        .navigationSubtitle(store.snapshot.map { "Updated \(clockTime($0.fetchedAt))" } ?? "")
+        // Tells ⌘R and the menus that this window is in front.
+        .focusedSceneValue(store)
         .task { await store.keepFresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await store.recheckSetup() }
@@ -63,10 +58,9 @@ struct OtherFeatures {
     let actions: any ActionRunning
 }
 
-private struct DashboardView<Buttons: ToolbarContent>: View {
-    @Environment(DashboardStore.self) private var store
+private struct AccountView: View {
+    @Environment(GitHubStore.self) private var store
     let others: OtherFeatures
-    let buttons: Buttons
 
     var body: some View {
         NavigationSplitView {
@@ -89,11 +83,8 @@ private struct DashboardView<Buttons: ToolbarContent>: View {
             }
             .navigationSplitViewColumnWidth(min: 360, ideal: 540)
         }
-        .navigationTitle(store.selectedRepository?.name ?? "Tug")
-        .navigationSubtitle(store.snapshot.map { "Updated \(clockTime($0.fetchedAt))" } ?? "")
         .notFoundAlert(store)
         .toolbar {
-            buttons
             ToolbarItem(placement: .primaryAction) {
                 Button { Task { await store.refresh() } } label: {
                     if store.isRefreshing {
@@ -110,7 +101,7 @@ private struct DashboardView<Buttons: ToolbarContent>: View {
 }
 
 struct RetryButton: View {
-    @Environment(DashboardStore.self) private var store
+    @Environment(GitHubStore.self) private var store
     let title: String
 
     var body: some View {

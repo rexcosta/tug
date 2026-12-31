@@ -18,7 +18,7 @@ import TestSupport
         place.preferences.set(["Some-Project": ["beta"]], forKey: "pins")
         place.preferences.set(Data(#"{"Some-Project/app#1":{"at":100000,"isSure":true}}"#.utf8), forKey: "pings")
         let storage = try await place.open()
-        let store = DashboardStore(client: github.client, storage: storage, now: { Date(timeIntervalSinceReferenceDate: 100_060) })
+        let store = GitHubStore(client: github.client, storage: storage, now: { Date(timeIntervalSinceReferenceDate: 100_060) })
         await store.refresh()
         #expect(store.selectedOwner == "Some-Project" && store.owners == ["octocat", "your-org", "Some-Project"])
         #expect(store.sections?.pinned.map(\.name) == ["beta"])
@@ -29,7 +29,7 @@ import TestSupport
     @Test func theFormatOfTheFileStays() async throws {
         github.repos = [("app", [idlePR(1)]), ("beta", [])]
         let storage = MemoryStorage(), now = at("2026-10-23T12:00:00Z")
-        let store = DashboardStore(client: github.client, storage: storage, now: { now })
+        let store = GitHubStore(client: github.client, storage: storage, now: { now })
         await store.refresh()
         #expect(await store.addOwner("some-project") == nil)
         await store.refresh()
@@ -58,7 +58,7 @@ import TestSupport
 
     @Test func aFileThatCanNotBeUnderstoodIsSetAside() async {
         let storage = MemoryStorage(["github.json": Data("{ not json".utf8)])
-        let store = DashboardStore(client: github.client, storage: storage)
+        let store = GitHubStore(client: github.client, storage: storage)
         await store.refresh()
         #expect(store.selectedOwner == "your-org" && storage.setAside == ["github.json"])
     }

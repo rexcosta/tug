@@ -2,8 +2,7 @@ import AppKit
 import Shared
 import SwiftUI
 
-/// What Tug found in the allowed places, and what of it to delete. It needs no GitHub, so it works while the dashboard shows the
-/// setup steps.
+/// What Tug found in the allowed places, and what of it to delete.
 public struct CleanupWindow: View {
     public static let id = "cleanup"
 

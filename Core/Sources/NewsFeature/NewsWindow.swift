@@ -2,8 +2,7 @@ import AppKit
 import Shared
 import SwiftUI
 
-/// The news of the person: their sources, and the items of the selected one. It needs no GitHub, so it works while the dashboard
-/// shows the setup steps.
+/// The news of the person: their sources, and the items of the selected one.
 public struct NewsWindow: View {
     public static let id = "news"
 

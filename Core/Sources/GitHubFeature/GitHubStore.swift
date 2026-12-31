@@ -5,7 +5,7 @@ import Shared
 
 /// What the window shows, and what its controls do.
 @MainActor @Observable
-public final class DashboardStore {
+public final class GitHubStore {
     /// Why nothing can be read until the person sets up `gh`.
     enum SetupProblem: Equatable, Sendable { case ghMissing, loggedOut }
     /// `waiting` is for the person, who must type the code on GitHub.
@@ -184,7 +184,7 @@ public final class DashboardStore {
         await refresh()
     }
 
-    /// Logs in through the browser and then shows the dashboard.
+    /// Logs in through the browser and then shows the repositories.
     func logIn() async {
         guard loginState == .idle else { return }
 

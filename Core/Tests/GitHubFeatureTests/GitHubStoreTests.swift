@@ -21,7 +21,7 @@ func idlePR(_ number: Int, _ over: JSON = [:]) -> JSON {
 private var mine: JSON { ["author": ["__typename": "User", "login": "octocat"]] }
 
 @MainActor
-@Suite(.timeLimit(.minutes(1))) struct DashboardStoreTests {
+@Suite(.timeLimit(.minutes(1))) struct GitHubStoreTests {
     private let github = FakeGitHub()
     private let storage = MemoryStorage()
     private final class Clock { var now = at("2026-10-23T12:00:00Z") }
@@ -31,11 +31,11 @@ private var mine: JSON { ["author": ["__typename": "User", "login": "octocat"]] 
         github.repos = [("app", [prJSON(1), prJSON(2, mine)]), ("beta", [prJSON(3)]), ("website", [])]
     }
 
-    private func makeStore() -> DashboardStore {
-        DashboardStore(client: github.client, storage: storage, now: { [clock] in clock.now })
+    private func makeStore() -> GitHubStore {
+        GitHubStore(client: github.client, storage: storage, now: { [clock] in clock.now })
     }
 
-    private func loadedStore() async -> DashboardStore {
+    private func loadedStore() async -> GitHubStore {
         let store = makeStore()
         await store.refresh()
         return store
@@ -135,7 +135,7 @@ private var mine: JSON { ["author": ["__typename": "User", "login": "octocat"]] 
     }
 
     @Test func aMissingGHIsASetupProblem() async {
-        let store = DashboardStore(client: GitHubClient(runner: github, locateGH: { nil }), storage: storage)
+        let store = GitHubStore(client: GitHubClient(runner: github, locateGH: { nil }), storage: storage)
         await store.refresh()
         #expect(store.setupProblem == .ghMissing)
     }
@@ -150,7 +150,7 @@ private var mine: JSON { ["author": ["__typename": "User", "login": "octocat"]] 
     private let code = LoginCode(code: "AB12-CD34", url: URL(string: "https://github.com/login/device")!)
 
     /// A store that shows its login code and waits for the person to type it on GitHub.
-    private func storeWaitingForLogin(_ gate: Gate) async -> (DashboardStore, Task<Void, Never>) {
+    private func storeWaitingForLogin(_ gate: Gate) async -> (GitHubStore, Task<Void, Never>) {
         github.failure = .loggedOut
         github.beforeLoginEnds = {
             await gate.pass()
@@ -164,7 +164,7 @@ private var mine: JSON { ["author": ["__typename": "User", "login": "octocat"]] 
     }
 
     @Test func aMacWithoutGHSaysSoBeforeAnythingIsRead() {
-        let store = DashboardStore(client: GitHubClient(runner: github, locateGH: { nil }), storage: storage)
+        let store = GitHubStore(client: GitHubClient(runner: github, locateGH: { nil }), storage: storage)
         #expect(store.setupProblem == .ghMissing)
         #expect(makeStore().setupProblem == nil)
         #expect(github.calls.isEmpty)
@@ -173,7 +173,7 @@ private var mine: JSON { ["author": ["__typename": "User", "login": "octocat"]] 
     @Test func comingBackToTheAppFindsAGHInstalledMeanwhile() async {
         let disk = Disk()
         let client = GitHubClient(runner: github, locateGH: { disk.hasGH ? "/bin/gh" : nil })
-        let store = DashboardStore(client: client, storage: storage)
+        let store = GitHubStore(client: client, storage: storage)
         await store.recheckSetup()
         #expect(store.setupProblem == .ghMissing)
         disk.hasGH = true
@@ -200,7 +200,7 @@ private var mine: JSON { ["author": ["__typename": "User", "login": "octocat"]] 
         await login.value
     }
 
-    @Test func aLoginShowsItsCodeAndThenTheDashboard() async {
+    @Test func aLoginShowsItsCodeAndThenTheRepositories() async {
         let gate = Gate()
         let (store, login) = await storeWaitingForLogin(gate)
         #expect(store.setupProblem == .loggedOut)
@@ -462,7 +462,7 @@ private var mine: JSON { ["author": ["__typename": "User", "login": "octocat"]] 
 
     // MARK: Ping
 
-    private func storeWithIdlePR() async throws -> (DashboardStore, PullRequest) {
+    private func storeWithIdlePR() async throws -> (GitHubStore, PullRequest) {
         github.repos = [("app", [idlePR(1831)])]
         let store = await loadedStore()
         return (store, try #require(store.selectedPR))

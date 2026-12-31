@@ -2,7 +2,7 @@ import AppKit
 import Shared
 import SwiftUI
 
-/// The Android emulators and iOS simulators of this Mac. It needs no GitHub, so it works while the dashboard shows the setup steps.
+/// The Android emulators and iOS simulators of this Mac.
 public struct EmulatorsWindow: View {
     public static let id = "emulators"
 

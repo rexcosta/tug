@@ -2,8 +2,7 @@ import AppKit
 import Shared
 import SwiftUI
 
-/// The Firebase projects of the person, and the crashes of the selected one. It needs no GitHub, so it works while the dashboard
-/// shows the setup steps.
+/// The Firebase projects of the person, and the crashes of the selected one.
 public struct FirebaseWindow: View {
     public static let id = "firebase"
 

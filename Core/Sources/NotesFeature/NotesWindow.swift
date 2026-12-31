@@ -1,8 +1,7 @@
 import Shared
 import SwiftUI
 
-/// The person's notes: a list with a search field, and the selected note. It needs no GitHub, so it
-/// works while the dashboard shows the setup steps.
+/// The person's notes: a list with a search field, and the selected note.
 public struct NotesWindow: View {
     public static let id = "notes"
 

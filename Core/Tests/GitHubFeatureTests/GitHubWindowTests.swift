@@ -8,7 +8,6 @@ import TestSupport
 /// Stands in for reminders and actions, and writes down what it is asked for.
 private final class FakeApp: Reminding, ActionRunning {
     private(set) var marks: Set<ReminderSubject.ID> = []
-    var buttonsShown = 0
 
     func upcoming(for id: ReminderSubject.ID) -> Reminder? { marks.insert(id); return nil }
     func unread(for id: ReminderSubject.ID) -> Reminder? { marks.insert(id); return nil }
@@ -21,28 +20,16 @@ private final class FakeApp: Reminding, ActionRunning {
     func chooseFolder(for place: ActionFolder) async -> URL? { nil }
 }
 
-/// Makes its button only when the window asks for its toolbar.
-private struct FakeButtons: ToolbarContent {
-    let app: FakeApp
-
-    var body: some ToolbarContent {
-        app.buttonsShown += 1
-        return ToolbarItem(placement: .primaryAction) { Button("Other Feature") {} }
-    }
-}
-
-@MainActor @Suite(.timeLimit(.minutes(2))) struct DashboardWindowTests {
+@MainActor @Suite(.timeLimit(.minutes(2))) struct GitHubWindowTests {
     private let github = FakeGitHub(), app = FakeApp()
 
     init() { github.repos = [("app", [prJSON(1), prJSON(2)]), ("website", [])] }
 
-    private func makeStore(client: GitHubClient? = nil) -> DashboardStore {
-        DashboardStore(client: client ?? github.client, storage: MemoryStorage())
+    private func makeStore(client: GitHubClient? = nil) -> GitHubStore {
+        GitHubStore(client: client ?? github.client, storage: MemoryStorage())
     }
-    private func draw(_ store: DashboardStore) -> NSWindow {
-        let window = DashboardWindow(store: store, comments: CommentsStore(client: github.client), reminders: app, actions: app) {
-            FakeButtons(app: app)
-        }
+    private func draw(_ store: GitHubStore) -> NSWindow {
+        let window = GitHubWindow(github: store, comments: CommentsStore(client: github.client), reminders: app, actions: app)
         return TestSupport.draw(window.defaultAppStorage(MemoryDefaults()), size: NSSize(width: 1180, height: 720))
     }
 
@@ -50,11 +37,11 @@ private struct FakeButtons: ToolbarContent {
     @Test func itNeedsOnlyWhatItIsGiven() async {
         github.prComments = sampleComments
         let store = makeStore(), window = draw(store)
-        #expect(app.buttonsShown == 0)
         // It reads by itself when it opens, and then the comments of the PR that it selects.
         await until { app.marks.count == 3 && !github.calls(with: "pullRequest(number:").isEmpty }
         #expect(app.marks == ["your-org/app", "your-org/app#1", "your-org/app#2"])
-        #expect(!github.calls(with: "pullRequest(number:").isEmpty && app.buttonsShown > 0)
+        await until { window.title == "app" }
+        #expect(!github.calls(with: "pullRequest(number:").isEmpty && window.title == "app")
         withExtendedLifetime(window) {}
     }
 
@@ -70,7 +57,7 @@ private struct FakeButtons: ToolbarContent {
         await until { press("Log In with GitHub", in: second) }
         await until { if case .waiting = loggedOut.loginState { true } else { false } }
         await until { press("Cancel", in: second) }
-        #expect(loggedOut.loginState == .idle && loggedOut.setupProblem == .loggedOut && app.buttonsShown == 0)
+        #expect(loggedOut.loginState == .idle && loggedOut.setupProblem == .loggedOut)
         await gate.open()
     }
 
@@ -90,6 +77,16 @@ private struct FakeButtons: ToolbarContent {
         #expect(press("Cancel", in: TestSupport.draw(AddAccountSheet().environment(makeStore()))))
     }
 
+    /// macOS keeps a submenu of the menu bar on, whatever SwiftUI says. While another window is in front, it would open empty.
+    @Test func withoutASelectionTheMenuBarHasNoSubmenu() {
+        let menus = VStack {
+            SelectionItems(reminders: app)
+            GitHubActionItems(comments: CommentsStore(client: github.client), actions: app)
+        }
+        #expect(!has(.menuButton, in: TestSupport.draw(menus)))
+        #expect(has(.menuButton, in: TestSupport.draw(SelectionMenu(title: "Run on This PR", selection: 1) { Text("#\($0)") })))
+    }
+
     /// macOS saves the size and the place of a window under its ID.
-    @Test func itsIDStays() { #expect(DashboardStore.windowID == "dashboard") }
+    @Test func itsIDStays() { #expect(GitHubWindow.id == "github") }
 }

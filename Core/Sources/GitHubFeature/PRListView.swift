@@ -2,7 +2,7 @@ import Shared
 import SwiftUI
 
 struct PRListView: View {
-    @Environment(DashboardStore.self) private var store
+    @Environment(GitHubStore.self) private var store
     let others: OtherFeatures
 
     var body: some View {

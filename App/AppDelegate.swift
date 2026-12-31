@@ -40,6 +40,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         Task { await start.open() }
     }
 
+    /// The reminders panel has to be right for whoever comes back, such as after the Mac slept.
+    func applicationDidBecomeActive(_ notification: Notification) {
+        Task { await start.features?.reminders.sync() }
+    }
+
     // A notification would not show while the app is in front.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification,

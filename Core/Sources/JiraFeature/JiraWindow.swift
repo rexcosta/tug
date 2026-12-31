@@ -3,8 +3,7 @@ import JiraWrapper
 import Shared
 import SwiftUI
 
-/// The open work of a person in Jira, and the comments that mention them. It needs no GitHub, so it works while the dashboard shows
-/// the setup steps.
+/// The open work of a person in Jira, and the comments that mention them.
 public struct JiraWindow: View {
     public static let id = "jira"
 

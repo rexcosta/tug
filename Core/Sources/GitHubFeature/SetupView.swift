@@ -2,9 +2,9 @@ import GHWrapper
 import Shared
 import SwiftUI
 
-/// Shown instead of the dashboard until `gh` can read GitHub: first to install it, then to log in.
+/// Shown instead of the repositories until `gh` can read GitHub: first to install it, then to log in.
 struct SetupView: View {
-    let problem: DashboardStore.SetupProblem
+    let problem: GitHubStore.SetupProblem
 
     var body: some View {
         VStack(spacing: 20) {
@@ -33,7 +33,7 @@ private struct InstallStep: View {
 }
 
 private struct LoginStep: View {
-    @Environment(DashboardStore.self) private var store
+    @Environment(GitHubStore.self) private var store
 
     var body: some View {
         switch store.loginState {
@@ -74,7 +74,7 @@ private struct LoginStep: View {
 
 /// The code to type on GitHub, while `gh` waits for it.
 private struct CodeEntry: View {
-    @Environment(DashboardStore.self) private var store
+    @Environment(GitHubStore.self) private var store
     @Environment(\.openURL) private var openURL
     let code: LoginCode
 
