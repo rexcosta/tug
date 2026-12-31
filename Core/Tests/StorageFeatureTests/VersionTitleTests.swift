@@ -14,9 +14,10 @@ import VersionedFolder
         ("1 note deleted, Reminders", changes(.removed, "\(note)/note.json", "\(note)/attachments/a.png") + changes(.changed, "reminders.json")),
         ("2 notes deleted, Notes", changes(.removed, "Notes/1/note.json", "Notes/2/note.json") + changes(.added, "Notes/3/note.json")),
         ("Notes", changes(.removed, "\(note)/attachments/note.json")),
-        ("Actions, Firebase, GitHub, Jira, News", changes(
-            .changed, "actions.json", "firebase.json", "github.json", "jira.json", "news-read.json", "news.json"
+        ("Actions, Calendar, Firebase, GitHub, Jira, News", changes(
+            .changed, "actions.json", "events.json", "firebase.json", "github.json", "jira.json", "news-read.json", "news.json"
         )),
+        ("Calendar", changes(.changed, "calendar.json", "events.json")), ("Calendar", changes(.added, "calendar.json")),
         ("Other files", changes(.added, "actions (unreadable 2026-12-30 180203).json")),
         ("Actions, Settings", changes(.changed, "actions.json", "tug.json")),
     ]) private func aTitleSaysWhatChanged(title: String, changes: [Change]) {
