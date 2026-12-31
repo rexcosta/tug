@@ -94,6 +94,11 @@ import TestSupport
     @Test func itReadsWhatShows() async {
         let store = await setup.openStore()
         #expect(setup.mac.reads == [at("2026-11-01T00:00:00Z")..<at("2027-04-30T23:00:00Z")])
+        // The month is there already, but not all of the 60 days. And the other way round.
+        for chosen in ["2027-03-20", "2026-09-10"] {
+            store.choose(day(chosen))
+            #expect(store.isWaiting)
+        }
         store.choose(day("2027-05-20"))
         #expect(store.isWaiting)
         await store.read()
@@ -135,12 +140,24 @@ import TestSupport
         #expect(store.selected == nil)
     }
 
+    /// The other days of the series are other events.
+    @Test func aGoneDayOfASeriesIsNotSelected() async throws {
+        let friday = macEvent("Standup", moments("2027-01-15T09:30:00Z", "2027-01-15T09:45:00Z"), repeats: true)
+        setup.mac.events = [macEvent("Standup", repeats: true), friday]
+        let store = await setup.openStore()
+        store.selection = .event(try #require(store.days.first?.rows.first).event.id, on: day("2027-01-14"))
+        #expect(store.selected != nil)
+        setup.mac.events = [friday]
+        await store.read()
+        #expect(store.selected == nil)
+    }
+
     /// An event that moves has another start. For one that doesn't repeat, that is still the same event.
     @Test func aMovedEventStaysSelected() async throws {
-        setup.mac.events = [macEvent("Dentist"), macEvent("Dentist", days("2027-01-14"), in: .home)]
+        setup.mac.events = [macEvent("Dentist", days("2027-01-14"), in: .home), macEvent("Dentist")]
         let store = await setup.openStore()
         store.selection = .event(try #require(store.days.first?.rows.last).event.id, on: day("2027-01-14"))
-        setup.mac.events = [macEvent("Dentist", days("2027-01-20", "2027-01-21")), macEvent("Dentist", days("2027-01-14"), in: .home)]
+        setup.mac.events = [macEvent("Dentist", days("2027-01-14"), in: .home), macEvent("Dentist", days("2027-01-20", "2027-01-21"))]
         await store.read()
         #expect(store.selected?.time == days("2027-01-20", "2027-01-21") && store.chosenDay == day("2027-01-14"))
         #expect(store.selection == .event(try #require(store.selected).id, on: day("2027-01-20")))

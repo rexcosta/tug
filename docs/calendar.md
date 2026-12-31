@@ -14,7 +14,7 @@ Tug can show the events of all accounts that you have in the Calendar app, such 
 macOS has no access for reading only. So it also says that Tug could change your events, but Tug never does.
 
 - **If you refused it,** macOS doesn't ask again. Click **Open System Settings**, and give Tug full access under **Privacy & Security > Calendars**. When you come back, Tug shows your events.
-- **If there is no button,** your Mac doesn't allow it, as can be on a Mac of your company.
+- **If there is no button,** this Mac doesn't allow it. That can be so on a Mac of your company.
 - **If you built Tug yourself,** macOS can ask again after a new build.
 
 Events that are only in Tug need no access.
@@ -49,7 +49,7 @@ Click **Calendars** at the top to choose what shows: each calendar, by account, 
 
 ## Events that are only in Tug
 
-These never show in the Calendar app, or on your other devices.
+These never show in the Calendar app, so not on your iPhone either.
 
 - To make one, click **+**, or choose **Calendar > New Event…**. It is on the chosen day and takes an hour, until you change that. With **All day**, it lasts one or more whole days. Without a title, its name is "New Event".
 - To change one, select it and click **Edit…**, or right-click its row.

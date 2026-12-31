@@ -4,8 +4,9 @@ import SwiftUI
 
 /// The Calendar app of this Mac. This is the only file that knows EventKit, and nothing in it saves, changes or deletes.
 actor EventKitCalendar: MacCalendar {
-    /// One for as long as Tug runs: macOS reports changes only while there is one.
-    private var store = EKEventStore()
+    /// Made at the first reading, because one from before the access can stay empty. From then on it stays: macOS reports changes only while
+    /// there is one.
+    private var store: EKEventStore?
 
     nonisolated var access: CalendarAccess {
         switch EKEventStore.authorizationStatus(for: .event) {
@@ -19,13 +20,16 @@ actor EventKitCalendar: MacCalendar {
     func requestAccess() async {
         // The access tells what came of it.
         _ = try? await EKEventStore().requestFullAccessToEvents()
-        // One from before the access can stay empty.
-        store = EKEventStore()
     }
 
     func read(_ range: Range<Date>) -> MacReading? {
         // With an access that may only add events, macOS would ask here.
-        guard access == .full else { return nil }
+        guard access == .full else {
+            store = nil
+            return nil
+        }
+        let store = store ?? EKEventStore()
+        self.store = store
         let calendars = store.calendars(for: .event).map(MacCalendarInfo.init)
         let found = store.events(matching: store.predicateForEvents(withStart: range.lowerBound, end: range.upperBound, calendars: nil))
         let calendar = Calendar.gregorian(), events = found.compactMap { MacEvent($0, in: calendar) }
@@ -34,7 +38,7 @@ actor EventKitCalendar: MacCalendar {
     }
 
     func sync() {
-        if access == .full { store.refreshSourcesIfNecessary() }
+        if access == .full { store?.refreshSourcesIfNecessary() }
     }
 
     nonisolated func changes() -> AsyncStream<Void> {
@@ -48,7 +52,7 @@ actor EventKitCalendar: MacCalendar {
 }
 
 extension MacCalendarInfo {
-    fileprivate init(_ calendar: EKCalendar) {
+    init(_ calendar: EKCalendar) {
         self.init(
             id: calendar.calendarIdentifier, name: calendar.title, account: calendar.source?.title ?? "",
             color: calendar.cgColor.map { Color(cgColor: $0) } ?? .gray
@@ -58,7 +62,7 @@ extension MacCalendarInfo {
 
 extension MacEvent {
     /// Nil when it is cancelled, or when the person declined it.
-    fileprivate init?(_ event: EKEvent, in calendar: Calendar) {
+    init?(_ event: EKEvent, in calendar: Calendar) {
         let isDeclined = event.attendees?.contains { $0.isCurrentUser && $0.participantStatus == .declined } == true
         guard event.status != .canceled, !isDeclined, let home = event.calendar, let start = event.startDate, let end = event.endDate else { return nil }
         // A day that moved alone has no rule of its own, but it is still one of the series.
