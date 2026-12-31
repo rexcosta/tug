@@ -1,6 +1,6 @@
 # The data folder
 
-Tug keeps your notes, reminders, actions, news sources and what you chose in its windows as files in one folder. You choose where it is. With git on your Mac, Tug also keeps older versions of these files.
+Tug keeps your notes, reminders, actions, news sources, the events that are only in Tug and what you chose in its windows as files in one folder. You choose where it is. With git on your Mac, Tug also keeps older versions of these files.
 
 ## Choose the folder
 
@@ -71,7 +71,7 @@ If the note isn't in any version, look in the Trash: Tug puts it there when git 
 1. In **Settings > Data**, select a version.
 2. Click **Go Back…**, and then **Go Back**. Tug quits, and opens again by itself.
 
-Everything in the folder is then as it was: notes, reminders, actions, news and what you chose. So a reminder that you have deleted since then is there again. What you had before you went back stays in the list, so you can also go forward again. What Cleanup may delete doesn't change.
+Everything in the folder is then as it was: notes, reminders, actions, news, the events that are only in Tug and what you chose. So a reminder that you have deleted since then is there again. What you had before you went back stays in the list, so you can also go forward again. What Cleanup may delete doesn't change.
 
 If going back doesn't work, or Tug is stopped in the middle, Tug opens with the data that you had, and says so at the bottom of its windows.
 
