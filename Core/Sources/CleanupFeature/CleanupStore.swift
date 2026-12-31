@@ -9,6 +9,8 @@ public final class CleanupStore {
     let access: CleanupAccess
     /// The start of the last scan that got to its end.
     private(set) var scannedAt: Date?
+    /// The `scanTrigger` of that scan.
+    private var scannedTrigger: Int?
     /// Why the last scan stopped before its end.
     private(set) var scanProblem: String?
     /// What the sheet asks about. Nil while it is closed.
@@ -66,9 +68,19 @@ public final class CleanupStore {
 
     var silentTools: [CleanupSilence] { silences.filter { access.isOn($0.id) } }
 
+    var couldntLookEverywhere: Bool { !unreadFolders.isEmpty || !silentTools.isEmpty }
+
     // MARK: Scanning
 
     var isScanning: Bool { scanTask != nil }
+
+    var scanState: CleanupScanState {
+        if access.isEmpty { return .notAllowed }
+        if isScanning { return .running }
+        if let scanProblem { return .failed(scanProblem) }
+        if scannedTrigger != scanTrigger { return .due }
+        return couldntLookEverywhere ? .partial : .complete
+    }
 
     /// The window scans when it opens, and again whenever this changes.
     var scanTrigger: Int { access.changes + requests }
@@ -122,6 +134,7 @@ public final class CleanupStore {
             otherUnreadFolders = access.note(report.unreadFolders)
             silences = Self.silences(report.issues)
             scannedAt = report.scannedAt
+            scannedTrigger = scanTrigger
             scanProblem = nil
         }
     }
