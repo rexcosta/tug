@@ -57,6 +57,10 @@ public final class ReminderStore: EventReminding {
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let calendar: () -> Calendar
     @ObservationIgnored private let showWindow: (ReminderSubject) -> Void
+    /// Those that wait in macOS with an old text.
+    @ObservationIgnored private var outdated: Set<Reminder.ID> = []
+    /// The time zone of those texts. Nil until Tug has looked: the Mac may have been in another one the last time.
+    @ObservationIgnored private var zoneOfTexts: TimeZone?
     @ObservationIgnored private var lastArrangement: Task<[Reminder.ID: String], Never>?
     @ObservationIgnored private var nextCheck: Task<Void, Never>?
 
@@ -104,8 +108,7 @@ public final class ReminderStore: EventReminding {
     /// Sets the reminder of a PR or repository, in place of the one that is to come. With an entry
     /// of the history, the reminder also takes the place of that entry.
     func set(_ subject: ReminderSubject, at date: Date, replacing entry: Reminder.ID? = nil) async {
-        // macOS keeps whole seconds.
-        var reminder = Reminder(subject: subject, dueAt: Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down)))
+        var reminder = Reminder(subject: subject, dueAt: date.inWholeSeconds)
         // One of an event is only put off: when the event moves later on, the rule counts again.
         if let rule = all.first(where: { $0.id == entry })?.rule { (reminder.rule, reminder.isOffRule) = (rule, true) }
         await put([reminder], replacing: entry)
@@ -134,6 +137,7 @@ public final class ReminderStore: EventReminding {
         check()
         let next = subject.event == nil ? upcoming(for: subject.id)?.id : nil
         let replaced = all.filter { $0.id == entry || $0.id == next || new[$0.id] != nil }
+        outdated.formUnion(replaced.filter { new[$0.id] != nil && new[$0.id] != $0 }.map(\.id))
         save(all.filter { !replaced.contains($0) } + new.values)
 
         let failures = await arrange().filter { new[$0.key] != nil }
@@ -177,6 +181,49 @@ public final class ReminderStore: EventReminding {
         save(all.filter { !gone.contains($0.id) })
         await scheduler.cancel(gone)
         _ = await arrange()
+    }
+
+    // MARK: Reminders whose event changes
+
+    public func apply(_ fates: [ReminderSubject.ID: EventFate]) async {
+        let calendar = calendar()
+        let hasChanged = await change { reminder, now in
+            guard let fate = fates[reminder.subject.id] else { return reminder }
+            return reminder.after(fate, at: now, in: calendar)
+        }
+        if hasChanged { _ = await arrange() }
+    }
+
+    public func save(_ event: ReminderSubject, adding rules: [ReminderRule], deleting gone: Set<Reminder.ID>) async {
+        let calendar = calendar()
+        let hasChanged = await change { reminder, now in
+            if gone.contains(reminder.id) { return nil }
+            return reminder.subject.id == event.id ? reminder.saved(with: event, at: now, in: calendar) : reminder
+        }
+        if hasChanged { _ = await arrange() }
+        await add(rules, to: event)
+    }
+
+    /// Nil: the reminder goes. False when nothing is different.
+    private func change(_ new: (Reminder, Date) -> Reminder?) async -> Bool {
+        check()
+        let old = all, pairs = old.compactMap { reminder in new(reminder, checkedAt).map { (reminder, $0) } }
+        // Each needs a second of its own, because macOS tells them apart by their ID. One that keeps its time comes first.
+        var ids = Set(pairs.filter { $0.id == $1.id }.map(\.0.id))
+        let changed = pairs.map { old, new in
+            var new = new
+            if new.id != old.id {
+                while !ids.insert(new.id).inserted { new.dueAt += new.isDue(at: checkedAt) ? -1 : 1 }
+            }
+            return new
+        }
+        guard changed != old else { return false }
+
+        outdated.formUnion(Set(changed).subtracting(old).map(\.id))
+        save(changed)
+        let gone = Set(old.map(\.id)).subtracting(changed.map(\.id))
+        if !gone.isEmpty { await scheduler.cancel(gone) }
+        return true
     }
 
     // MARK: History
@@ -244,6 +291,14 @@ public final class ReminderStore: EventReminding {
         check()
         let dropped = dropOldHistory()
         if !dropped.isEmpty { await scheduler.cancel(dropped) }
+
+        // In another time zone, 9:00 is another moment, and an event starts at another time of the day.
+        let calendar = calendar()
+        _ = await change { reminder, now in reminder.stoppedAt == nil ? reminder.after(.found(reminder.subject), at: now, in: calendar) : reminder }
+        if zoneOfTexts != calendar.timeZone {
+            zoneOfTexts = calendar.timeZone
+            outdated.formUnion(waiting.filter { $0.subject.event != nil }.map(\.id))
+        }
         _ = await arrange()
     }
 
@@ -262,13 +317,15 @@ public final class ReminderStore: EventReminding {
             _ = await lastArrangement?.value
             let pending = await scheduler.pending()
             check()
-            let wanted = waiting.prefix(Self.mostAtOnce)
+            let wanted = waiting.prefix(Self.mostAtOnce), old = outdated
+            outdated = []
             var failures: [Reminder.ID: String] = [:]
 
             // One that is just due can still wait for macOS to show it.
             let unwanted = pending.subtracting(wanted.map(\.id)).subtracting(history.map(\.id))
             if !unwanted.isEmpty { await scheduler.cancel(unwanted) }
-            for reminder in wanted where !pending.contains(reminder.id) {
+            // One with the same ID takes the place of the one that waits.
+            for reminder in wanted where !pending.contains(reminder.id) || old.contains(reminder.id) {
                 do {
                     try await scheduler.schedule(reminder)
                 } catch {

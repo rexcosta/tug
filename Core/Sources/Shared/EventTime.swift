@@ -121,4 +121,17 @@ public enum EventTime: Hashable, Codable, Sendable {
         case .moments(let start, _): start
         }
     }
+
+    /// A whole day has started when its first day is over: until then, a reminder is still worth something.
+    public func hasStarted(at now: Date, in calendar: Calendar) -> Bool {
+        switch self {
+        case .days(let first, _): first.adding(1).start(in: calendar) <= now
+        case .moments(let start, _): start <= now
+        }
+    }
+}
+
+extension Date {
+    /// macOS and the files keep no more than that.
+    public var inWholeSeconds: Date { Date(timeIntervalSince1970: timeIntervalSince1970.rounded(.down)) }
 }

@@ -34,13 +34,14 @@ import TestSupport
         #expect(makeStore().upcoming == store.upcoming)
     }
 
-    /// Their notifications would have one ID. The last one that the person chose counts.
+    /// Their notifications would have one ID. The last one that the person chose counts, also for the text.
     @Test func twoForOneMomentAreOne() async {
         let store = makeStore(), hours = ReminderRule(24, .hours, .before)
         await store.add([dayBefore, hours], to: event)
-        #expect(store.upcoming.map(\.rule) == [hours])
+        #expect(store.upcoming.map(\.rule) == [hours] && scheduler.texts.values.map(\.body) == ["Starts in 24 hours, at 16:00"])
         await store.add([dayBefore], to: event)
         #expect(store.upcoming.map(\.rule) == [dayBefore] && scheduler.ids == Set(store.upcoming.map(\.id)))
+        #expect(scheduler.texts.values.map(\.body) == ["Starts on 14 January at 16:00"])
     }
 
     @Test func aChangeTakesThePlaceOfOne() async {

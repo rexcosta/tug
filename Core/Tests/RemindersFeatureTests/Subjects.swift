@@ -21,6 +21,15 @@ extension ReminderSubject {
     static func event(_ time: EventTime = moments("2027-01-14T16:00:00Z", "2027-01-14T16:30:00Z"), title: String = "Dentist") -> Self {
         Self(event: Event(own: UUID(uuidString: "33333333-8B86-D011-B42D-00C04FC964FF")!, time: time), title: title)
     }
+    /// One of the Calendar app, at the same time.
+    static func macEvent(
+        _ time: EventTime = moments("2027-01-14T16:00:00Z", "2027-01-14T16:30:00Z"), id: String = "A", title: String = "Dentist"
+    ) -> Self {
+        let work = Event.Mac.Home(id: "work", name: "Work", account: "iCloud"), planned = EventStart.moment(at("2027-01-14T16:00:00Z"))
+        return Self(
+            event: Event(mac: .init(id: id, planned: planned, repeats: false, calendar: work, isOnlyOfDay: true, isOnlyOfWeek: true), time: time), title: title
+        )
+    }
     static let workItem = Self(
         jira: Jira(site: "mysite.atlassian.net", key: "TEAM-431"), title: "Crash when saving a draft offline",
         url: URL(string: "https://mysite.atlassian.net/browse/TEAM-431")!

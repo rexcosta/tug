@@ -30,8 +30,7 @@ public struct ReminderRule: Codable, Hashable, Sendable {
             }
             date = calendar.date(byAdding: unit.component, value: side == .before ? -amount : amount, to: from) ?? from
         }
-        // macOS and the files keep whole seconds.
-        return Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down))
+        return date.inWholeSeconds
     }
 
     /// What a menu has. Minutes and hours make no sense for a whole day.
