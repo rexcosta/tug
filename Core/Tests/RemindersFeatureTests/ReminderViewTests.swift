@@ -4,8 +4,8 @@ import Testing
 import TestSupport
 @testable import RemindersFeature
 
-/// The title that a note has now, and what the panel was told.
-@MainActor @Observable private final class Title {
+/// The title that a note has now, and what a view was told.
+@MainActor @Observable final class Title {
     var now: String? = "Release 2.0"
     @ObservationIgnored private(set) var told: [String?] = []
 

@@ -75,8 +75,8 @@ final class Features {
         }
     }
 
-    /// For a click on a reminder, in the panel or on its notification. The page of a news item shows in the browser, and everything else in the
-    /// window of its feature.
+    /// For a click on a reminder, in the panel, on the dashboard or on its notification. The page of a news item shows in the browser, and
+    /// everything else in the window of its feature.
     func show(_ subject: ReminderSubject) {
         switch subject.kind {
         case .repository, .pullRequest:
