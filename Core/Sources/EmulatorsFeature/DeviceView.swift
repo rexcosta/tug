@@ -20,7 +20,7 @@ struct DeviceView: View {
                             .accessibilityAddTraits(.isHeader)
                         HStack(spacing: 8) {
                             DeviceStateLabel(device: device)
-                            if isBusy { ProgressView().controlSize(.small) }
+                            if emulators.isBusy(device.id) { ProgressView().controlSize(.small) }
                         }
                     }
                     ViewThatFits(in: .horizontal) {
@@ -45,13 +45,6 @@ struct DeviceView: View {
             .padding(20)
         }
         .task(id: emulators.pictureTrigger) { await emulators.takePicture() }
-    }
-
-    private var isBusy: Bool {
-        switch emulators.state(of: device.id) {
-        case .starting, .stopping: true
-        case .off, .running: emulators.video(of: device.id) == .saving
-        }
     }
 }
 
@@ -238,17 +231,17 @@ struct MessageView: View {
 
     var body: some View {
         switch message {
-        case .text(let words):
-            warning(words)
+        case .text:
+            warning
         case .noAccess:
             VStack(alignment: .leading, spacing: 8) {
-                warning("Tug can’t save in your Documents folder. You can allow it in System Settings > Privacy & Security > Files and Folders.")
+                warning
                 Link(destination: URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders")!) { Text("Open System Settings") }
                     .buttonStyle(.bordered)
             }
-        case .videoElsewhere(let file, let reason):
+        case .videoElsewhere(let file, _):
             VStack(alignment: .leading, spacing: 8) {
-                warning("Tug couldn’t move the video to Documents/Tug: \(reason) It’s still in a temporary folder.")
+                warning
                 let buttons = HStack {
                     saveAgain
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
@@ -256,9 +249,9 @@ struct MessageView: View {
                 // Below each other, the second one would be out of sight in a small window.
                 ViewThatFits(in: .horizontal) { buttons; buttons.controlSize(.small) }
             }
-        case .videoOnEmulator(let reason):
+        case .videoOnEmulator:
             VStack(alignment: .leading, spacing: 8) {
-                warning("The video is still on the emulator. It’s lost when that stops, or when you quit Tug. Tug couldn’t copy it: \(reason)")
+                warning
                 saveAgain
             }
         }
@@ -270,11 +263,23 @@ struct MessageView: View {
             .disabled(device.map { emulators.video(of: $0) != nil } ?? true)
     }
 
-    private func warning(_ words: String) -> some View {
-        Label(words, systemImage: "exclamationmark.triangle.fill")
+    private var warning: some View {
+        Label(message.words, systemImage: "exclamationmark.triangle.fill")
             .foregroundStyle(.red)
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+extension EmulatorStore.Message {
+    var words: String {
+        switch self {
+        case .text(let words): words
+        case .noAccess: "Tug can’t save in your Documents folder. You can allow it in System Settings > Privacy & Security > Files and Folders."
+        case .videoElsewhere(_, let reason): "Tug couldn’t move the video to Documents/Tug: \(reason) It’s still in a temporary folder."
+        case .videoOnEmulator(let reason):
+            "The video is still on the emulator. It’s lost when that stops, or when you quit Tug. Tug couldn’t copy it: \(reason)"
+        }
     }
 }
 

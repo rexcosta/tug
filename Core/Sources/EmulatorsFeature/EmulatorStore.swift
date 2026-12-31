@@ -241,6 +241,14 @@ public final class EmulatorStore {
         return unsaved.first { $0.device == id }?.message
     }
 
+    /// It starts or stops, or its video is being saved. It can do nothing else meanwhile.
+    func isBusy(_ id: Device.ID) -> Bool {
+        switch state(of: id) {
+        case .starting, .stopping: true
+        case .off, .running: video(of: id) == .saving
+        }
+    }
+
     private func device(_ id: Device.ID) -> Device? { platforms[id.platform]?.devices?.first { $0.id == id } }
 
     /// Ends when the tools are done, which can take half a minute.
