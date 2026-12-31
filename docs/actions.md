@@ -94,7 +94,7 @@ Review PR #1831 "Fix the login screen" by alice: https://github.com/your-org/app
 | Kind | Where to run it |
 | --- | --- |
 | Repository | In the [GitHub window](repositories.md#the-github-window), right-click a repository and choose **Run Action**, or use **Actions > Run on This Repository**. |
-| Branch | In the GitHub window, right-click a PR and choose **Run Action**, click **Run Action** in its details, or use **Actions > Run on This PR**. |
+| Branch | Right-click a PR in the GitHub window or on the [dashboard](dashboard.md#waiting-for-my-review), and choose **Run Action**. In the GitHub window, you can also click **Run Action** in the details of the PR, or use **Actions > Run on This PR**. |
 | Comment | In the GitHub window, right-click a comment in the details of a PR, or click its **…** button, and choose **Run Action**. |
 | News | Right-click an item in the [News window](news.md) and choose **Run Action**. |
 | Jira | Right-click a mention or a work item in the [Jira window](jira.md) and choose **Run Action**, or click **Run Action** on the right. |

@@ -2,7 +2,7 @@ import Shared
 import SwiftUI
 
 extension View {
-    /// The message for a PR or a repository that a reminder asked for, and that `github` doesn't have.
+    /// The message for a PR or a repository that a reminder or a widget asked for, and that `github` doesn't have.
     func notFoundAlert(_ github: GitHubStore) -> some View {
         modifier(NotFoundAlert(github: github))
     }

@@ -48,7 +48,7 @@ If Tug crashes while it records an Android emulator, the video stays on that emu
 ## What Tug sends
 
 - Except for news sources on GitHub, such as the releases of a repository, Tug talks to GitHub only through `gh`, with your login.
-- It reads the accounts, repositories, PRs and comments that it shows.
+- It reads the accounts, repositories, PRs and comments that it shows, in the GitHub window and on the [dashboard](dashboard.md#refresh).
 - It writes one thing to GitHub: the comment of a [ping](ping-reviewers.md), after you confirm it.
 - It reads your news from the websites of your sources, without a login or cookies. When you add a source, it also reads the page that you paste. These websites see the name and version of Tug and, like any website you visit, the internet address of your Mac.
 - It reads your Firebase projects, their apps and the crashes of an app through `firebase`, with its login. It changes nothing in Firebase, except that `firebase` turns on Google's Crashlytics API in a project when it is off. Tug [asks you before](firebase.md#the-firebase-window).

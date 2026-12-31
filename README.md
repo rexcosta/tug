@@ -28,7 +28,7 @@ Also see [keyboard shortcuts and menus](docs/keyboard-shortcuts.md) and [your da
 ## Requirements
 
 - macOS 14 or later
-- The GitHub CLI (`gh`), for the GitHub window only: see [Setup](docs/setup.md#what-you-need)
+- The GitHub CLI (`gh`), only for the GitHub window and its widgets: see [Setup](docs/setup.md#what-you-need)
 - Claude Code, for actions only: see [Actions](docs/actions.md#what-you-need)
 - The Firebase CLI (`firebase`), for the Firebase window only: see [Firebase](docs/firebase.md#what-you-need)
 - The Atlassian CLI (`acli`), for the Jira window only: see [Jira](docs/jira.md#what-you-need)

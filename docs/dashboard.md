@@ -9,6 +9,25 @@ The dashboard is Tug's main window. It has a card for each of its widgets. A wid
 - **If a widget needs something first,** it says what, with a button that takes you there. When a tool is missing or isn't logged in, the button is **Configure…**, and the window that it opens shows the steps. The widget looks for the tool again when you come back to the dashboard.
 - **If a widget can't read its data,** it says why. What it read before stays. If it has read nothing yet, it has **Try Again**.
 
+## Waiting for My Review
+
+The open [PRs](pull-requests.md) in all of GitHub that wait for your review, or for a review by one of your teams. Drafts are left out. Each row shows the title, the repository with the number, the author, and how long the PR has waited, such as "tug #29 · anna · 3 days ago". The PR that has waited longest comes first.
+
+The time counts from the newest request to you. If nobody asked you yourself, it counts from the newest request to a team.
+
+- Click a PR to see it in the GitHub window. That window has only [your account, your organizations and the accounts you added](accounts.md#choose-an-account). A PR from anywhere else, such as an open source project, opens in your browser.
+- Right-click a PR to **Open in Browser**, choose **Remind Me**, or **Run Action** on its branch.
+
+It needs `gh` and its login: see [Setup](setup.md#what-you-need).
+
+## My Pull Requests
+
+Your own open PRs in all of GitHub. Each row shows the title, the repository with the number, and one status, which says what the PR needs or what it waits for. It is the first of these that is true: **Draft**, **Has conflicts**, **Checks failed**, **Changes requested**, **Ready to merge**, **Checks running**, **Review required**, **Approved**. When none is true, there is no status.
+
+The PRs that need you come first: those with conflicts, failed checks or requested changes, and those that are ready to merge. Then come the PRs that wait for others, and then the drafts. In each of these groups, the newest PR comes first.
+
+A click and a right-click do the same as in [Waiting for My Review](#waiting-for-my-review), and it needs `gh` too.
+
 ## Today's Reminders
 
 First come the [reminders](reminders.md) that went off and that you haven't read, from any day, the newest first. They have an orange alarm clock. Below them are those that are still to come today, the soonest first. Each row shows what the reminder is about, and its time.
@@ -42,6 +61,7 @@ It needs Android Studio or Xcode. One of them is enough: see [What you need](emu
 
 To refresh all widgets, click **Refresh** in the toolbar, or press ⌘R while the dashboard is in front. They also refresh by themselves:
 
+- **Waiting for My Review** and **My Pull Requests** read GitHub every 5 minutes while you can see the dashboard. The first one has 50 PRs at most, the oldest, and the other one your 20 newest.
 - **Today's Reminders** follows your reminders at once.
 - **Unread News** follows your news, which Tug reads [every 30 minutes](news.md#refresh), also while you can't see the dashboard.
 - **Devices** looks every minute which devices run, while you can see the dashboard. For Android, this starts the [server of `adb`](emulators.md#refresh).

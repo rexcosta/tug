@@ -49,7 +49,7 @@ public final class GitHubStore {
         }
     }
     var selectedPRID: PullRequest.ID?
-    /// What a reminder was about, if GitHub no longer lists it as open.
+    /// What a reminder or a row of a widget was about, if GitHub no longer lists it as open.
     var notFound: ReminderSubject?
 
     private var snapshots: [String: Snapshot] = [:]
@@ -62,7 +62,7 @@ public final class GitHubStore {
     private var refreshTask: Task<Void, Never>?
     private var loginTask: Task<Void, Never>?
     private var loginAttempt = 0
-    /// What a reminder is about, until the data shows whether it is still open.
+    /// What a reminder or a row of a widget is about, until the data shows whether it is still open.
     private var target: ReminderSubject?
 
     /// For the widgets of the dashboard.
@@ -273,8 +273,7 @@ public final class GitHubStore {
 
     // MARK: Selection
 
-    /// Goes to what a reminder is about. If the data does not have it, GitHub is asked again
-    /// before `notFound` says so.
+    /// Goes to what a reminder or a row of a widget is about. If the data does not have it, GitHub is asked again before `notFound` says so.
     public func show(_ subject: ReminderSubject) {
         notFound = nil
         target = subject
