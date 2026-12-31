@@ -317,7 +317,10 @@ public final class DataFolder {
             }
         }
         try await oldNotes.move(to: folder)
-        let storage = FolderStorage(folder, try await FolderStorage.Contents(of: folder)) {
+        let places = FolderStorage.Places(
+            largeFiles: place.appending(path: "Large Files", directoryHint: .isDirectory), history: keepsHistory ? history(of: id) : nil
+        )
+        let storage = FolderStorage(folder, try await FolderStorage.Contents(of: folder), places) {
             // Something else can be in its place.
             guard try await onDisk({ try Marker.id(in: data) }) == id else { throw VersionedFolder.Problem.notFound }
             return try await VersionedFolder.open(data, settings: settings)

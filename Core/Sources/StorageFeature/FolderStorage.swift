@@ -27,6 +27,13 @@ public final class FolderStorage: Storage {
     }
 
     @ObservationIgnored private var folder: VersionedFolder
+    /// Of the files that are not in the folder.
+    struct Places: Sendable {
+        var largeFiles: URL
+        /// Nil: there are no older versions.
+        var history: URL?
+    }
+    @ObservationIgnored let places: Places
     /// Opens the folder once more. Fails when another one is in its place.
     @ObservationIgnored private let reopen: @MainActor () async throws -> VersionedFolder
     /// Whether the folder was gone, such as with its disk. An open one doesn't work again when it is back.
@@ -41,8 +48,8 @@ public final class FolderStorage: Storage {
     @ObservationIgnored private var saving: Task<Void, Never>?
     @ObservationIgnored private var retry: Task<Void, Never>?
 
-    init(_ folder: VersionedFolder, _ contents: Contents, reopen: @escaping @MainActor () async throws -> VersionedFolder) {
-        (self.folder, self.contents, self.reopen) = (folder, contents, reopen)
+    init(_ folder: VersionedFolder, _ contents: Contents, _ places: Places, reopen: @escaping @MainActor () async throws -> VersionedFolder) {
+        (self.folder, self.contents, self.places, self.reopen) = (folder, contents, places, reopen)
     }
 
     // MARK: Storage
@@ -173,6 +180,24 @@ public final class FolderStorage: Storage {
         defer { clock.cancel() }
         for await isDone in ends { return isDone }
         return false
+    }
+
+    // MARK: Older versions
+
+    /// The newest first, and that one has what is there now.
+    func versions() async throws(VersionsProblem) -> [VersionedFolder.Version] {
+        await settle()
+        do {
+            try await findAgain()
+            await folder.makeVersion()
+            if let problem = await folder.historyProblem { throw VersionedFolder.Problem.history(problem) }
+            return try await folder.versions()
+        } catch VersionedFolder.Problem.history(let problem) { throw .history(problem) } catch { throw .other(reason(error)) }
+    }
+
+    enum VersionsProblem: Error {
+        case history(VersionedFolder.HistoryProblem)
+        case other(String)
     }
 
     /// Nil when it worked. Otherwise the reason.

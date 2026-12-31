@@ -5,7 +5,7 @@ import VersionedFolder
 enum VersionTitle {
     private static let parts = [
         ("Notes", ["Notes/"]), ("Reminders", ["reminders.json"]), ("Actions", ["actions.json"]), ("Firebase", ["firebase.json"]),
-        ("GitHub", ["github.json"]), ("Jira", ["jira.json"]), ("News", ["news.json", "news-read.json"]),
+        ("GitHub", ["github.json"]), ("Jira", ["jira.json"]), ("News", ["news.json", "news-read.json"]), ("Settings", ["tug.json"]),
     ]
 
     static func text(_ cause: VersionedFolder.Cause, _ changes: [VersionedFolder.Change], timeZone: TimeZone = .current) -> String {
