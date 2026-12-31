@@ -59,6 +59,22 @@ public struct DataSettings: View {
                 LabeledContent("Large Files", value: fileSize(older.largeFilesSize))
             }
             Section {
+                @Bindable var storage = older.storage
+                Picker("For attachments over", selection: $storage.largeFiles.over) {
+                    ForEach(LargeFileRule.limits, id: \.self) { Text(fileSize($0)).tag($0) }
+                }
+                Picker("Tug does this", selection: $storage.largeFiles.choice) {
+                    Text("Ask each time").tag(LargeFileRule.Choice.ask)
+                    Text("Keep in Large Files").tag(LargeFileRule.Choice.apart)
+                    Text("Keep in git").tag(LargeFileRule.Choice.versions)
+                }
+            } header: {
+                Text("Large Attachments")
+            } footer: {
+                Text("This counts for files that you attach from now on. In Large Files, a file has no older versions. In git, it takes its size a second time, and again with each change. Files over \(fileSize(LargeFileRule.most)) are always in Large Files.")
+                    .foregroundStyle(.secondary)
+            }
+            Section {
                 if let problem = older.problem {
                     Text(problem).foregroundStyle(.secondary)
                 } else {

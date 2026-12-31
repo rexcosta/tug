@@ -36,7 +36,14 @@ import Shared
         return Set(all.map { String($0.dropFirst(start.count).prefix { $0 != "/" }) }).sorted()
     }
 
-    public func copy(_ file: URL, to path: String) async throws -> Int64 {
+    /// Where the files go. Nil: the person cancelled.
+    public var placeForFiles: ([URL]) async -> FilePlace? = { _ in .bySize(over: 10_000_000) }
+    /// The place that each copied file got, by path.
+    public private(set) var copiedAs: [String: FilePlace] = [:]
+    public func place(for files: [URL]) async -> FilePlace? { await placeForFiles(files) }
+
+    public func copy(_ file: URL, to path: String, as place: FilePlace) async throws -> Int64 {
+        copiedAs[path] = place
         await whileCopying()
         let copy = url(of: path)
         try FileManager.default.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -48,4 +55,9 @@ import Shared
     }
 
     public func url(of path: String) -> URL { folder.appending(path: path, directoryHint: .notDirectory) }
+}
+
+extension Storage {
+    /// Most tests don't care where a file goes.
+    public func copy(_ file: URL, to path: String) async throws -> Int64 { try await copy(file, to: path, as: .bySize(over: 10_000_000)) }
 }

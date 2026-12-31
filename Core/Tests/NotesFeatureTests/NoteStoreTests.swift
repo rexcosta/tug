@@ -55,6 +55,54 @@ private final class Shown { var times = 0 }
         #expect(try saved(note.id)?.text == "Item 7\nhttps://example.com/7")
     }
 
+    // MARK: The question about large files
+
+    private func source(_ name: String) throws -> URL {
+        let file = try temporaryFolder().appending(path: name)
+        try write("x", to: file)
+        return file
+    }
+
+    @Test func oneAnswerCountsForAllFiles() async throws {
+        let store = makeStore(), note = store.add(text: "Note")
+        var asked: [[String]] = []
+        storage.placeForFiles = { asked.append($0.map(\.lastPathComponent)); return .versions }
+        #expect(await store.addAttachments([try source("a.mov"), try source("b.mov")], to: note.id).isEmpty)
+        #expect(asked == [["a.mov", "b.mov"]] && storage.copiedAs.count == 2 && storage.copiedAs.values.allSatisfy { $0 == .versions })
+    }
+
+    @Test func cancelAddsNothing() async throws {
+        let store = makeStore(), note = store.add()
+        storage.placeForFiles = { _ in nil }
+        #expect(await store.addAttachments([try source("a.mov")], to: note.id).isEmpty)
+        #expect(store.note(note.id)?.attachments.isEmpty == true && store.copying.isEmpty && store.copyFailures.isEmpty && storage.copiedAs.isEmpty)
+        // The person went to another note while Tug asked.
+        storage.placeForFiles = { _ in
+            store.add(text: "Other")
+            return nil
+        }
+        await store.addAttachments([try source("a.mov")], to: note.id)
+        #expect(store.note(note.id) == nil && storage.files.count == 1)
+    }
+
+    /// Tug quits while it asks.
+    @Test func anAnswerThatNeverComesLeavesNoNote() async throws {
+        let store = makeStore(), note = store.add(), gate = Gate()
+        storage.placeForFiles = { _ in
+            await gate.pass()
+            return nil
+        }
+        let file = try source("a.mov")
+        let adding = Task { await store.addAttachments([file], to: note.id) }
+        await gate.waitForArrival()
+        #expect(store.copying[note.id] == 1)
+        store.leave()
+        #expect(storage.files.isEmpty && !store.hasUnsaved)
+        await gate.open()
+        _ = await adding.value
+        #expect(store.notes.isEmpty)
+    }
+
     /// From an older version of the data.
     @Test func aNoteThatIsBackShowsAtOnce() throws {
         let shown = Shown()

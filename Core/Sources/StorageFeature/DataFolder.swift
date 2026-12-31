@@ -557,12 +557,17 @@ struct Marker: Codable {
     var format = Self.format
     /// Ties the folder to its older versions, which will be somewhere else.
     var id = UUID()
+    /// See `LargeFileRule`. Text and not a choice: this Tug must open the folder also when a later one knows more of them.
+    var largeOver: Int64?
+    var largeFiles: String?
 
-    func write(to folder: VersionedFolder) async throws {
+    func encoded() throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try await folder.write(encoder.encode(self), to: Self.path)
+        return try encoder.encode(self)
     }
+
+    func write(to folder: VersionedFolder) async throws { try await folder.write(encoded(), to: Self.path) }
 
     /// The ID of a folder that isn't open yet. Nil when it has no mark. Throws when it is one of a later Tug.
     static func id(in data: URL) throws -> UUID? {

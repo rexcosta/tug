@@ -49,7 +49,7 @@ struct FolderScreen: Equatable {
         case (.notFound, _):
             (title, buttons) = ("Tug Can’t Find Your Data", ifAsking((canPutBack ? [.putBack] : []) + [.choose, .tryAgain]))
             text = "It isn’t in \(name(place)). The folder was moved or deleted, or its disk isn’t connected."
-                + (canPutBack ? "\n\nTug can put back the newest version that it kept. Attachments over 10 MB are only there again when you put “Large Files” back yourself, such as from the Trash." : "")
+                + (canPutBack ? "\n\nTug can put back the newest version that it kept. Attachments in “Large Files” are only there again when you put that folder back yourself, such as from the Trash." : "")
         case (.noAccess, _):
             (title, buttons) = ("Tug Can’t Use Your Folder", ifAsking([.openSettings, .choose, .tryAgain]))
             text = "macOS doesn’t let Tug use \(name(place))."
@@ -74,7 +74,7 @@ struct FolderScreen: Equatable {
         case (nil, .startsEmpty(let url, let canPutBack)):
             (title, buttons) = ("Start Without Your Data?", [.choose, .startEmpty(url)] + (canPutBack ? [.putBackIn(url)] : []))
             text = "Tug can’t use the data that it had. In \(name(url)), it starts empty. Your data stays where it is."
-                + (canPutBack ? "\n\nWhen that data is lost, such as with its disk, Tug can put the newest version that it kept in this folder. Attachments over 10 MB aren’t in there." : "")
+                + (canPutBack ? "\n\nWhen that data is lost, such as with its disk, Tug can put the newest version that it kept in this folder. Attachments in “Large Files” aren’t in there." : "")
         case (nil, .incomplete(let url)):
             (title, buttons) = ("Your Data May Not Be Complete", (canPutBack ? [.putBack] : []) + [.choose, .useAsItIs])
             text = "In \(name(url)), Tug’s file “tug.json” is missing. Someone may have deleted more."
