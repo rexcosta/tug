@@ -3,7 +3,7 @@ import Foundation
 /// What the windows say while Tug's folder isn't open, and what the person can do about it.
 struct FolderScreen: Equatable {
     enum Button: Hashable {
-        case choose, useUsual, useData(URL), startEmpty(URL), putBack, openSettings, tryAgain
+        case choose, useUsual, useData(URL), startEmpty(URL), useAsItIs, putBack, openSettings, tryAgain
 
         var title: String {
             switch self {
@@ -11,6 +11,7 @@ struct FolderScreen: Equatable {
             case .useUsual: "Use This Folder"
             case .useData: "Use This Data"
             case .startEmpty: "Start Empty"
+            case .useAsItIs: "Use It As It Is"
             case .putBack: "Put It Back"
             case .openSettings: "Open System Settings"
             case .tryAgain: "Try Again"
@@ -28,12 +29,12 @@ struct FolderScreen: Equatable {
     @MainActor init?(of folder: DataFolder) {
         self.init(
             folder.problem, folder.question, usual: folder.usual, home: folder.home, at: folder.tried?.place ?? folder.place ?? folder.home,
-            canPutBack: folder.canPutBack
+            isNew: folder.tried != nil, canPutBack: folder.canPutBack
         )
     }
 
-    /// `place`: the folder that couldn't be opened.
-    init?(_ problem: DataFolder.Problem?, _ question: DataFolder.Question?, usual: URL?, home: URL, at place: URL, canPutBack: Bool = false) {
+    /// `place`: the folder that couldn't be opened. `isNew`: the person has just chosen it.
+    init?(_ problem: DataFolder.Problem?, _ question: DataFolder.Question?, usual: URL?, home: URL, at place: URL, isNew: Bool = false, canPutBack: Bool = false) {
         func name(_ url: URL) -> String { (url.path as NSString).abbreviatingWithTildeInPath }
         // With `-dataFolder`, the folder is the one from the launch.
         func ifAsking(_ buttons: [Button]) -> [Button] { usual == nil ? buttons.filter { $0 != .choose } : buttons }
@@ -54,7 +55,9 @@ struct FolderScreen: Equatable {
             text = "macOS doesn’t let Tug use \(name(place))."
         case (.failed(let reason), _):
             (title, buttons) = ("Can’t Open Your Data", ifAsking([.choose, .tryAgain]))
-            text = "\(reason)\nTug keeps your data in \(name(place))."
+            text = isNew
+                ? "\(reason)\nTug tried to use \(name(place)). The data that Tug had stays where it was."
+                : "\(reason)\nTug keeps your data in \(name(place))."
         case (nil, .place):
             (title, symbol, buttons) = ("Where Tug Keeps Your Data", "folder", [.choose, .useUsual])
             text = """
@@ -71,6 +74,10 @@ struct FolderScreen: Equatable {
         case (nil, .startsEmpty(let url)):
             (title, buttons) = ("Start Without Your Data?", [.choose, .startEmpty(url)])
             text = "Tug can’t use the data that it had. In \(name(url)), it starts empty. Your data stays where it is."
+        case (nil, .incomplete(let url)):
+            (title, buttons) = ("Your Data May Not Be Complete", (canPutBack ? [.putBack] : []) + [.choose, .useAsItIs])
+            text = "In \(name(url)), Tug’s file “tug.json” is missing. Someone may have deleted more."
+                + (canPutBack ? " Tug can put back the newest version that it kept. What is there now stays in a folder next to it." : "")
         case (nil, .taken(let url)):
             (title, buttons) = ("Tug Can’t Use This Folder", [.choose])
             text = "\(name(url)) has a folder named “Data” or “Large Files” that isn’t Tug’s."

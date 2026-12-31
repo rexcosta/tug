@@ -94,6 +94,7 @@ import TestSupport
         let git = Process(), output = Pipe()
         (git.executableURL, git.arguments) = (URL(filePath: "/usr/bin/git"), arguments)
         (git.currentDirectoryURL, git.standardOutput) = (place.file("Data"), output)
+        git.environment = ["GIT_DIR": place.history.appending(path: "\(place.id ?? "").git").path, "GIT_WORK_TREE": place.file("Data").path]
         try git.run()
         let data = try output.fileHandleForReading.readToEnd() ?? Data()
         git.waitUntilExit()

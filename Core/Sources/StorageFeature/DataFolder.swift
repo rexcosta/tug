@@ -26,6 +26,8 @@ public final class DataFolder {
         /// Tug can't use the data that it knows, and there is none in this folder.
         case startsEmpty(URL)
         case taken(URL)
+        /// The folder that Tug knows has files, but no `tug.json`. Someone can have emptied it, and Tug saved a file after that.
+        case incomplete(URL)
     }
 
     /// The place that Tug remembers, and the ID of the folder there.
@@ -143,23 +145,28 @@ public final class DataFolder {
             return nil
         } catch {
             (problem, question) = (Problem(error), nil)
-            if problem == .notFound, tried == nil, let known = remembered {
-                let history = history(of: known.id)
-                canPutBack = await (try? onDisk { [keepsHistory] in
-                    keepsHistory && FolderMove.isFolder(history) && FolderMove.isFolder(known.place.deletingLastPathComponent())
-                }) ?? false
-            }
+            if problem == .notFound, tried == nil, let known = remembered { canPutBack = await hasVersions(for: known) }
             return nil
         }
     }
 
-    /// Makes the folder anew from its newest version, when it is gone. The large files aren't in there.
+    private func hasVersions(for known: Remembered) async -> Bool {
+        let history = history(of: known.id)
+        return await (try? onDisk { [keepsHistory] in
+            keepsHistory && FolderMove.isFolder(history) && FolderMove.isFolder(known.place.deletingLastPathComponent())
+        }) ?? false
+    }
+
+    /// Opens the folder that Tug knows, also without its `tug.json`.
+    public func useAsItIs() async -> FolderStorage? { await opening(nil) { try await openKnown(isSure: true) } }
+
+    /// Makes the folder anew from its newest version, when it is gone or has no `tug.json`. The large files aren't in there.
     public func putBack() async -> FolderStorage? {
         guard let known = remembered else { return nil }
         return await opening(nil) {
             let data = known.place.appending(path: "Data", directoryHint: .isDirectory)
             // It can be there again by now.
-            if try await onDisk({ try FolderMove.names(in: data).isEmpty }) { try await putBack(known, to: data) }
+            if try await onDisk({ try Marker.id(in: data) }) == nil { try await putBack(known, to: data) }
             return try await openKnown()
         }
     }
@@ -176,7 +183,8 @@ public final class DataFolder {
                 var isBack = false
                 for version in try await folder.versions() where !isBack {
                     try await folder.goBack(to: version)
-                    isBack = try await onDisk { try Marker.id(in: new) } == known.id
+                    // A damaged mark can be why someone wants an older version.
+                    do { isBack = try await onDisk { try Marker.id(in: new) } == known.id } catch Problem.failed {}
                 }
                 await folder.close()
                 guard isBack else { throw Problem.failed("The older versions have no data of Tug.") }
@@ -185,7 +193,11 @@ public final class DataFolder {
                 throw error
             }
             try await onDisk {
-                try FolderMove.removeEmpty(data)
+                if try FolderMove.names(in: data).isEmpty { try FolderMove.removeEmpty(data) } else {
+                    let style = Date.ISO8601FormatStyle(dateTimeSeparator: .space, timeSeparator: .omitted, timeZone: .current)
+                    let time = Date.now.formatted(style.year().month().day().time(includingFractionalSeconds: false))
+                    try FileManager.default.moveItem(at: data, to: known.place.appending(path: "Data (replaced \(time))"))
+                }
                 try FileManager.default.moveItem(at: new, to: data)
             }
         } catch {
@@ -194,12 +206,18 @@ public final class DataFolder {
         }
     }
 
-    private func openKnown() async throws -> FolderStorage? {
+    private func openKnown(isSure: Bool = false) async throws -> FolderStorage? {
         try checkForOtherTug()
         guard let known = remembered else { return try await enter(home, id: nil, makesIt: true) }
         // An empty one is no better than none: the features would start without their data, and save over it when it comes back.
         let data = known.place.appending(path: "Data", directoryHint: .isDirectory)
         guard try await onDisk({ try !FolderMove.names(in: data).isEmpty }) else { throw Problem.notFound }
+        let mark = try await onDisk { try Marker.id(in: data) }
+        guard isSure || mark != nil else {
+            question = .incomplete(known.place)
+            canPutBack = await hasVersions(for: known)
+            return nil
+        }
         return try await enter(known.place, id: known.id, makesIt: false)
     }
 

@@ -49,6 +49,42 @@ import TestSupport
         }
     }
 
+    /// Someone emptied the folder while Tug was open, and Tug saved one more file. Without a word, the notes would be gone.
+    @Test func aFolderThatWasEmptiedIsNotTakenForTheWhole() async throws {
+        do {
+            let storage = try #require(await place.choosing().use())
+            storage.write(Data("text".utf8), to: "\(note)/note.json")
+            _ = await storage.finish()
+            await storage.makeLastVersion(within: patience)
+            for name in contents(of: place.file("Data")) where name != ".git" { try FileManager.default.removeItem(at: place.file("Data/\(name)")) }
+            storage.write(Data("[]".utf8), to: "news-read.json")
+            #expect(await storage.finish() == nil)
+            await storage.makeLastVersion(within: patience)
+        }
+        let folder = place.choosing()
+        #expect(await folder.open() == nil)
+        #expect(folder.question == .incomplete(place.url) && FolderScreen(of: folder)?.buttons.contains(.putBack) == true)
+        #expect(await folder.putBack()?.read("\(note)/note.json") == Data("text".utf8))
+        // What was there stays too.
+        let other = try #require(contents(of: place.url).first { $0.hasPrefix("Data (replaced ") })
+        #expect(place.text("\(other)/news-read.json") == "[]" && folder.question == nil)
+    }
+
+    @Test func aVersionWithADamagedMarkIsSkipped() async throws {
+        do {
+            let storage = try #require(await place.choosing().use())
+            storage.write(Data("text".utf8), to: "\(note)/note.json")
+            _ = await storage.finish()
+            await storage.makeLastVersion(within: patience)
+            try write("{", to: place.file("Data/tug.json"))
+            await storage.makeLastVersion(within: patience)
+        }
+        try FileManager.default.removeItem(at: place.file("Data"))
+        let folder = place.choosing()
+        #expect(await folder.open() == nil)
+        #expect(await folder.putBack()?.read("\(note)/note.json") != nil)
+    }
+
     /// One with only a part would look as if the rest were deleted.
     @Test func whatCanNotBePutBackLeavesNoFolder() async throws {
         try await makeAndDelete()

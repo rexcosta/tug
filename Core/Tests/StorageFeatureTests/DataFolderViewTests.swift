@@ -75,6 +75,7 @@ import TestSupport
         (nil, .hasData(folder, changed: day, oldStays: false), "This Folder Has Data of Tug", "It was last changed on", [.choose, .useData(folder)]),
         (nil, .hasData(folder, changed: day, oldStays: true), "This Folder Has Data of Tug", "until now stays in", [.choose, .useData(folder)]),
         (nil, .startsEmpty(folder), "Start Without Your Data?", "In /Volumes/Stick/Tug, it starts empty.", [.choose, .startEmpty(folder)]),
+        (nil, .incomplete(folder), "Your Data May Not Be Complete", "tug.json", [.choose, .useAsItIs]),
         (nil, .taken(folder), "Tug Can’t Use This Folder", "/Volumes/Stick/Tug has a folder named", [.choose]),
         (.noAccess, nil, "Tug Can’t Use Your Folder", "macOS doesn’t let Tug use", [.openSettings, .choose, .tryAgain]),
         (.notFound, nil, "Tug Can’t Find Your Data", "isn’t connected", [.choose, .tryAgain]),

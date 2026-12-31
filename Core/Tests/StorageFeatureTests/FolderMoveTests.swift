@@ -160,6 +160,26 @@ import VersionedFolder
         #expect(contents(of: place.home).isEmpty && isWhole(place.url))
     }
 
+    /// The new folder was deleted after a Trash that failed. Then the original is the last one.
+    @Test func theOriginalStaysWhenTheNewPlaceLacksIt() async throws {
+        try makeOldData()
+        place.trashProblem.withLock { $0 = .fileWriteNoPermission }
+        do { #expect(await place.choosing().use() != nil) }
+        place.trashProblem.withLock { $0 = nil }
+        try FileManager.default.removeItem(at: place.file("Large Files"))
+        do { #expect(await place.choosing().open() != nil) }
+        #expect(isWhole(place.home("")))
+    }
+
+    @Test func afterAFailedMoveTheScreenSaysWhereTheDataIs() async throws {
+        try makeOldData()
+        place.beforeEachStep = { throw CocoaError(.fileWriteOutOfSpace) }
+        let folder = place.choosing()
+        #expect(await folder.use() == nil)
+        let text = try #require(FolderScreen(of: folder)?.text)
+        #expect(!text.contains("keeps your data in") && text.contains("The data that Tug had stays where it was."))
+    }
+
     @Test func aLinkToTheOldPlaceIsNoNewPlace() async throws {
         try makeOldData()
         try FileManager.default.createDirectory(at: place.url, withIntermediateDirectories: true)
@@ -285,7 +305,10 @@ import VersionedFolder
         let id = try #require(place.id)
         await until { place.text("Data/a.json") == "1" }
         try FileManager.default.removeItem(at: place.file("Data/tug.json"))
-        do { #expect(await place.choosing().open() != nil) }
+        let folder = place.choosing()
+        #expect(await folder.open() == nil)
+        #expect(folder.question == .incomplete(place.url) && !folder.canPutBack && place.id == nil)
+        do { #expect(await folder.useAsItIs()?.read("a.json") != nil) }
         #expect(place.id == id)
     }
 

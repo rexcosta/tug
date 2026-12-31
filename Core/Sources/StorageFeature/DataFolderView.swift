@@ -61,6 +61,7 @@ public struct DataFolderView: View {
             if let chosen = chooseFolder() { take { await $0.use(chosen) } }
         case .useUsual: take { await $0.use() }
         case .useData(let place), .startEmpty(let place): take { await $0.use(place, isSure: true) }
+        case .useAsItIs: take { await $0.useAsItIs() }
         case .putBack: take { await $0.putBack() }
         case .openSettings: openURL(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders")!)
         case .tryAgain: take { await $0.tryAgain() }

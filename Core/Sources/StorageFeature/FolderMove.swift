@@ -95,6 +95,8 @@ struct FolderMove: Sendable {
         guard now.allSatisfy({ state[$0.key] == $0.value }) else { return }
         for name in Self.names.reversed() where now[name] != nil {
             let item = old.appending(path: name)
+            // It can be the last one, when someone deleted the new one since.
+            guard try Self.isThere(new.appending(path: name)) else { return }
             // Never the folder that the new place leads to.
             if try !Self.isLink(item), try Self.isSame(item, new.appending(path: name)) { return }
             try trash(item)
