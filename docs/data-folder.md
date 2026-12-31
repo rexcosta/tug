@@ -15,16 +15,36 @@ If you used an older Tug, your data moves there from `~/Library/Application Supp
 
 When the folder already has data of Tug, Tug says when it was last changed, and asks before it uses it.
 
-So far, Tug has no command to move the folder later. To do it yourself, quit Tug and move the folder. At the next start, click **Choose Another Folder…** and choose it.
+### Change the folder later
+
+1. Choose **Tug > Settings…**, click **Data**, and then **Change…**.
+2. Choose a folder. Tug asks first:
+   - If the folder has no data of Tug, Tug moves yours there.
+   - If it has data of Tug, Tug uses that data from then on, and yours stays where it is.
+
+Tug then quits, and opens again by itself. When it moves your data, it copies it, compares the copy with the original, and only then puts the original in the Trash. Other files in the old folder stay, such as your screenshots. The older versions stay on this Mac, and go on. If something goes wrong, Tug opens with your data in its old place, and says why. If the original can't go to the Trash, such as on some disks in a network, Tug says so. You can delete it yourself then.
 
 ## What is in it
 
 - `Data`: your data. [Your data](your-data.md#what-tug-keeps-on-your-mac) lists the files.
-- `Large Files`: the attachments over 10 MB. A small text file in the note says which one belongs to it. They have no older versions.
+- `Large Files`: [large attachments](#large-attachments). A small text file in the note says which one belongs to it. They have no older versions.
 
 The screenshots and videos of [Emulators](emulators.md#captures) are always in `~/Documents/Tug`, so they can be next to these two.
 
 You can read the files with any app, but change them only while Tug is closed.
+
+## Large attachments
+
+When you attach a file over 10 MB, Tug asks where to keep it:
+
+- **Keep in Large Files:** The file takes up its size once. If you change it, there is no older version of it.
+- **Keep in Git:** Tug keeps its older versions too. That takes its size a second time, and again with each change.
+
+In both cases, the file comes back with its note when you go back to an older version. For several files, Tug asks once. Tick **Don't ask again** to use your answer from then on.
+
+In **Settings > Data**, you choose which size counts as large, and whether Tug asks. This counts for files that you attach from then on. The choice is in the data folder, so it comes along to another Mac.
+
+Files over 100 MB always go to `Large Files`. So do large files when your Mac has no git.
 
 ## Older versions
 
@@ -81,15 +101,15 @@ Tug doesn't start without your data, because it could save over it later. The wi
 
 | What Tug says | What you can do |
 | --- | --- |
-| **Tug Can't Find Your Data** | Connect the disk, or put the folder back where it was, and click **Try Again**. If you moved it, click **Choose Another Folder…**. If it is gone, click **Put It Back**: Tug makes it anew from the newest version. Attachments over 10 MB aren't in the versions. If `Large Files` is in the Trash, put it back yourself. |
+| **Tug Can't Find Your Data** | Connect the disk, or put the folder back where it was, and click **Try Again**. If you moved it, click **Choose Another Folder…**. If it is gone, click **Put It Back**: Tug makes it anew from the newest version. Attachments in `Large Files` aren't in the versions. If `Large Files` is in the Trash, put it back yourself. |
 | **Tug Can't Use Your Folder** | Click **Open System Settings**, allow the folder for Tug, and click **Try Again**. |
 | **Another Tug Is Open** | Quit the other one, and click **Try Again**. |
 | **Your Data May Not Be Complete** | Tug's file `tug.json` is missing, so someone may have deleted more. **Put It Back** brings the newest version back, and keeps what is there now in a folder named `Data (replaced …)`. If nothing is missing, click **Use It As It Is**. |
 | **Your Data Needs a Newer Tug** | A newer Tug changed the data. Install that one, or choose another folder. |
 | **Tug Can't Use This Folder** | It has a folder named `Data` or `Large Files` that isn't Tug's. Choose another one. |
-| **Start Without Your Data?** | Tug can't use your data now, and the folder that you chose has none. **Start Empty** begins anew there. Your data stays where it is. |
+| **Start Without Your Data?** | Tug can't use your data now, and the folder that you chose has none. **Start Empty** begins anew there. Your data stays where it is. If it is lost, **Put It Back** puts its newest version there. |
 | **Can't Open Your Data** | Tug says the reason. If you can, do something about it, and click **Try Again**. |
 
-If a disk with your data is broken or lost, the older versions of your notes and other files are still on this Mac, in `~/Library/Application Support/Tug/History`. So far, only git can get them out of there. **Start Empty** doesn't delete them.
+If a disk with your data is broken or lost, the older versions of your notes and other files are still on this Mac, in `~/Library/Application Support/Tug/History`. To use them, click **Choose Another Folder…**, choose an empty folder, and click **Put It Back**: Tug puts the newest version there. **Start Empty** doesn't delete them.
 
 If the disk with the folder goes away while Tug is open, every window says so at the bottom. What you write stays in Tug, and Tug saves it when the disk is back.

@@ -14,6 +14,19 @@ public final class FolderStorage: Storage {
     public private(set) var problem: String?
     /// The files that were set aside, by their new names, until the person has seen that.
     var unreadable: [String] = []
+    var largeFiles: LargeFileRule {
+        didSet {
+            guard largeFiles != oldValue, var mark = read(Marker.path).flatMap({ try? JSONDecoder().decode(Marker.self, from: $0) }) else { return }
+            // Only what the person changed: a later Tug can have written a choice that this one doesn't know.
+            if largeFiles.over != oldValue.over { mark.largeOver = largeFiles.over }
+            if largeFiles.choice != oldValue.choice { mark.largeFiles = largeFiles.choice.rawValue }
+            if let data = try? mark.encoded() { write(data, to: Marker.path) }
+        }
+    }
+    /// The ID of the window that shows the attachments.
+    @ObservationIgnored public var windowForQuestions: String?
+    /// For tests. Nil: a sheet.
+    @ObservationIgnored var askAboutLargeFiles: (@MainActor (LargeFileQuestion) async -> LargeFileQuestion.Answer?)?
 
     /// Writes a file. Without data, it takes away what is at the path.
     private struct Step {
@@ -50,6 +63,7 @@ public final class FolderStorage: Storage {
 
     init(_ folder: VersionedFolder, _ contents: Contents, _ places: Places, reopen: @escaping @MainActor () async throws -> VersionedFolder) {
         (self.folder, self.contents, self.places, self.reopen) = (folder, contents, places, reopen)
+        largeFiles = LargeFileRule(in: contents.data[Marker.path])
     }
 
     // MARK: Storage
@@ -90,13 +104,44 @@ public final class FolderStorage: Storage {
         return Set(names.map(String.init)).sorted()
     }
 
-    public func copy(_ file: URL, to path: String) async throws -> Int64 {
+    public func place(for files: [URL]) async -> FilePlace? {
+        let over = largeFiles.over
+        guard largeFiles.choice != .apart else { return .bySize(over: over) }
+        // Without older versions, there is nothing to choose. Right after the start, only a try says whether git is there.
+        await folder.makeVersion()
+        guard places.history != nil, await folder.historyProblem == nil else { return .bySize(over: over) }
+        if largeFiles.choice == .versions { return .versions }
+        // A file that can't be read has its reason when it is copied.
+        let all = try? await onDisk {
+            files.compactMap { file -> LargeFileQuestion.File? in
+                let values = try? file.resolvingSymlinksInPath().resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+                guard values?.isRegularFile == true, let size = values?.fileSize else { return nil }
+                return .init(name: file.lastPathComponent, size: Int64(size))
+            }
+        }
+        let large = (all ?? []).filter { $0.size > over && $0.size <= LargeFileRule.most }
+        guard !large.isEmpty else { return .bySize(over: over) }
+        guard let answer = await ask(LargeFileQuestion(files: large, over: over)) else { return nil }
+        if answer.isForAll { largeFiles.choice = answer.keepsVersions ? .versions : .apart }
+        return answer.keepsVersions ? .versions : .bySize(over: over)
+    }
+
+    private func ask(_ question: LargeFileQuestion) async -> LargeFileQuestion.Answer? {
+        if let askAboutLargeFiles { return await askAboutLargeFiles(question) }
+        return await LargeFileQuestion.ask(question, in: windowForQuestions)
+    }
+
+    public func copy(_ file: URL, to path: String, as place: FilePlace) async throws -> Int64 {
+        let over = switch place {
+        case .bySize(let over): over
+        case .versions: LargeFileRule.most
+        }
         // A file with this name may still have to go.
         await settle()
         if let problem, isHeldUp(path) { throw StorageError(errorDescription: problem) }
         do {
             try await findAgain()
-            let size = try await folder.copy(file, to: path, largeOver: Self.large)
+            let size = try await folder.copy(file, to: path, largeOver: over)
             contents.files.insert(path)
             contents.places[path] = try? await folder.url(of: path)
             return size
@@ -215,7 +260,11 @@ public final class FolderStorage: Storage {
         for note in notes where !hasNote(note.id) {
             do {
                 for (path, file) in note.files.sorted(by: { $0.key < $1.key }) {
-                    if try await onDisk({ try FolderMove.isThere(file) }) { _ = try await copy(file, to: path) } else {
+                    // It goes where it was, whatever counts as large now.
+                    let wasApart = file.path.hasPrefix(places.largeFiles.path + "/")
+                    if try await onDisk({ try FolderMove.isThere(file) }) {
+                        _ = try await copy(file, to: path, as: wasApart ? .bySize(over: 0) : .versions)
+                    } else {
                         missing.append(URL(filePath: path).lastPathComponent)
                     }
                 }

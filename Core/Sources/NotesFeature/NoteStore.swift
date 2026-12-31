@@ -195,6 +195,13 @@ public final class NoteStore: NoteTaking {
     @discardableResult
     func addAttachments(_ files: [URL], to id: Note.ID) async -> [CopyFailure] {
         copying[id, default: 0] += 1
+        defer {
+            copying[id] = copying[id].flatMap { $0 > 1 ? $0 - 1 : nil }
+            // The person may have left the note in the meantime, and nothing came into it.
+            if isLeft || !selection.contains(id) { deleteEmpty([id]) }
+        }
+        // One question for all of them, before the first copy.
+        guard let place = await storage.place(for: files) else { return [] }
 
         // Every name is taken before the first copy starts. A file that a cut-short copy left in the
         // folder, which note.json doesn't list, holds its name too.
@@ -217,7 +224,7 @@ public final class NoteStore: NoteTaking {
             do {
                 // The person can delete the note while its files are copied.
                 guard note(id) != nil else { throw Deleted() }
-                let size = try await storage.copy(source, to: "\(Self.attachments(of: id))/\(name)")
+                let size = try await storage.copy(source, to: "\(Self.attachments(of: id))/\(name)", as: place)
                 guard let index = notes.firstIndex(where: { $0.id == id }) else {
                     // The copy must not bring its folder back.
                     storage.remove(Self.folder(of: id))
@@ -233,10 +240,7 @@ public final class NoteStore: NoteTaking {
             }
         }
 
-        copying[id] = copying[id].flatMap { $0 > 1 ? $0 - 1 : nil }
         if !failures.isEmpty { copyFailures[id, default: []] += failures }
-        // The person may have left the note in the meantime, and nothing came into it.
-        if isLeft || !selection.contains(id) { deleteEmpty([id]) }
         return failures
     }
 

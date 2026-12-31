@@ -16,6 +16,9 @@ public struct DataSettings: View {
     private let showNotes: (Set<UUID>) -> Void
     private let quit: () -> Bool
     private let ask: (Question) -> Bool
+    private let chooseFolder: @MainActor () -> URL?
+    /// Tug would hang when it asks or quits from a task.
+    private let outsideTask: (@escaping @MainActor () -> Void) -> Void
 
     /// `noteTitle` reads a `note.json`, and gives nil when Tug can't show that note. `showNotes` gets the notes that came back.
     /// `quit` ends Tug as always. After that, it opens again. False when Tug stays: macOS doesn't even ask while any window has a sheet open.
@@ -28,8 +31,13 @@ public struct DataSettings: View {
 
     init(
         folder: DataFolder, older: OlderVersions, noteTitle: @escaping (Data) -> String? = { String(decoding: $0, as: UTF8.self) },
-        showNotes: @escaping (Set<UUID>) -> Void = { _ in }, quit: @escaping () -> Bool = { false }, ask: @escaping (Question) -> Bool = { _ in false }
+        showNotes: @escaping (Set<UUID>) -> Void = { _ in }, quit: @escaping () -> Bool = { false }, ask: @escaping (Question) -> Bool = { _ in false },
+        chooseFolder: @escaping @MainActor () -> URL? = DataFolderView.askForFolder,
+        outsideTask: @escaping (@escaping @MainActor () -> Void) -> Void = { step in
+            RunLoop.main.perform(inModes: [.common]) { MainActor.assumeIsolated(step) }
+        }
     ) {
+        (self.chooseFolder, self.outsideTask) = (chooseFolder, outsideTask)
         (self.folder, self.noteTitle, self.showNotes, self.quit, self.ask) = (folder, noteTitle, showNotes, quit, ask)
         _older = State(initialValue: older)
     }
@@ -44,10 +52,27 @@ public struct DataSettings: View {
                 HStack {
                     Text((place.path as NSString).abbreviatingWithTildeInPath).lineLimit(1).truncationMode(.middle).help(place.path)
                     Spacer()
+                    if folder.canChange { Button("Change…", action: changeFolder).disabled(isBusy) }
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([place]) }
                 }
                 Text(Self.backup(isInICloud: isInICloud)).foregroundStyle(.secondary)
                 LabeledContent("Large Files", value: fileSize(older.largeFilesSize))
+            }
+            Section {
+                @Bindable var storage = older.storage
+                Picker("For attachments over", selection: $storage.largeFiles.over) {
+                    ForEach(LargeFileRule.limits, id: \.self) { Text(fileSize($0)).tag($0) }
+                }
+                Picker("Tug does this", selection: $storage.largeFiles.choice) {
+                    Text("Ask each time").tag(LargeFileRule.Choice.ask)
+                    Text("Keep in Large Files").tag(LargeFileRule.Choice.apart)
+                    Text("Keep in git").tag(LargeFileRule.Choice.versions)
+                }
+            } header: {
+                Text("Large Attachments")
+            } footer: {
+                Text("This counts for files that you attach from now on. In Large Files, a file has no older versions. In git, it takes its size a second time, and again with each change. Files over \(fileSize(LargeFileRule.most)) are always in Large Files.")
+                    .foregroundStyle(.secondary)
             }
             Section {
                 if let problem = older.problem {
@@ -90,13 +115,36 @@ public struct DataSettings: View {
     /// Here, and not in a task: Tug would hang when it quits from one.
     private func goBack() {
         guard let version = older.chosen, ask(.goBack(to: version.date)) else { return }
+        quit(and: .goBack(version: version.id))
+    }
+
+    private func quit(and step: NextStep) {
         do {
-            try folder.plan(.goBack(version: version.id))
+            try folder.plan(step)
             problem = nil
             guard !quit() else { return }
             folder.forgetPlan()
             problem = "Tug didn’t quit, so nothing has changed. If another window has a question open, answer it, and try again."
         } catch { problem = error.localizedDescription }
+    }
+
+    private func changeFolder() {
+        guard let chosen = chooseFolder() else { return }
+        work {
+            let change = await folder.change(to: chosen)
+            outsideTask { follow(change) }
+        }
+    }
+
+    private func follow(_ change: DataFolder.Change?) {
+        switch change {
+        case .move(let place): if ask(.move(to: place)) { quit(and: .move(to: place)) }
+        case .use(let other, let changed): if ask(.use(other, changed: changed, insteadOf: place)) { quit(and: .use(other)) }
+        case .same: problem = "Tug uses this folder already."
+        case .taken(let place): problem = "\(DataFolder.name(place)) has a folder named “Data” or “Large Files” that isn’t Tug’s. Choose another one."
+        case .failed(let reason): problem = reason
+        case nil: break
+        }
     }
 
     /// What it asks can't wait for the size of the large files: see `goBack`.
@@ -146,6 +194,22 @@ public struct DataSettings: View {
                 title: "Go back to \(date.formatted(date: .abbreviated, time: .shortened))?",
                 text: "Everything in Tug will be as it was then: notes, reminders, actions, news and what you chose. Tug opens again. What you have now stays in the list.",
                 button: "Go Back"
+            )
+        }
+
+        static func move(to place: URL) -> Question {
+            Question(
+                title: "Move your data to \(DataFolder.name(place))?",
+                text: "Tug quits, copies your data, puts the original in the Trash, and opens again. The older versions stay on this Mac, and go on.",
+                button: "Move"
+            )
+        }
+
+        static func use(_ other: URL, changed: Date, insteadOf old: URL) -> Question {
+            Question(
+                title: "Use the data in this folder?",
+                text: "\(DataFolder.name(other)) has data of Tug, last changed on \(changed.formatted(date: .long, time: .shortened)). What you use now stays in \(DataFolder.name(old)). Tug opens again.",
+                button: "Use This Data"
             )
         }
 

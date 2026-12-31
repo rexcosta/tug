@@ -22,7 +22,7 @@ Tug saves each change as you type. A note that you leave empty, with no text and
 
 ## Attachments
 
-To attach files to a note, drag them onto it, or click **Add Files…** and choose them. A file can be of any kind, but you can't attach a folder.
+To attach files to a note, drag them onto it, or click **Add Files…** and choose them. A file can be of any kind, but you can't attach a folder. For a large file, Tug asks [where to keep it](data-folder.md#large-attachments).
 
 Tug copies each file into the note, so the note keeps it when you move or delete the original.
 

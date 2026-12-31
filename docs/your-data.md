@@ -6,7 +6,7 @@ Tug has no server and no account of its own. What it keeps is in a folder on you
 
 Your data is in the folder `Data` of the [folder that you chose](data-folder.md), which is `~/Documents/Tug` unless you chose another one:
 
-- `Notes`: your [notes](notes.md) and their attachments. An attachment over 10 MB is in `Large Files` next to `Data`, and a small text file in the note says which one.
+- `Notes`: your [notes](notes.md) and their attachments. A [large attachment](data-folder.md#large-attachments) can be in `Large Files` next to `Data`. Then a small text file in the note says which one.
 - `actions.json`: your [actions](actions.md), and the folders for them
 - `firebase.json`: what you chose in the [Firebase](firebase.md) window, and the projects whose crashes Tug may read
 - `github.json`: the account you chose, the accounts you added, your pins, and your pings of the last 2 days

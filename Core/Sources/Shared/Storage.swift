@@ -1,5 +1,13 @@
 import Foundation
 
+/// Where the copies of the files that someone attaches go.
+public enum FilePlace: Equatable, Sendable {
+    /// Those with more bytes go to `Large Files`, and have no older versions.
+    case bySize(over: Int64)
+    /// All have older versions, except those that are too large for git.
+    case versions
+}
+
 /// The files that a feature keeps in Tug's folder, by their path, such as "Notes/…/note.json".
 ///
 /// What was written last is what is read, at once. The disk follows a moment later. When it can't, Tug tells the person and tries again. So a
@@ -14,8 +22,10 @@ import Foundation
     func setAside(_ path: String)
     /// The names of what is in a folder.
     func names(in folder: String) -> [String]
+    /// Where these files of the person go. It can ask. Nil when the person cancels: then none of them is copied.
+    func place(for files: [URL]) async -> FilePlace?
     /// Copies a file of the person, and gives its size.
-    func copy(_ file: URL, to path: String) async throws -> Int64
+    func copy(_ file: URL, to path: String, as place: FilePlace) async throws -> Int64
     /// Where a copied file is, to open it or to show its picture.
     func url(of path: String) -> URL
 }
