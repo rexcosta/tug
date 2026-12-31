@@ -1,0 +1,95 @@
+import Foundation
+
+/// A program that runs, as macOS lists it.
+struct Program: Equatable, Sendable {
+    /// macOS gives the number of a program that ended to a new one. With the start, it is the same program.
+    struct ID: Hashable, Sendable {
+        let pid: Int32
+        /// In the kernel's ticks. 0 when macOS doesn't say, as for a program of another user.
+        let start: UInt64
+    }
+
+    let id: ID
+    let parent: Int32
+    /// Whether it belongs to the person who uses Tug.
+    let isOwn: Bool
+    /// "" when macOS doesn't say.
+    let path: String
+    /// In seconds, since it started. Nil for a program of another user.
+    let processorTime: Double?
+    /// In bytes, as Activity Monitor shows it. Nil for a program of another user.
+    let memory: UInt64?
+    /// The program that macOS calls responsible for this one. Nil when macOS doesn't say, or says the program itself.
+    let responsible: Int32?
+
+    /// The last part of the path.
+    var name: String { path.split(separator: "/").last.map(String.init) ?? "" }
+}
+
+/// What a program was started with. Tug reads it only of `launchd_sim` and of emulators, and never shows it.
+struct Launch: Equatable, Sendable {
+    let arguments: [String]
+    let environment: [String: String]
+}
+
+/// An app with an icon in the Dock.
+struct DockApp: Equatable, Sendable {
+    let pid: Int32
+    /// Its folder, such as "/Applications/Safari.app".
+    let bundle: String
+}
+
+/// What macOS says about how short the memory is.
+enum MemoryPressure: Sendable { case normal, warning, critical }
+
+/// The whole Mac at one moment.
+struct Machine: Equatable, Sendable {
+    /// All five in bytes.
+    let memory: UInt64
+    let appMemory: UInt64
+    let wired: UInt64
+    let compressed: UInt64
+    let swapUsed: UInt64
+    let pressure: MemoryPressure
+    /// Of all cores together, since the Mac started.
+    let busyTicks: UInt64
+    let idleTicks: UInt64
+    let cores: Int
+}
+
+/// One look at the Mac.
+struct Reading: Equatable, Sendable {
+    /// In seconds, on a clock that only goes forward and stands still while the Mac sleeps.
+    let at: Double
+    /// Nil when macOS didn't answer.
+    let machine: Machine?
+    let programs: [Program]
+    let dockApps: [DockApp]
+    /// Of the programs that start a simulator or are an emulator.
+    let launches: [Program.ID: Launch]
+}
+
+/// The disk with the home folder, in bytes.
+struct Disk: Equatable, Sendable {
+    let name: String
+    let total: Int64
+    /// The number that Finder shows.
+    let free: Int64
+}
+
+/// What doesn't change about this Mac.
+struct Mac: Equatable, Sendable {
+    /// "MacBook Pro". Nil when macOS doesn't say.
+    let model: String?
+    /// "M3 Max", without "Apple".
+    let chip: String
+    let cores: Int
+    /// In bytes.
+    let memory: UInt64
+}
+
+/// The name that Android Studio shows for an AVD.
+struct EmulatorName: Equatable, Sendable {
+    let name: String
+    let apiLevel: Int?
+}
