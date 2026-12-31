@@ -390,6 +390,17 @@ private var mine: JSON { ["author": ["__typename": "User", "login": "octocat"]] 
         #expect(store.notFound == nil)
     }
 
+    /// As when the Mac had no network at the start. An open window would try again only after some minutes.
+    @Test func aReminderReadsAgainAfterAFailedStart() async {
+        github.failure = .network
+        let store = await loadedStore()
+        github.failure = nil
+        store.show(subject(3))
+        #expect(store.isRefreshing)
+        await store.refresh()
+        #expect(store.selectedPR?.number == 3 && store.notFound == nil)
+    }
+
     @Test func aReminderOfAnotherAccountSwitchesToIt() async {
         let store = await loadedStore()
         store.show(subject(3, owner: "octocat"))

@@ -274,7 +274,7 @@ public final class GitHubStore {
         notFound = nil
         target = subject
         if owners.contains(subject.owner) { select(owner: subject.owner) }
-        if !reachTarget(), account != nil, !isRefreshing { startRefresh() }
+        if !reachTarget(), !isRefreshing { startRefresh() }
     }
 
     private func reachTarget() -> Bool {
