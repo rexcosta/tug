@@ -188,6 +188,7 @@ private struct RowPicture: View {
             case .app(let folder): Image(nsImage: AppIcons.icon(of: folder)).resizable().frame(width: size, height: size)
             case .program: symbol("terminal")
             case .simulator, .emulator: symbol("smartphone")
+            case .docker: symbol("shippingbox")
             case .system: symbol("gearshape")
             case .others: symbol("ellipsis")
             }
@@ -388,6 +389,7 @@ private struct RowInside: View {
         return switch row.id {
         case .app: ["App", detail].filter { !$0.isEmpty }.joined(separator: " · ")
         case .program: ["Program", detail].filter { !$0.isEmpty }.joined(separator: " · ")
+        case .docker: ["Docker Desktop", detail].filter { !$0.isEmpty }.joined(separator: " · ")
         case .simulator, .emulator, .system, .others: detail
         }
     }
@@ -405,7 +407,7 @@ private struct RowInside: View {
             } else {
                 ProgressView().controlSize(.small)
             }
-        case .app, .program, .simulator, .emulator:
+        case .app, .program, .simulator, .emulator, .docker:
             if row.parts.count == 1, row.parts[0].count == 1 {
                 ListNote("One program, with nothing else inside.")
             } else {

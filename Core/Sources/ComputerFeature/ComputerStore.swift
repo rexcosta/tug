@@ -133,6 +133,7 @@ public final class ComputerStore {
         case .simulator(let udid): return simulators[udid]?.name ?? "Simulator"
         // Until the tools of Android have answered, and when they can't: the name of the AVD itself.
         case .emulator(let avd): return emulators[avd]?.name ?? avd
+        case .docker: return "Docker"
         case .system: return "System"
         case .others: return "Other programs"
         }
@@ -141,7 +142,7 @@ public final class ComputerStore {
     /// The small line of a row: "14 processes", "iOS simulator · iOS 27.0", "Android emulator · API 36", "macOS itself", or "".
     func detail(of row: Row) -> String {
         switch row.id {
-        case .app, .program: row.count > 1 ? "\(row.count.formatted()) processes" : ""
+        case .app, .program, .docker: row.count > 1 ? "\(row.count.formatted()) processes" : ""
         case .simulator(let udid):
             switch simulators[udid]?.system {
             case let system? where system.hasPrefix("iOS"): "iOS simulator · \(system)"

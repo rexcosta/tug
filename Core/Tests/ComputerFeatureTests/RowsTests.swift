@@ -195,4 +195,40 @@ private let everyGroup = RowLimits(memory: 0, processor: 0)
         let node = try #require(now.rows(before: before).first { $0.id == .program("node") })
         #expect(node.processor == 0)
     }
+
+    /// Review Focus 3. The window of Docker Desktop has the icon in the Dock, and is an app inside `Docker.app`.
+    @Test func dockerDesktopIsOneRowWithItsMachineAndItsWindow() throws {
+        let look = reading(dockerPrograms(), dock: [810])
+        #expect(Set(look.kinds().values) == [.docker])
+        let rows = look.rows(before: nil)
+        let row = try #require(rows.first { $0.id == .docker })
+        #expect(row.count == 6 && row.memory == 80 * MB)
+        // It holds less than a row needs, and has one all the same, as a simulator has.
+        #expect(rows.first { $0.id == .others }?.count == 0)
+        #expect(Row.Kind.docker.text == "Docker")
+    }
+
+    @Test func withoutTheCallOfMacOSTheMachineOfDockerIsARowOfItsOwn() {
+        let programs = dockerPrograms().map { $0.id.pid == 803 ? program(803, $0.path, memory: 30 * MB) : $0 }
+        let kinds = reading(programs, dock: [810]).kinds()
+        #expect(kinds[id(803)] == .program("com.apple.Virtualization.VirtualMachine"))
+        #expect(kinds.values.count { $0 == .docker } == 5)
+    }
+
+    @Test func dockerThatThePersonStartsInAShellIsAProgramByItsName() {
+        let programs = dockerPrograms() + [
+            program(100, "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal"), program(102, "/bin/zsh", parent: 100),
+            program(821, "/Applications/Docker.app/Contents/Resources/bin/docker", parent: 102),
+        ]
+        #expect(reading(programs, dock: [100, 810]).kinds()[id(821)] == .program("docker"))
+    }
+
+    @Test func onlyTheFolderOfDockerDesktopIsDocker() {
+        for folder in ["/Applications/Docker.app", "/Users/me/Applications/Docker.app", "/Applications/Docker.app/Contents/MacOS/Docker Desktop.app"] {
+            #expect(isOfDocker(folder), "\(folder)")
+        }
+        for folder in ["/Applications/OrbStack.app", "/Applications/Docker Helper.app", "/Applications/Dockerize.app", "/Applications/Docker", ""] {
+            #expect(!isOfDocker(folder), "\(folder)")
+        }
+    }
 }
