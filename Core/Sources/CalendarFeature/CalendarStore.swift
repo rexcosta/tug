@@ -1,9 +1,9 @@
-import Foundation
+import AppKit
 import Observation
 import Shared
 
 /// What the Calendar window shows: the events of the Calendar app, which it reads only while the window is open and keeps in memory only, and
-/// those that are only in Tug.
+/// those that are only in Tug. It also keeps the reminders of events with their events, and that from the start of Tug on.
 @MainActor @Observable
 public final class CalendarStore {
     /// A row. An event over several days has one on each.
@@ -57,6 +57,7 @@ public final class CalendarStore {
         didSet { if choices != oldValue { storage.save(choices, to: Self.choicePath) } }
     }
 
+    private let follower: EventFollower
     @ObservationIgnored private let mac: any MacCalendar
     @ObservationIgnored private let storage: any Storage
     @ObservationIgnored private let now: () -> Date
@@ -69,6 +70,7 @@ public final class CalendarStore {
 
     init(mac: any MacCalendar, storage: any Storage, now: @escaping () -> Date, calendar calendarOfTheMac: @escaping () -> Calendar) {
         self.mac = mac
+        follower = EventFollower(mac: mac, calendar: calendarOfTheMac)
         self.storage = storage
         self.now = now
         self.calendarOfTheMac = calendarOfTheMac
@@ -131,6 +133,9 @@ public final class CalendarStore {
     /// To the same day of another month, or to its last one when it is too short.
     func move(months: Int) { chosenDay = chosenDay.adding(months, .month) }
 
+    /// When the Mac wakes up, macOS can say too late that a new day began.
+    func lookAtTheDay() { if Day(now(), in: calendar) != today { timeChanged() } }
+
     /// Midnight has passed, or the Mac has another time zone. Who looks at today goes on to the new day.
     func timeChanged() {
         calendar = .gregorian(like: calendarOfTheMac())
@@ -170,25 +175,15 @@ public final class CalendarStore {
             calendars: reading.calendars.sorted { $0.comesBefore($1) },
             events: reading.events.map(CalendarEvent.init).filter { known.insert($0.id).inserted }
         )
-        follow(reading.events)
+        keepSelection(among: reading.events)
         seen = selected
     }
 
     /// An event that moves has another start, and so another ID here. It stays selected.
-    private func follow(_ events: [MacEvent]) {
+    private func keepSelection(among events: [MacEvent]) {
         guard selected == nil, case .event(.mac(let id, _, let home), _) = selection else { return }
         guard let event = events.first(where: { $0.id == id && $0.calendar.id == home && !$0.repeats }) else { return }
         selection = .event(CalendarEvent(event).id, on: event.time.days(in: calendar).lowerBound)
-    }
-
-    /// Until the window closes. macOS says when something changes, but not what.
-    func followChanges(after wait: @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) }) async {
-        // The window can have been closed for days.
-        timeChanged()
-        for await _ in mac.changes() {
-            await wait(Self.timeToCollect)
-            if !Task.isCancelled { readAgain() }
-        }
     }
 
     /// Only this makes macOS ask the person.
@@ -206,8 +201,10 @@ public final class CalendarStore {
         Task { await mac.sync() }
     }
 
+    /// Something can be different. The window reads again while it is open, and Tug looks for the events of the reminders.
     private func readAgain() {
         if look() { round += 1 }
+        lookAgain()
     }
 
     /// Whether Tug may read, without asking the person. If not, nothing of the Calendar app shows any more.
@@ -215,6 +212,50 @@ public final class CalendarStore {
         access = mac.access
         if access != .full { found = nil }
         return access == .full
+    }
+
+    // MARK: From the start of Tug on
+
+    /// The events of the Calendar app that have reminders, as they are now.
+    var followed: [ReminderSubject.ID: MacEvent] { follower.events }
+
+    /// After an event got a reminder.
+    func lookAgain() { follower.lookAgain() }
+
+    /// Follows the day, the time zone, the Calendar app and the events of these reminders, also while the window is closed. Until the task is
+    /// cancelled.
+    public func follow(_ reminders: any EventReminding) async {
+        await follow(reminders, center: .default) { try? await Task.sleep(for: $0) }
+    }
+
+    func follow(_ reminders: any EventReminding, center: NotificationCenter, wait: @escaping @MainActor (Duration) async -> Void) async {
+        func each(_ name: Notification.Name, _ change: @escaping @MainActor () -> Void) -> Task<Void, Never> {
+            Task { for await _ in center.notifications(named: name).map({ _ in () }) { change() } }
+        }
+        let tasks = [
+            each(.NSCalendarDayChanged, timeChanged), each(.NSSystemTimeZoneDidChange, timeChanged),
+            each(NSLocale.currentLocaleDidChangeNotification, timeChanged), each(NSApplication.didBecomeActiveNotification, cameToFront),
+            Task {
+                // macOS says when something changes, but not what.
+                for await _ in mac.changes() {
+                    await wait(Self.timeToCollect)
+                    if !Task.isCancelled { readAgain() }
+                }
+            },
+            Task {
+                // The reminders of an event that is gone wait for it for a while, and then go too.
+                while !Task.isCancelled {
+                    await wait(.seconds(3600))
+                    lookAgain()
+                }
+            },
+            Task { await follower.follow(reminders) },
+        ]
+        await withTaskCancellationHandler {
+            for task in tasks { await task.value }
+        } onCancel: {
+            for task in tasks { task.cancel() }
+        }
     }
 
     // MARK: Hidden calendars
@@ -239,8 +280,7 @@ public final class CalendarStore {
     /// On the chosen day. An open sheet keeps what is in it.
     func newEvent() {
         guard editing == nil else { return }
-        // The menu can call this when the window was closed for days.
-        timeChanged()
+        lookAtTheDay()
         editing = EventDraft(on: chosenDay, now: now(), in: calendar)
     }
     func edit(_ event: OwnEvent) { editing = EventDraft(event, in: calendar) }

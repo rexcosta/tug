@@ -82,7 +82,7 @@ public enum EventTime: Hashable, Codable, Sendable {
 
     /// From what macOS gives. There, a whole day can end at 23:59:59, at 0:00 of the next day, or when it starts.
     public init(isAllDay: Bool, start: Date, end: Date, in calendar: Calendar) {
-        let moments = Self.moments(start, to: end), days = moments.days(in: calendar)
+        let moments = Self.moments(start.inWholeSeconds, to: end.inWholeSeconds), days = moments.days(in: calendar)
         self = isAllDay ? .days(days.lowerBound, through: days.upperBound) : moments
     }
 

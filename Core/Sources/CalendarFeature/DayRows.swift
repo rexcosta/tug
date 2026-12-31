@@ -27,10 +27,16 @@ extension CalendarEvent {
 
     init(_ event: MacEvent) {
         self.init(
-            id: .mac(event.id, planned: event.planned, calendar: event.calendar.id), title: event.title.isBlank ? Self.noTitle : event.title,
-            time: event.time, calendar: event.calendar, place: event.place.flatMap { $0.isBlank ? nil : $0 }, notes: event.notes.isBlank ? "" : event.notes
+            id: event.eventID, title: event.shownTitle, time: event.time, calendar: event.calendar,
+            place: event.place.flatMap { $0.isBlank ? nil : $0 }, notes: event.notes.isBlank ? "" : event.notes
         )
     }
+}
+
+extension MacEvent {
+    /// What tells it from all others.
+    var eventID: CalendarEvent.ID { .mac(id, planned: planned, calendar: calendar.id) }
+    var shownTitle: String { title.isBlank ? CalendarEvent.noTitle : title }
 }
 
 /// What an event is on one day. One over several days has a row on each.

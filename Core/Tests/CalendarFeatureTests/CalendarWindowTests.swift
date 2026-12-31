@@ -14,8 +14,7 @@ private struct Host: View {
     var body: some View { if isOn.isOpen { CalendarWindow(calendar: calendar) } }
 }
 
-/// One after the other: what macOS says, such as that a new day began, reaches the windows of all tests.
-@MainActor @Suite(.serialized, .timeLimit(.minutes(2))) struct CalendarWindowTests {
+@MainActor @Suite(.timeLimit(.minutes(2))) struct CalendarWindowTests {
     private let setup = CalendarSetup()
     private let standup = macEvent("Team standup", place: "Room 4", notes: "Say what is next.")
 
@@ -29,6 +28,7 @@ private struct Host: View {
         let store = setup.makeStore(), window = draw(store)
         await until { !store.isWaiting }
         window.layoutIfNeeded()
+        #expect(setup.mac.reads.count == 1)
         let list = spoken(in: window)
         #expect(list.contains("09:30, Team standup, until 09:45, Work"))
         #expect(list.contains("Until 14 March. Choose a later day to see more.") && list.contains("Nothing Selected"))
@@ -94,32 +94,33 @@ private struct Host: View {
         #expect(store.chosenDay == day("2027-05-14") && spoken(in: window).contains("Today, 09:30 – 09:45"))
     }
 
-    /// The Mac says when midnight passes, but not on the main thread.
-    @Test func itFollowsTheDayUntilItCloses() async {
+    /// When the Mac wakes up, the window can be there before macOS says that a new day began.
+    @Test func itStartsWithTodayEachTime() async {
         let store = setup.makeStore(), isOn = Switch()
+        setup.now = at("2027-01-15T08:00:00Z")
         let window = TestSupport.draw(Host(isOn: isOn, calendar: store))
-        await until { setup.mac.isFollowed && !store.isWaiting }
-        setup.now = at("2027-01-15T00:00:00Z")
-        await Task.detached { NotificationCenter.default.post(name: .NSCalendarDayChanged, object: nil) }.value
-        await until { store.today == day("2027-01-15") }
+        await until { !store.isWaiting }
         #expect(store.today == day("2027-01-15") && store.chosenDay == day("2027-01-15"))
 
         store.choose(day("2027-01-20"))
         isOn.isOpen = false
-        await until { !setup.mac.isFollowed && store.chosenDay == store.today }
-        #expect(!setup.mac.isFollowed && store.chosenDay == day("2027-01-15"))
+        await until { store.chosenDay == store.today }
+        #expect(store.chosenDay == day("2027-01-15"))
         withExtendedLifetime(window) {}
     }
 
-    /// After the person allowed it in System Settings.
-    @Test func itReadsWhenTugComesToTheFront() async {
+    /// Tug follows all changes from its start on, such as that the person allowed it in System Settings.
+    @Test func itReadsAgainWhenSomethingChanges() async {
         (setup.mac.access, setup.mac.events) = (.refused, [standup])
-        let store = setup.makeStore(), window = draw(store)
+        let store = setup.makeStore(), window = draw(store), center = NotificationCenter()
+        let following = Task { await store.follow(FakeReminders(), center: center) { _ = try? await Task.sleep(for: $0) } }
         await until { setup.mac.isFollowed }
         setup.mac.access = .full
-        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+        center.post(name: NSApplication.didBecomeActiveNotification, object: nil)
         await until { store.list == ["2027-01-14 Team standup"] }
         #expect(store.list == ["2027-01-14 Team standup"])
+        following.cancel()
+        await following.value
         withExtendedLifetime(window) {}
     }
 

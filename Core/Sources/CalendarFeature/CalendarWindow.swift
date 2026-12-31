@@ -1,16 +1,9 @@
 import AppKit
-import Combine
-import Shared
 import SwiftUI
 
 /// A small month, what comes from the chosen day on, and the selected event.
 public struct CalendarWindow: View {
     public static let id = "calendar"
-
-    /// Midnight has passed, the Mac is in another time zone, or its weeks start on another day. macOS says so on any thread.
-    private static let timeNotices = Publishers.MergeMany(
-        [.NSCalendarDayChanged, .NSSystemTimeZoneDidChange, NSLocale.currentLocaleDidChangeNotification].map { NotificationCenter.default.publisher(for: $0) }
-    ).receive(on: DispatchQueue.main)
 
     let calendar: CalendarStore
     @State private var isChoosing = false
@@ -37,10 +30,8 @@ public struct CalendarWindow: View {
         .navigationSubtitle(calendar.text.month(of: calendar.chosenDay))
         // Tells ⌘R that this window is in front.
         .focusedSceneValue(calendar)
+        .onAppear { calendar.lookAtTheDay() }
         .task(id: calendar.readTrigger) { await calendar.read() }
-        .task { await calendar.followChanges() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in calendar.cameToFront() }
-        .onReceive(Self.timeNotices) { _ in calendar.timeChanged() }
         .onDisappear { calendar.leave() }
         .sheet(item: $calendar.editing) { EventSheet(draft: $0) }
         .confirmationDialog(

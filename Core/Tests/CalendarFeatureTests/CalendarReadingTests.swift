@@ -59,7 +59,8 @@ import TestSupport
         let store = await setup.openStore(), gate = Gate()
         var triggers = [store.readTrigger]
         let following = Task {
-            await store.followChanges { _ in
+            await store.follow(FakeReminders(), center: NotificationCenter()) { time in
+                guard time < .seconds(3600) else { return (try? await Task.sleep(for: time)) ?? () }
                 triggers.append(store.readTrigger)
                 await gate.pass()
             }
@@ -70,24 +71,14 @@ import TestSupport
             setup.mac.change()
         }
         await gate.waitForArrival()
-        setup.mac.stopChanges()
         await gate.open()
-        await following.value
         // The one that Tug waits for, and one for all that came meanwhile.
-        #expect(triggers.count <= 3 && store.readTrigger != triggers[0])
+        await until { triggers.count == 3 && store.readTrigger != triggers[2] }
+        #expect(triggers.count == 3 && Set(triggers + [store.readTrigger]).count == 3)
+        following.cancel()
+        await following.value
         await store.read()
         #expect(store.list == ["2027-01-14 Call 50"])
-    }
-
-    /// The Mac slept over midnight, or the window was closed then.
-    @Test func openingTheWindowLooksAtTheDay() async {
-        let store = setup.makeStore()
-        setup.now = at("2027-01-15T08:00:00Z")
-        let following = Task { await store.followChanges() }
-        await until { setup.mac.isFollowed }
-        #expect(store.today == day("2027-01-15") && store.chosenDay == day("2027-01-15"))
-        setup.mac.stopChanges()
-        await following.value
     }
 
     /// From two months before the chosen one to three months after it. From 28 March on, Lisbon has summer time.

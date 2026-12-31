@@ -1,0 +1,74 @@
+import Foundation
+import Observation
+import Shared
+
+/// Looks for the events that have reminders, and tells the reminders what became of them. Without such reminders, it reads nothing.
+@MainActor @Observable
+final class EventFollower {
+    /// As they are now, by the ID that their reminders have.
+    private(set) var events: [ReminderSubject.ID: MacEvent] = [:]
+
+    @ObservationIgnored private let mac: any MacCalendar
+    @ObservationIgnored private let calendar: () -> Calendar
+    @ObservationIgnored private var wishes: AsyncStream<Void>.Continuation?
+
+    init(mac: any MacCalendar, calendar: @escaping () -> Calendar) {
+        self.mac = mac
+        self.calendar = calendar
+    }
+
+    /// Any number of these while it looks is one more look.
+    func lookAgain() { wishes?.yield() }
+
+    /// Until the task is cancelled. It looks once after the other, so that the last answer counts.
+    func follow(_ reminders: any EventReminding) async {
+        let (looks, wishes) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+        self.wishes = wishes
+        wishes.yield()
+        for await _ in looks { await look(for: reminders) }
+    }
+
+    private func look(for reminders: any EventReminding) async {
+        let calendar = Calendar.gregorian(like: calendar()), subjects = Set(reminders.all.map(\.subject).filter { $0.event?.mac != nil })
+        let days = subjects.compactMap { $0.event?.time.days(in: calendar) }
+        guard let first = days.map(\.lowerBound).min(), let last = days.map(\.upperBound).max() else {
+            events = [:]
+            return
+        }
+        // An event can move far.
+        guard let reading = await read(first.adding(-2, .year)...last.adding(2, .year), in: calendar), !Task.isCancelled else {
+            if mac.access != .full { events = [:] }
+            return
+        }
+        let (fates, events) = await Self.look(for: subjects, in: reading, calendar)
+        self.events = events
+        await reminders.apply(fates)
+    }
+
+    /// In parts, because macOS gives four years at most, and leaves out the rest without a word. The window can read between them.
+    private func read(_ days: ClosedRange<Day>, in calendar: Calendar) async -> MacReading? {
+        var all = MacReading(calendars: [], events: []), known: Set<CalendarEvent.ID> = [], first = days.lowerBound
+        while first <= days.upperBound {
+            let next = min(first.adding(2, .year), days.upperBound.adding(1))
+            guard let part = await mac.read(first.start(in: calendar)..<next.start(in: calendar)) else { return nil }
+            all.calendars = part.calendars
+            // One that goes on after the end of a part is in the next one too.
+            all.events += part.events.filter { known.insert($0.eventID).inserted }
+            first = next
+        }
+        return all
+    }
+
+    /// Not on the main thread: a full calendar has thousands of events in these years.
+    @concurrent private static func look(
+        for subjects: Set<ReminderSubject>, in reading: MacReading, _ calendar: Calendar
+    ) async -> (fates: [ReminderSubject.ID: EventFate], events: [ReminderSubject.ID: MacEvent]) {
+        var fates: [ReminderSubject.ID: EventFate] = [:], events: [ReminderSubject.ID: MacEvent] = [:]
+        for subject in subjects {
+            let (fate, event) = reading.look(for: subject, in: calendar)
+            fates[subject.id] = fate
+            if case .found(let now) = fate { events[now.id] = event }
+        }
+        return (fates, events)
+    }
+}
