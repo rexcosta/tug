@@ -31,7 +31,7 @@ A row is one of these:
 - **An app, with its helpers.** Safari counts with the programs that show its web pages, and Xcode with the compilers that it starts. The line under the name says how many processes that is.
 - **A program that you started in a shell,** such as `claude` or `node`, under its own name. Programs with the same name are one row. They don't count as Terminal.
 - **A simulator or an emulator,** with all the programs inside it.
-- **Docker:** Docker Desktop, with its helpers and its virtual machine. The line under the name says how many containers run.
+- **Docker:** Docker Desktop, with its helpers and its virtual machine. The line under the name says how many containers run, or how many processes Docker has when it gives no answer.
 - **A program of macOS that works for you,** such as `iconservicesagent`, under its own name.
 - **System:** macOS itself.
 - **Other programs:** everything that is too small for a row of its own.
@@ -51,11 +51,11 @@ Inside **Docker** are its containers: see [Docker](#docker).
 When the `docker` command is on your Mac, Tug asks it which containers run. Tug looks for the command where Docker Desktop, Homebrew, OrbStack and Rancher Desktop put it.
 
 - **On This Mac,** the box **Docker** has each container that runs, with its image, its memory and its share of the processor. Next to the title is how many run, and how much memory Docker itself holds.
-- **In the list,** Docker Desktop is the row **Docker**, with its helpers, its virtual machine and its own window. The line under the name says how many containers run. Select the row to see the containers, and how much of Docker's memory they use.
+- **In the list,** Docker Desktop is the row **Docker**, with its helpers, its virtual machine and its own window. The line under the name says how many containers run, or how many processes Docker has when it gives no answer. Select the row to see the containers, and how much of Docker's memory they use.
 
 The containers are in the order of the list.
 
-Only Docker Desktop is the row **Docker**. OrbStack, colima and Rancher Desktop are rows like any other app, and the box has their containers all the same.
+Only Docker Desktop is the row **Docker**. The programs of OrbStack, colima and Rancher Desktop are rows under their own names, as other apps and programs are, and the box has their containers all the same.
 
 What the numbers of a container mean:
 
@@ -68,7 +68,7 @@ Tug asks Docker every 10 seconds while you can see the window, and at once when 
 In place of the containers, the box can say one of these:
 
 - **Docker isn't on this Mac:** Tug found no `docker` command.
-- **Docker isn't running:** Docker gave no answer, or not within 10 seconds. Hold the pointer over the line to read what Docker said. Start Docker, and the containers show within 10 seconds.
+- **Docker isn't running:** Docker gave no answer, or not within 10 seconds. Hold the pointer over the line to read what Docker said. Start Docker, and the containers show within 10 seconds. Tug doesn't see what you set only in your shell, such as `DOCKER_HOST`: then Tug can say this while `docker ps` works in Terminal.
 - **Docker works with another machine:** the context of Docker, or `DOCKER_HOST`, sends its commands to another machine. Tug shows only what runs on this Mac.
 - **No container runs:** Docker answered, and has none.
 - **Tug can't find the docker command on this Mac:** Docker Desktop runs, and its command is not where Tug looks.
