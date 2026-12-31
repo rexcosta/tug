@@ -132,7 +132,7 @@ extension ReminderPreset {
 public func reminderTime(_ date: Date) -> String {
     let formatter = DateFormatter()
     formatter.dateStyle = .medium
-    formatter.timeStyle = .short
     formatter.doesRelativeDateFormatting = true
-    return formatter.string(from: date)
+    // Not the time of the formatter: in many countries, that is "09:00" where the rest of Tug has "9:00".
+    return "\(formatter.string(from: date)) at \(clockTime(date))"
 }
