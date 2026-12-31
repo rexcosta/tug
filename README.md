@@ -20,6 +20,7 @@ Tug reads GitHub through the [GitHub CLI](https://cli.github.com) (`gh`) and its
 - **[Firebase](docs/firebase.md):** see how often your apps crash, for how many people, and where in the code. The numbers come from Firebase Crashlytics.
 - **[Jira](docs/jira.md):** see the work that is assigned to you, and the comments that mention you. You can switch to someone else.
 - **[Emulators](docs/emulators.md):** see which of your Android emulators and iOS simulators run, start and stop them, take screenshots, and record videos.
+- **[Computer](docs/computer.md):** see how busy your Mac is, how much memory and disk are free, and what uses them. A simulator or an emulator counts as one thing.
 - **[Actions](docs/actions.md):** run Claude Code on a repository, the branch of a PR, a comment, a news item or a work item in Jira, with prompts you write once.
 - **[Refresh](docs/refresh.md):** every 5 minutes, or with ⌘R. If a refresh fails, the last data stays.
 
@@ -56,6 +57,7 @@ Don't run Tug from a temporary folder such as `/tmp`. macOS refuses its notifica
   - `ActionsFeature`: the actions that run Claude Code, with their window
   - `CalendarFeature`: the events of the Calendar app and those that are only in Tug, with their window
   - `CleanupFeature`: the cleanup, with its window and its settings
+  - `ComputerFeature`: what uses the Mac, with its window
   - `DashboardFeature`: the main window, which shows the widgets of the other features
   - `EmulatorsFeature`: the Android emulators and iOS simulators, with their window
   - `FirebaseFeature`: the crashes from Firebase, with their window
@@ -86,7 +88,7 @@ LIVE_COMPUTER=1 swift test --filter LiveComputerTests   # reads the programs of 
 
 ## Before you share a build
 
-Change the bundle identifier from `com.example.Tug`, and sign and notarize the app with your Apple Developer account. Tug cannot use the App Sandbox, because it runs `gh`, `firebase`, `acli` and the tools of Android Studio and Xcode, so it cannot go on the Mac App Store.
+Change the bundle identifier from `com.example.Tug`, and sign and notarize the app with your Apple Developer account. Tug cannot use the App Sandbox, because it runs `gh`, `firebase`, `acli` and the tools of Android Studio and Xcode, and reads the other programs of your Mac, so it cannot go on the Mac App Store.
 
 If you used an older Tug yourself, start this version once before you change the identifier. It moves your reminders, your actions, and what you chose for GitHub, Firebase, Jira and the news, from the preferences to the [data folder](docs/data-folder.md). With another identifier, Tug cannot find the old preferences.
 
