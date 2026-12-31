@@ -3,7 +3,7 @@ import Foundation
 import Observation
 
 /// What Tug found in the allowed places, which of it is ticked, and deleting that. It also knows how much of the disk is free. It scans
-/// only when the open window asks for it, and keeps what it finds in memory only.
+/// only when the open window or the button on the dashboard asks for it, and keeps what it finds in memory only.
 @MainActor @Observable
 public final class CleanupStore {
     let access: CleanupAccess

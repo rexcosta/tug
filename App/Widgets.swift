@@ -1,3 +1,4 @@
+import CleanupFeature
 import EmulatorsFeature
 import GitHubFeature
 import NewsFeature
@@ -14,6 +15,7 @@ extension Features {
             TodaysRemindersWidget(reminders: reminders, noteTitle: { [notes] in notes.note($0)?.title }, show: { [weak self] in self?.show($0) }),
             UnreadNewsWidget(news: news),
             DevicesWidget(emulators: emulators),
+            DiskSpaceWidget(cleanup: cleanup),
         ]
     }
 }

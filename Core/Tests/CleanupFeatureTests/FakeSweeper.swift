@@ -12,6 +12,8 @@ final class FakeSweeper: Sweeper, @unchecked Sendable {
     var findings: [Finding] = []
     var issues: [ScanIssue] = []
     var unread: [UnreadFolder] = []
+    /// Nil for the real time.
+    var scannedAt: Date?
     /// Why a scan stops before its end.
     var scanFailure: (any Error)?
     /// Why a path can't be deleted.
@@ -33,7 +35,7 @@ final class FakeSweeper: Sweeper, @unchecked Sendable {
         }
         let issues = issues.filter { options.ruleIDs?.contains($0.rule.id) == true }
         let report = ScanReport(
-            scannedAt: .now, options: options, projectRoots: [], findings: findings, issues: issues, unreadFolders: unread
+            scannedAt: scannedAt ?? .now, options: options, projectRoots: [], findings: findings, issues: issues, unreadFolders: unread
         )
         let rules = Dictionary(grouping: findings, by: \.rule.id).values.sorted { $0[0].rule.id < $1[0].rule.id }
         let events = rules.map { ScanEvent.ruleFinished($0[0].rule, findings: $0) } + issues.map(ScanEvent.ruleFailed)

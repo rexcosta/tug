@@ -363,7 +363,7 @@ private extension View {
     }
 }
 
-private extension CleanupGroup.Kind {
+extension CleanupGroup.Kind {
     var title: String {
         switch self {
         case .safe: "Safe to clean"
