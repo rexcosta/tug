@@ -103,6 +103,7 @@ final class Features {
             jira.show(subject)
             windows.open(JiraWindow.id)
         case .event:
+            calendar.show(subject)
             windows.open(CalendarWindow.id)
         }
     }

@@ -5,7 +5,7 @@ import Shared
 /// Looks for the events that have reminders, and tells the reminders what became of them. Without such reminders, it reads nothing.
 @MainActor @Observable
 final class EventFollower {
-    /// As they are now, by the ID that their reminders have.
+    /// As they are now, by the IDs that their reminders have and had.
     private(set) var events: [ReminderSubject.ID: MacEvent] = [:]
 
     @ObservationIgnored private let mac: any MacCalendar
@@ -20,12 +20,15 @@ final class EventFollower {
     /// Any number of these while it looks is one more look.
     func lookAgain() { wishes?.yield() }
 
-    /// Until the task is cancelled. It looks once after the other, so that the last answer counts.
-    func follow(_ reminders: any EventReminding) async {
+    /// Until the task is cancelled. It looks once after the other, so that the last answer counts. After each look, it calls `then`.
+    func follow(_ reminders: any EventReminding, then: () -> Void) async {
         let (looks, wishes) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
         self.wishes = wishes
         wishes.yield()
-        for await _ in looks { await look(for: reminders) }
+        for await _ in looks {
+            await look(for: reminders)
+            then()
+        }
     }
 
     private func look(for reminders: any EventReminding) async {
@@ -67,6 +70,8 @@ final class EventFollower {
         for subject in subjects {
             let (fate, event) = reading.look(for: subject, in: calendar)
             fates[subject.id] = fate
+            // Also by the ID that it had: a click on an old notification has that one.
+            events[subject.id] = event
             if case .found(let now) = fate { events[now.id] = event }
         }
         return (fates, events)

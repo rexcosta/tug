@@ -98,6 +98,16 @@ private final class ClickedApplication: NSApplication {
     described { first(in: window) { $0.accessibilityRole?() == role } != nil }
 }
 
+/// How many menus VoiceOver finds there. Until the window is on the screen, they don't say their names.
+@MainActor public func menuCount(in window: NSWindow) -> Int {
+    described {
+        func count(in element: AnyObject) -> Int {
+            (element.accessibilityChildren?() ?? []).reduce(element.accessibilityRole?() == .menuButton ? 1 : 0) { $0 + count(in: $1 as AnyObject) }
+        }
+        return count(in: window)
+    }
+}
+
 /// SwiftUI describes its views only while something such as VoiceOver wants that, and only this old method can say so.
 @MainActor private func described<Value>(_ look: () -> Value) -> Value {
     let describe = NSSelectorFromString("accessibilitySetValue:forAttribute:"), attribute = "AXEnhancedUserInterface"

@@ -25,12 +25,15 @@ public final class ReminderStore: EventReminding {
         var subject: ReminderSubject
         /// The entry of the history that the new reminder takes the place of.
         var replacing: Reminder.ID?
+        /// Whether it is about a rule, such as "2 weeks before". Only an event can have one.
+        var hasRule: Bool
 
         var id: ReminderSubject.ID { subject.id }
 
-        init(_ subject: ReminderSubject, replacing: Reminder.ID? = nil) {
+        init(_ subject: ReminderSubject, replacing: Reminder.ID? = nil, hasRule: Bool = false) {
             self.subject = subject
             self.replacing = replacing
+            self.hasRule = hasRule
         }
     }
 
@@ -114,6 +117,11 @@ public final class ReminderStore: EventReminding {
         await put([reminder], replacing: entry)
     }
 
+    public func date(of rule: ReminderRule, for time: EventTime) -> Date? {
+        let date = rule.date(for: time, in: calendar())
+        return date > now() ? date : nil
+    }
+
     public func add(_ rules: [ReminderRule], to event: ReminderSubject, replacing entry: Reminder.ID? = nil) async {
         guard let time = event.event?.time else { return }
         await put(rules.map { Reminder(subject: event, dueAt: $0.date(for: time, in: calendar()), rule: $0) }, replacing: entry)
@@ -159,6 +167,11 @@ public final class ReminderStore: EventReminding {
     public func customize(_ subject: ReminderSubject, replacing entry: Reminder.ID? = nil) {
         customizing = Customizing(subject, replacing: entry)
         showWindow(subject)
+    }
+
+    public func customizeRule(for event: ReminderSubject, replacing entry: Reminder.ID? = nil) {
+        customizing = Customizing(event, replacing: entry, hasRule: true)
+        showWindow(event)
     }
 
     /// Reminds again in an hour. The reminder may be gone when the person answers its notification.

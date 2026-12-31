@@ -45,7 +45,7 @@ import TestSupport
         }
     }
 
-    /// The window then knows it by the new one.
+    /// The window then knows it by both.
     @Test func aNewIDCounts() async {
         let old = macEvent("Lunch", moments("2027-01-20T12:00:00Z", "2027-01-20T13:00:00Z"), id: "A", repeats: true)
         let new = macEvent("Lunch", moments("2027-01-21T12:00:00Z", "2027-01-21T13:00:00Z"), id: "B", planned: "2027-01-20T12:00:00Z", repeats: true)
@@ -54,7 +54,7 @@ import TestSupport
         await withTug { store in
             await until { reminders.fates.count == 1 }
             #expect(reminders.fates == [["event:A 2027-01-20T12:00:00Z": .found(subject(new))]])
-            #expect(store.followed == ["event:B 2027-01-20T12:00:00Z": new])
+            #expect(store.followed == ["event:A 2027-01-20T12:00:00Z": new, "event:B 2027-01-20T12:00:00Z": new])
         }
     }
 

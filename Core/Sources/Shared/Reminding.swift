@@ -1,3 +1,5 @@
+import Foundation
+
 /// What a window needs to show and set reminders about its items.
 @MainActor public protocol Reminding: AnyObject {
     func upcoming(for id: ReminderSubject.ID) -> Reminder?
@@ -23,8 +25,12 @@ public enum EventFate: Equatable, Sendable {
 @MainActor public protocol EventReminding: Reminding {
     /// The earliest first, with the history.
     var all: [Reminder] { get }
+    /// When a reminder with this rule comes. Nil when that is over.
+    func date(of rule: ReminderRule, for time: EventTime) -> Date?
     /// With an entry, the reminders also take its place.
     func add(_ rules: [ReminderRule], to event: ReminderSubject, replacing entry: Reminder.ID?) async
+    /// Opens the sheet for a rule of the person's own.
+    func customizeRule(for event: ReminderSubject, replacing entry: Reminder.ID?)
     /// The reminders of these events follow what became of them.
     func apply(_ fates: [ReminderSubject.ID: EventFate]) async
     /// The person changed an event that is only in Tug, and has seen in the sheet what that does to its reminders.

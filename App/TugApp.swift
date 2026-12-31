@@ -110,8 +110,11 @@ struct TugApp: App {
         .defaultSize(width: 1040, height: 720)
 
         Window("Calendar", id: CalendarWindow.id) {
-            FolderWindow(start: delegate.start) { CalendarWindow(calendar: $0.calendar) }
-                .frame(minWidth: 720, minHeight: 440)
+            FolderWindow(start: delegate.start) { features in
+                CalendarWindow(calendar: features.calendar)
+                    .reminderDialogs(features.reminders, for: .calendar)
+            }
+            .frame(minWidth: 720, minHeight: 440)
         }
         .defaultSize(width: 1040, height: 720)
 

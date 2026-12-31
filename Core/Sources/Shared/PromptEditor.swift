@@ -13,9 +13,6 @@ public final class PromptInserter {
         textView.window?.makeFirstResponder(textView)
         textView.insertText(token, replacementRange: textView.selectedRange())
     }
-
-    /// Ends the typing in all fields of the window. Until then, a date field keeps a typed 2 for a moment, because it could become a 20.
-    public func endEditing() { textView?.window?.makeFirstResponder(nil) }
 }
 
 /// A plain text field for prompts, with the cursor that `PromptInserter` needs: SwiftUI's

@@ -10,22 +10,39 @@ struct CustomReminderSheet: View {
     let reminders: ReminderStore
     let request: ReminderStore.Customizing
     @State private var mode = Mode.after
-    /// Text, because a number field gives its value only once the person leaves it, so Return would use the old one.
-    @State private var amountText = "2"
+    @State private var amount = "2"
     @State private var unit = ReminderUnit.hours
     @State private var date = ReminderPreset.tomorrowMorning.date(from: .now)
+    @State private var draft: RuleDraft
+    @State private var typing = Typing()
 
     private static let amounts = 1...999
 
-    private var subject: ReminderSubject { request.subject }
+    init(reminders: ReminderStore, request: ReminderStore.Customizing) {
+        self.reminders = reminders
+        self.request = request
+        let old = reminders.all.first { $0.id == request.replacing }?.rule
+        _draft = State(initialValue: RuleDraft(old ?? ReminderRule(2, .days, .before)))
+    }
 
-    private var amount: Int? { Int(amountText.trimmingCharacters(in: .whitespaces)).flatMap { Self.amounts.contains($0) ? $0 : nil } }
+    private var subject: ReminderSubject { request.subject }
 
     private var dueAt: Date? {
         switch mode {
-        case .after: amount.map { unit.date($0, from: .now) }
+        case .after: AmountField.amount(amount, in: Self.amounts).map { unit.date($0, from: .now) }
         case .at: date > .now ? date : nil
         }
+    }
+
+    private func date(of rule: ReminderRule) -> Date? { subject.event.flatMap { reminders.date(of: rule, for: $0.time) } }
+
+    /// Sets what the person wrote. Nil while that can't be set.
+    private var setting: (() async -> Void)? {
+        if request.hasRule {
+            guard let rule = draft.rule, date(of: rule) != nil else { return nil }
+            return { await reminders.add([rule], to: subject, replacing: request.replacing) }
+        }
+        return dueAt.map { date in { await reminders.set(subject, at: date, replacing: request.replacing) } }
     }
 
     var body: some View {
@@ -37,54 +54,58 @@ struct CustomReminderSheet: View {
                     Text(oneLine(title)).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
-            Picker("When", selection: $mode) {
-                Text("After a while").tag(Mode.after)
-                Text("On a date").tag(Mode.at)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            switch mode {
-            case .after:
-                HStack(spacing: 6) {
-                    Text("In")
-                    TextField("Amount", text: $amountText)
-                        .labelsHidden()
-                        .multilineTextAlignment(.trailing)
-                        .frame(width: 56)
-                    Stepper("Amount", value: Binding(get: { amount ?? 1 }, set: { amountText = String($0) }), in: Self.amounts).labelsHidden()
-                    Picker("Unit", selection: $unit) {
-                        ForEach(ReminderUnit.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    .labelsHidden()
-                    .fixedSize()
-                }
-            case .at:
-                DatePicker("Date and time", selection: $date, in: Date.now..., displayedComponents: [.date, .hourAndMinute])
-                    .labelsHidden()
-            }
+            if request.hasRule { RuleFields(draft: $draft, date: date(of:)) } else { times }
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 Button("Set Reminder", action: set)
                     .keyboardShortcut(.defaultAction)
-                    .disabled(dueAt == nil)
+                    .disabled(setting == nil)
             }
         }
         .padding(20)
         .frame(width: 340)
+        .endsTyping(typing)
         .onAppear {
-            if let reminder = reminders.upcoming(for: subject.id) {
+            // The new one takes its place. An event can have several.
+            if subject.event == nil, let reminder = reminders.upcoming(for: subject.id) {
                 mode = .at
                 date = reminder.dueAt
             }
         }
     }
 
+    @ViewBuilder private var times: some View {
+        Picker("When", selection: $mode) {
+            Text("After a while").tag(Mode.after)
+            Text("On a date").tag(Mode.at)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        switch mode {
+        case .after:
+            HStack(spacing: 6) {
+                Text("In")
+                AmountField(text: $amount, range: Self.amounts)
+                Picker("Unit", selection: $unit) {
+                    ForEach(ReminderUnit.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .labelsHidden()
+                .fixedSize()
+            }
+        case .at:
+            DatePicker("Date and time", selection: $date, in: Date.now..., displayedComponents: [.date, .hourAndMinute])
+                .labelsHidden()
+        }
+    }
+
     private func set() {
-        guard let dueAt else { return }
+        typing.end()
+        // The last digit can make it a time that is over.
+        guard let setting else { return }
         dismiss()
-        Task { await reminders.set(subject, at: dueAt, replacing: request.replacing) }
+        Task { await setting() }
     }
 }
 
@@ -147,7 +168,7 @@ struct RemindersPanel: View {
             Divider()
             switch tab {
             case .upcoming:
-                ReminderList(reminders: reminders.upcoming, emptyTitle: "No reminders", emptyText: "Right-click a PR, a repository, a note, a news item or a work item and choose Remind Me.") {
+                ReminderList(reminders: reminders.upcoming, emptyTitle: "No reminders", emptyText: "Right-click a PR, a repository, a note, a news item, a work item or an event and choose Remind Me.") {
                     UpcomingRow(reminder: $0, noteTitle: noteTitle, show: show, close: close)
                 }
             case .history:
@@ -208,16 +229,32 @@ private struct UpcomingRow: View {
     var body: some View {
         HStack(spacing: 8) {
             ReminderSummary(reminder: reminder, noteTitle: noteTitle, show: show, close: close)
-            Menu("Change") {
-                ReminderTimes(reminders: reminders, subject: reminder.subject, willCustomize: close)
+            // One that has stopped waits for its event.
+            if reminder.stoppedAt == nil {
+                Menu("Change") { OtherTimes(reminders: reminders, reminder: reminder, willCustomize: close) }
+                    .fixedSize()
+                    .accessibilityLabel("Change the reminder for \(reminder.subject.name)")
             }
-            .fixedSize()
-            .accessibilityLabel("Change the reminder for \(reminder.subject.name)")
             Button("Delete") { Task { await reminders.remove(reminder.id) } }
                 .accessibilityLabel("Delete the reminder for \(reminder.subject.name)")
         }
         .controlSize(.small)
         .frame(height: 71)
+    }
+}
+
+/// What a reminder that is to come can change to. The times of one of an event go by the event.
+struct OtherTimes: View {
+    let reminders: ReminderStore
+    let reminder: Reminder
+    var willCustomize: () -> Void = {}
+
+    var body: some View {
+        if reminder.subject.event == nil {
+            ReminderTimes(reminders: reminders, subject: reminder.subject, willCustomize: willCustomize)
+        } else {
+            EventReminderTimes(reminders: reminders, event: reminder.subject, replacing: reminder.id, willCustomize: willCustomize)
+        }
     }
 }
 
@@ -278,8 +315,8 @@ struct ReminderSummary: View {
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Text(subject.name(noteTitle: noteTitle)).font(.body.weight(.medium)).lineLimit(1)
-                Text(reminder.detail).lineLimit(1)
-                Text(reminderTime(reminder.dueAt)).foregroundStyle(.secondary)
+                Text(reminder.detail(in: .current)).lineLimit(1)
+                Text(reminder.stoppedAt == nil ? reminderTime(reminder.dueAt) : Reminder.notInCalendar).foregroundStyle(.secondary)
             }
             .font(.callout)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -362,19 +399,6 @@ extension ReminderSubject {
     func name(noteTitle: (UUID) -> String?) -> String {
         if case .note(let id) = kind, let title = noteTitle(id) { return title }
         return name
-    }
-}
-
-extension Reminder {
-    /// What says more than the name of the subject, such as the title of a PR, or which one it is of an event.
-    var detail: String {
-        switch subject.kind {
-        case .repository: "Repository of \(subject.owner)"
-        case .pullRequest, .jira: oneLine(subject.title ?? "")
-        case .note: "Note"
-        case .news(let item): item.source
-        case .event(let event): rule?.title(for: event.time) ?? ""
-        }
     }
 }
 

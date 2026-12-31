@@ -48,7 +48,7 @@ private struct TodaysReminderRow: View {
     private var time: String { reminders.isToday(reminder) ? clockTime(reminder.dueAt) : reminderTime(reminder.dueAt) }
 
     var body: some View {
-        let name = subject.name(noteTitle: noteTitle)
+        let name = subject.name(noteTitle: noteTitle), detail = reminder.detail(in: .current)
 
         WidgetRow(action: open) {
             VStack(alignment: .leading, spacing: 1) {
@@ -56,21 +56,21 @@ private struct TodaysReminderRow: View {
                 HStack(spacing: 4) {
                     // Not `ReminderMark`: it knows only the subject, which can also have a reminder that is still to come.
                     if isMissed { Image(systemName: "alarm.fill").imageScale(.small).foregroundStyle(.orange).accessibilityLabel("Unread") }
-                    Text("\(time) · \(reminder.detail)")
+                    Text("\(time) · \(detail)")
                 }
                 .font(.callout)
                 .foregroundStyle(.secondary)
             }
             .lineLimit(1)
         }
-        .help("\(name)\n\(reminder.detail)")
+        .help("\(name)\n\(detail)")
         // As in the panel.
         .contextMenu {
             if isMissed {
                 Button("Mark as Read", action: read)
                 Menu("Remind Again") { ReminderTimes(reminders: reminders, subject: subject, replacing: reminder.id) }
             } else {
-                Menu("Change") { ReminderTimes(reminders: reminders, subject: subject) }
+                Menu("Change") { OtherTimes(reminders: reminders, reminder: reminder) }
                 Button("Delete") { Task { await reminders.remove(reminder.id) } }
             }
         }

@@ -6,10 +6,11 @@ struct EventPage: View {
     @Environment(CalendarStore.self) private var calendar
 
     var body: some View {
-        if let event = calendar.selected {
+        if let event = calendar.selected ?? calendar.sought.flatMap({ CalendarEvent($0, in: calendar.calendar) }) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     header(of: event)
+                    if let text = calendar.searchResult { Label(text, systemImage: "calendar.badge.exclamationmark").foregroundStyle(.secondary) }
                     if let own = calendar.own(event) {
                         HStack(spacing: 10) { OwnEventButtons(event: own, calendar: calendar) }.controlSize(.large)
                     }

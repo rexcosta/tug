@@ -23,6 +23,8 @@ import TestSupport
     func unread(for id: ReminderSubject.ID) -> Reminder? { nil }
     func set(_ subject: ReminderSubject, _ preset: ReminderPreset, replacing entry: Reminder.ID?) async {}
     func customize(_ subject: ReminderSubject, replacing entry: Reminder.ID?) {}
+    func customizeRule(for event: ReminderSubject, replacing entry: Reminder.ID?) {}
+    func date(of rule: ReminderRule, for time: EventTime) -> Date? { rule.date(for: time, in: calendar()) }
     func remove(_ id: Reminder.ID) async { kept.removeAll { $0.id == id } }
     func removeAll(of subjects: Set<ReminderSubject.ID>) async { kept.removeAll { subjects.contains($0.subject.id) } }
 

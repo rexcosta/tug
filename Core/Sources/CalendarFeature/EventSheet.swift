@@ -7,6 +7,7 @@ struct EventSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft: EventDraft
     @State private var inserter = PromptInserter()
+    @State private var typing = Typing()
 
     init(draft: EventDraft) { _draft = State(initialValue: draft) }
 
@@ -42,12 +43,13 @@ struct EventSheet: View {
         }
         .padding(20)
         .frame(width: 460)
+        .endsTyping(typing)
     }
 
     private var parts: DatePickerComponents { draft.isAllDay ? .date : [.date, .hourAndMinute] }
 
     private func save() {
-        inserter.endEditing()
+        typing.end()
         // The last digit can make it a problem.
         guard draft.problem == nil else { return }
         calendar.save(draft.event)

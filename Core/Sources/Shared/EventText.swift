@@ -29,6 +29,15 @@ public struct EventText {
         }
     }
 
+    /// "14 January at 16:00", "20 January, all day" or "21 January – 22 January, all day"
+    public func start(of time: EventTime) -> String {
+        let days = time.days(in: calendar), first = date(days.lowerBound)
+        return switch time {
+        case .moments(let start, _): "\(first) at \(clock(start))"
+        case .days: "\(days.lowerBound == days.upperBound ? first : "\(first) – \(date(days.upperBound))"), all day"
+        }
+    }
+
     /// "16:00"
     public func clock(_ moment: Date) -> String { moment.formatted(style.hour().minute()) }
 

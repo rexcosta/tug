@@ -33,6 +33,24 @@ extension CalendarEvent {
     }
 }
 
+extension CalendarEvent {
+    /// What a reminder has of its event.
+    init?(_ subject: ReminderSubject, in calendar: Calendar) {
+        guard let event = subject.event else { return nil }
+        if let own = event.own {
+            self.init(id: .own(own), title: subject.name, time: event.time, place: nil, notes: "")
+        } else if let mac = event.mac {
+            let home = MacCalendarInfo(id: mac.calendar.id, name: mac.calendar.name, account: mac.calendar.account, color: .gray)
+            self.init(
+                id: .mac(mac.id, planned: event.time.start(in: calendar), calendar: home.id), title: subject.name, time: event.time, calendar: home,
+                place: nil, notes: ""
+            )
+        } else {
+            return nil
+        }
+    }
+}
+
 extension MacEvent {
     /// What tells it from all others.
     var eventID: CalendarEvent.ID { .mac(id, planned: planned, calendar: calendar.id) }
