@@ -9,7 +9,7 @@ Choose **Remind Me** in one of these places:
 - the right-click menu of a PR or a repository
 - the details of a PR
 - the **GitHub** menu in the menu bar, while the GitHub window is in front: **Remind Me About This PR** or **Remind Me About This Repository**, for the ones you selected
-- a note in the Notes window: see [Notes](notes.md#reminders)
+- a note in the Notes window, or in [Quick Note](dashboard.md#quick-note) on the dashboard: see [Notes](notes.md#reminders)
 - an item in the News window: see [News](news.md#what-you-can-do-with-an-item)
 - a work item in the Jira window: see [Jira](jira.md#what-you-can-do-with-a-work-item)
 

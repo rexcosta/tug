@@ -38,6 +38,14 @@ First come the [reminders](reminders.md) that went off and that you haven't read
 
 It needs no setup. Reminders have no window of their own, so you can't click the title of this card, or the line that says how many more there are. The alarm clock in the toolbar has [all your reminders](reminders.md#the-reminders-panel), also those for other days.
 
+## Quick Note
+
+A field for a new [note](notes.md), and your notes below it, the one you changed last at the top. A row shows the same as in the list of the [Notes window](notes.md#the-notes-window).
+
+- Type a note in the field. Return starts a new line, and the first line is the title. To save the note, click **Save Note**, or press ⌘Return. The field is empty then, for the next one. What you don't save [isn't lost](notes.md#write-a-note).
+- Click a note to see it in the Notes window.
+- Right-click a note and choose **Remind Me**.
+
 ## Unread News
 
 The [news](news.md) sources that have items you haven't read. Each row shows how many, and the title and the age of the newest one. The sources with the fewest unread items come first, so that a website that writes all day doesn't hide the others.
@@ -71,7 +79,7 @@ To scan, Tug has to know where it may look. Click **Choose What Tug May Clean…
 To refresh all widgets, click **Refresh** in the toolbar, or press ⌘R while the dashboard is in front. They also refresh by themselves:
 
 - **Waiting for My Review** and **My Pull Requests** read GitHub every 5 minutes while you can see the dashboard. The first one has 50 PRs at most, the oldest, and the other one your 20 newest.
-- **Today's Reminders** follows your reminders at once.
+- **Today's Reminders** and **Quick Note** follow your reminders and your notes at once.
 - **Unread News** follows your news, which Tug reads [every 30 minutes](news.md#refresh), also while you can't see the dashboard.
 - **Devices** looks every minute which devices run, while you can see the dashboard. For Android, this starts the [server of `adb`](emulators.md#refresh).
 - **Disk Space** reads how much is free every 5 minutes while you can see the dashboard, and after Tug deleted something in Cleanup.

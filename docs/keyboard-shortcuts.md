@@ -12,6 +12,7 @@ Tug has a few keyboard shortcuts, and adds commands to the menu bar and to right
 | ⇧⌘A | Show the [Actions](actions.md) window |
 | ⇧⌘N | Show the [Notes](notes.md) window |
 | ⌘N | Make a [note](notes.md) |
+| ⌘Return | When the dashboard is in front, save what you typed in [Quick Note](dashboard.md#quick-note) as a note |
 | ⌥⌘N | Show the [News](news.md) window |
 | ⇧⌘K | Show the [Cleanup](cleanup.md) window |
 | ⌘, | [Choose what Tug may clean](cleanup.md#choose-what-tug-may-clean) |
@@ -49,6 +50,7 @@ The **Window** menu brings back the Tug window, the GitHub window, the Actions w
 | --- | --- |
 | A PR in **Waiting for My Review** or **My Pull Requests** on the dashboard | **Open in Browser**, **Remind Me**, **Run Action** |
 | A reminder in **Today's Reminders** on the dashboard | **Mark as Read** and **Remind Again** when it went off. **Change** and **Delete** when it is still to come. |
+| A note in **Quick Note** on the dashboard | **Remind Me** |
 | A source in **Unread News** on the dashboard | **Mark All as Read** |
 | A repository in the GitHub window | **Pin** or **Unpin**, **Remind Me**, **Run Action**, **Choose Folder for Actions…** |
 | A PR in the GitHub window | **Open in Browser**, **Remind Me**, **Run Action** |
