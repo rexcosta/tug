@@ -37,7 +37,7 @@ Tug sends nothing to iCloud itself, and has no analytics. But if iCloud Drive sy
 
 Tug deletes files of other tools only in [Cleanup](cleanup.md#delete): what you ticked, after you click **Delete**, and only where you allowed it. They are gone for good, and don't go to the Trash.
 
-A [note](notes.md) that you delete goes, with its attachments, to the [older versions](data-folder.md#older-versions) of your data, or to the Trash if there are none. So does an attachment that you remove. Tug never deletes older versions.
+A [note](notes.md) that you delete goes, with its attachments, to the [older versions](data-folder.md#older-versions) of your data, or to the Trash if there are none. So does an attachment that you remove. Tug deletes older versions only when you choose [**Delete Older Versions…**](data-folder.md#delete-the-older-versions).
 
 Your screenshots and videos go to the Trash when you choose **Move to Trash** in [Emulators](emulators.md#captures), and only then.
 

@@ -7,6 +7,7 @@ import JiraFeature
 import NewsFeature
 import NotesFeature
 import RemindersFeature
+import StorageFeature
 import SwiftUI
 
 @main
@@ -108,10 +109,14 @@ struct TugApp: App {
 
         Settings {
             FolderWindow(start: delegate.start) { features in
-                // So far, only Cleanup has any.
                 TabView {
                     CleanupSettings(cleanup: features.cleanup)
                         .tabItem { Label("Cleanup", systemImage: "internaldrive") }
+                    DataSettings(
+                        folder: delegate.start.folder, storage: features.storage, noteTitle: NoteStore.title(ofSaved:),
+                        showNotes: { features.notes.show(broughtBack: $0) }, quit: { delegate.quit() }
+                    )
+                        .tabItem { Label("Data", systemImage: "folder") }
                 }
             }
             .frame(width: 560, height: 600)

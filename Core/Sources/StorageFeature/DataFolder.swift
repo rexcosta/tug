@@ -62,6 +62,13 @@ public final class DataFolder {
     /// While the data is copied to its new place, which can take a while.
     private(set) var isMoving = false
 
+    /// What Tug does at its next start. It starts again by itself when it can quit.
+    private(set) var plan: Plan?
+    public var hasPlan: Bool { plan != nil }
+    /// What the person has to know about the step that was planned before this start.
+    var stepProblem: String?
+    @ObservationIgnored private var openID: UUID?
+
     /// The folder that the person chose last, when it couldn't be opened, and whether they were sure.
     private(set) var tried: (place: URL, isSure: Bool)?
 
@@ -102,6 +109,52 @@ public final class DataFolder {
     /// Where the data is, with the folders `Data` and `Large Files`. Nil until the person has chosen.
     package var place: URL? { usual == nil ? home : remembered?.place }
     private var remembered: Remembered? { usual == nil ? nil : preferences.flatMap(Remembered.init) }
+
+    // MARK: The next start
+
+    func plan(_ step: NextStep) throws {
+        guard let openID else { return }
+        let plan = Plan(step: step, folder: openID)
+        try plan.save(in: home)
+        self.plan = plan
+    }
+
+    /// For when Tug doesn't quit after all.
+    public func forgetPlan() {
+        guard hasPlan else { return }
+        plan = nil
+        do { try Plan.delete(in: home) } catch {
+            stepProblem = "Tug couldn’t forget that you want to go back, and does it at the next start: \(error.localizedDescription)"
+        }
+    }
+
+    private func followPlan(in folder: VersionedFolder, id: UUID) async {
+        do {
+            guard let plan = try await onDisk({ [home] in try Plan.take(in: home) }), plan.folder == id else { return }
+            defer { try? Plan.delete(in: home) }
+            if let before = plan.before {
+                do {
+                    // Tug can be stopped here too.
+                    try await folder.goBack(to: before, ofFolder: id) { [home] _ in try await onDisk { try plan.save(in: home) } }
+                } catch let error as NotAsBefore { throw error } catch {
+                    throw NotAsBefore(reason: (error as? VersionedFolder.Problem)?.text ?? error.localizedDescription)
+                }
+                stepProblem = "Tug was stopped while it went back to an older version. You have the data of before again."
+                return
+            }
+            guard case .goBack(let version) = plan.step else { return }
+            try await folder.goBack(to: version, ofFolder: id) { [home] before in
+                var plan = plan
+                plan.before = before
+                try await onDisk { [plan] in try plan.save(in: home) }
+            }
+        } catch let error as NotAsBefore {
+            stepProblem = "Tug couldn’t go back, and your data may not be complete. In Settings > Data, go back to a version that is: \(error.reason)"
+        } catch {
+            let reason = (error as? VersionedFolder.Problem)?.text ?? error.localizedDescription
+            stepProblem = "Tug couldn’t go back to the older version, and nothing has changed: \(reason)"
+        }
+    }
 
     // MARK: Opening
 
@@ -317,7 +370,12 @@ public final class DataFolder {
             }
         }
         try await oldNotes.move(to: folder)
-        let storage = FolderStorage(folder, try await FolderStorage.Contents(of: folder)) {
+        await followPlan(in: folder, id: id)
+        openID = id
+        let places = FolderStorage.Places(
+            largeFiles: place.appending(path: "Large Files", directoryHint: .isDirectory), history: keepsHistory ? history(of: id) : nil
+        )
+        let storage = FolderStorage(folder, try await FolderStorage.Contents(of: folder), places) {
             // Something else can be in its place.
             guard try await onDisk({ try Marker.id(in: data) }) == id else { throw VersionedFolder.Problem.notFound }
             return try await VersionedFolder.open(data, settings: settings)

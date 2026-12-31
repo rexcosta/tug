@@ -32,47 +32,42 @@ Tug makes a version about 10 seconds after your last change, during long work ev
 
 The versions are in `~/Library/Application Support/Tug/History`, and so only on this Mac. They are no backup for a broken disk: for that, use Time Machine or another backup of the whole Mac.
 
-**What you delete stays in the older versions.** This is so for a deleted note, its attachments, and also a password that was in it.
+To see them, choose **Tug > Settings…** and click **Data**. The list says when each version was made, and what changed. The newest one is what you had when the list was read. Tug reads it again when you come back to the Settings window.
+
+**What you delete stays in the older versions.** This is so for a deleted note, its attachments, and also a password that was in it. To get rid of it, see [Delete the older versions](#delete-the-older-versions).
 
 ### Get a deleted note back
 
-Tug can't show the older versions yet, but Terminal can:
+1. In **Settings > Data**, select the version that says "1 note deleted", or any version before it that still had the note.
+2. Click **Bring Back Notes…**. Tug shows the notes of that version, and of the one before it, that aren't there now.
+3. Tick the ones that you want, and click **Bring Back**.
 
-1. Quit Tug.
-2. Open Terminal, and find the ID of your folder. If your folder is another one, use its path.
-
-   ```sh
-   cd ~/Documents/Tug/Data
-   cat tug.json
-   ```
-
-3. Tell git where the older versions are. This counts until you close the Terminal window.
-
-   ```sh
-   export GIT_DIR="$HOME/Library/Application Support/Tug/History/<ID of the folder>.git" GIT_WORK_TREE="$PWD"
-   ```
-
-4. List the versions in which notes changed:
-
-   ```sh
-   git log --oneline -- Notes
-   ```
-
-5. Find the version that says "1 note deleted", and see which note it was. Its ID is the long name after `Notes/`.
-
-   ```sh
-   git show --name-status <version>
-   ```
-
-6. Bring the note back from the version before it, which is what `~1` means:
-
-   ```sh
-   git restore --source=<version>~1 -- Notes/<ID of the note>
-   ```
-
-7. Close the Terminal window, and open Tug. The note's reminder doesn't come back.
+The notes come back with their attachments, and everything else stays as it is. If a large attachment isn't in `Large Files` anymore, the note comes back without it, and Tug says so. Their reminders don't come back.
 
 If the note isn't in any version, look in the Trash: Tug puts it there when git doesn't have it.
+
+### Go back with everything
+
+1. In **Settings > Data**, select a version.
+2. Click **Go Back…**, and then **Go Back**. Tug quits, and opens again by itself.
+
+Everything in the folder is then as it was: notes, reminders, actions, news and what you chose. So a reminder that you have deleted since then is there again. What you had before you went back stays in the list, so you can also go forward again. What Cleanup may delete doesn't change.
+
+If going back doesn't work, or Tug is stopped in the middle, Tug opens with the data that you had, and says so at the bottom of its windows.
+
+### Delete the older versions
+
+In **Settings > Data**, click **Delete Older Versions…**, for example to get rid of a password or to free space. Your data of now stays, but you can't go back anymore, and deleted notes are gone for good. Large attachments that no note has anymore go to the Trash. Backups of your Mac, such as Time Machine, can still have all of it.
+
+### Use git yourself
+
+The older versions are a normal git repository. Quit Tug first. The ID of your folder is in `Data/tug.json`.
+
+```sh
+cd ~/Documents/Tug/Data
+export GIT_DIR="$HOME/Library/Application Support/Tug/History/<ID of the folder>.git" GIT_WORK_TREE="$PWD"
+git log --oneline
+```
 
 ## Another Mac, and iCloud
 

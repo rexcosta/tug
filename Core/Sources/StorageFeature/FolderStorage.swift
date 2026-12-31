@@ -19,12 +19,21 @@ public final class FolderStorage: Storage {
     private struct Step {
         let path: String
         let data: Data?
+        /// The path of a file that has to be on the disk first.
+        var needs: String?
 
         /// Whether the file at a path is another one after this, or gone with the folder that it is in.
         func changes(_ path: String) -> Bool { path == self.path || data == nil && path.hasPrefix(self.path + "/") }
     }
 
     @ObservationIgnored private var folder: VersionedFolder
+    /// Of the files that are not in the folder.
+    struct Places: Sendable {
+        var largeFiles: URL
+        /// Nil: there are no older versions.
+        var history: URL?
+    }
+    @ObservationIgnored let places: Places
     /// Opens the folder once more. Fails when another one is in its place.
     @ObservationIgnored private let reopen: @MainActor () async throws -> VersionedFolder
     /// Whether the folder was gone, such as with its disk. An open one doesn't work again when it is back.
@@ -39,8 +48,8 @@ public final class FolderStorage: Storage {
     @ObservationIgnored private var saving: Task<Void, Never>?
     @ObservationIgnored private var retry: Task<Void, Never>?
 
-    init(_ folder: VersionedFolder, _ contents: Contents, reopen: @escaping @MainActor () async throws -> VersionedFolder) {
-        (self.folder, self.contents, self.reopen) = (folder, contents, reopen)
+    init(_ folder: VersionedFolder, _ contents: Contents, _ places: Places, reopen: @escaping @MainActor () async throws -> VersionedFolder) {
+        (self.folder, self.contents, self.places, self.reopen) = (folder, contents, places, reopen)
     }
 
     // MARK: Storage
@@ -54,11 +63,13 @@ public final class FolderStorage: Storage {
         save()
     }
 
-    public func remove(_ path: String) {
+    public func remove(_ path: String) { remove(path, once: nil) }
+
+    private func remove(_ path: String, once other: String?) {
         let gone = contents.files.filter { $0 == path || $0.hasPrefix(path + "/") }
         contents.files.subtract(gone)
         for path in gone { (contents.data[path], contents.places[path]) = (nil, nil) }
-        waiting.append(Step(path: path, data: nil))
+        waiting.append(Step(path: path, data: nil, needs: other))
         save()
     }
 
@@ -69,7 +80,7 @@ public final class FolderStorage: Storage {
         let time = Date.now.formatted(style.year().month().day().time(includingFractionalSeconds: false)), name = path as NSString
         let other = "\(name.deletingPathExtension) (unreadable \(time)).\(name.pathExtension)"
         write(data, to: other)
-        remove(path)
+        remove(path, once: other)
         unreadable.append(other)
     }
 
@@ -107,7 +118,7 @@ public final class FolderStorage: Storage {
                 let step = waiting.removeFirst()
                 // Only the latest content counts. But what goes away has its own on the way to the Trash.
                 if step.data != nil, waiting.first(where: { $0.changes(step.path) })?.data != nil { continue }
-                if let reason = isHeldUp(step.path) ? problem : await perform(step) {
+                if let reason = isHeldUp(step) ? problem : await perform(step) {
                     problem = reason
                     failed.append(step)
                 } else {
@@ -119,6 +130,8 @@ public final class FolderStorage: Storage {
             if failed.isEmpty { problem = nil } else { saveLater() }
         }
     }
+
+    private func isHeldUp(_ step: Step) -> Bool { isHeldUp(step.path) || step.needs.map { other in failed.contains { $0.path == other } } == true }
 
     /// Whether something here couldn't be removed yet. When that goes, it would take a new file with it. For the disk, `X.png` and `x.png` are
     /// the same.
@@ -167,6 +180,79 @@ public final class FolderStorage: Storage {
         defer { clock.cancel() }
         for await isDone in ends { return isDone }
         return false
+    }
+
+    // MARK: Older versions
+
+    /// The newest first, and that one has what is there now.
+    func versions() async throws(VersionsProblem) -> [VersionedFolder.Version] {
+        await settle()
+        do {
+            try await findAgain()
+            await folder.makeVersion()
+            if let problem = await folder.historyProblem { throw VersionedFolder.Problem.history(problem) }
+            return try await folder.versions()
+        } catch VersionedFolder.Problem.history(let problem) { throw .history(problem) } catch { throw .other(reason(error)) }
+    }
+
+    /// The notes of this version, and of the one before it, that aren't there now.
+    func deletedNotes(in version: VersionedFolder.Version.ID) async throws(StorageError) -> DeletedNotes {
+        await settle()
+        do {
+            try await findAgain()
+            // git has less to do then while its files are copied. A copy that it changed meanwhile can't be read, and the next try works.
+            await folder.makeVersion()
+            return try await DeletedNotes.find(in: version, of: places, without: contents.files)
+        } catch { throw StorageError(errorDescription: reason(error)) }
+    }
+
+    func hasNote(_ id: UUID) -> Bool { contents.files.contains(DeletedNotes.file(of: id)) }
+
+    /// `note.json` comes last. Without it, the files are no note. Gives the names of the attachments that aren't there anymore: a note comes back
+    /// without them.
+    func bringBack(_ notes: [DeletedNote]) async throws(StorageError) -> [String] {
+        var missing: [String] = []
+        for note in notes where !hasNote(note.id) {
+            do {
+                for (path, file) in note.files.sorted(by: { $0.key < $1.key }) {
+                    if try await onDisk({ try FolderMove.isThere(file) }) { _ = try await copy(file, to: path) } else {
+                        missing.append(URL(filePath: path).lastPathComponent)
+                    }
+                }
+            } catch {
+                remove("Notes/\(note.id.uuidString)")
+                throw StorageError(errorDescription: error.localizedDescription)
+            }
+            write(note.text, to: DeletedNotes.file(of: note.id))
+        }
+        return missing
+    }
+
+    /// Nobody can go back after this. The large files that only older versions had go to the Trash.
+    func deleteOlderVersions() async throws(StorageError) {
+        await settle()
+        do {
+            try await findAgain()
+            try await folder.deleteOlderVersions()
+            try await onDisk { [places] in try DeletedNotes.removeOld(of: places) }
+        } catch { throw StorageError(errorDescription: reason(error)) }
+    }
+
+    /// Of the files that `deleteOlderVersions()` puts in the Trash.
+    func unusedLargeFilesSize() async -> Int64 {
+        let used = Set(contents.places.values.map { $0.lastPathComponent.lowercased() }), folder = places.largeFiles
+        return await (try? onDisk {
+            // The names that the package gives them. Anything else there is the person's own.
+            let names = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter {
+                $0.wholeMatch(of: /[^\/]* [0-9][A-F][0-9A-F]{4}(\.[^.\/]*)?/) != nil && !used.contains($0.lowercased())
+            }
+            return try names.reduce(0) { try $0 + Int64(folder.appending(path: $1).resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) }
+        }) ?? 0
+    }
+
+    enum VersionsProblem: Error {
+        case history(VersionedFolder.HistoryProblem)
+        case other(String)
     }
 
     /// Nil when it worked. Otherwise the reason.

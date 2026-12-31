@@ -18,7 +18,7 @@ import VersionedFolder
             .changed, "actions.json", "firebase.json", "github.json", "jira.json", "news-read.json", "news.json"
         )),
         ("Other files", changes(.added, "actions (unreadable 2026-12-30 180203).json")),
-        ("Actions, Other files", changes(.changed, "actions.json", "tug.json")),
+        ("Actions, Settings", changes(.changed, "actions.json", "tug.json")),
     ]) private func aTitleSaysWhatChanged(title: String, changes: [Change]) {
         #expect(VersionTitle.text(.saved, changes) == title)
     }
