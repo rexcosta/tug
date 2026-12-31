@@ -220,6 +220,15 @@ import VersionedFolder
         #expect(folder.question == .taken(place.url) && place.text("Data/theirs.txt") == "theirs" && isWhole(place.home("")))
     }
 
+    /// A `Data` without its large files would look complete.
+    @Test func dataGetsItsNameLast() async throws {
+        try makeOldData()
+        let theirs = place.file("Large Files/theirs.mov")
+        place.afterCopy = { _ in try write("theirs", to: theirs) }
+        #expect(await place.choosing().use() == nil)
+        #expect(contents(of: place.url) == ["Large Files"] && isWhole(place.home("")))
+    }
+
     /// `home` is in there, and its data would be its own copy.
     @Test func theFolderAboveTheOldPlaceIsNoNewPlace() async throws {
         let support = try temporaryFolder(), home = support.appending(path: "Tug")
