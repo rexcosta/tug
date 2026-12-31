@@ -45,6 +45,23 @@ import VersionedFolder
         #expect(!contents(of: place.url).contains("next.json"))
     }
 
+    /// The older version has the old number, and this Tug writes into what comes back.
+    @Test func goingBackKeepsTheNewNumber() async throws {
+        let older = try await run(write("1", "actions.json"))
+        let mark = try #require(place.text("Data/tug.json"))
+        let before: String
+        do {
+            let storage = try await place.open()
+            storage.write(Data(mark.replacingOccurrences(of: #""format" : 2"#, with: #""format" : 1"#).utf8), to: "tug.json")
+            #expect(await storage.finish() == nil)
+            before = try #require(try await storage.versions().first).id
+        }
+        #expect(try before != older && place.git("show", "\(before):tug.json").contains(#""format" : 1"#))
+        let (folder, storage) = try await start(planning: .goBack(version: before))
+        #expect(storage.read("actions.json") == Data("1".utf8) && folder.stepProblem == nil)
+        #expect(place.text("Data/tug.json") == mark)
+    }
+
     @Test func andForwardAgain() async throws {
         let older = try await run(write("1", "actions.json")), newer = try await run(write("2", "actions.json"))
         do { #expect(try await start(planning: .goBack(version: older)).storage.read("actions.json") == Data("1".utf8)) }

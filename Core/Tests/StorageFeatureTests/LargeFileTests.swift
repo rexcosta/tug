@@ -155,15 +155,15 @@ import VersionedFolder
         #expect(await storage.place(for: [try file(45_000_000)]) == .bySize(over: 50_000_000) && asked.questions.isEmpty)
     }
 
-    /// The format stays 1: a Tug from before the choice opens the folder, and so does this one with what a later Tug might write.
+    /// The choice needs no new number, and this Tug opens the folder also with what a later one might write.
     @Test func otherTugsReadTheMark() async throws {
-        struct Before: Decodable { let format: Int, id: UUID }
+        struct Start: Decodable { let format: Int, id: UUID }
         let storage = try await open(answer: nil), id = try #require(place.id)
         storage.largeFiles = .init(over: 1_000_000, choice: .versions)
         #expect(await storage.finish() == nil)
-        let mark = try JSONDecoder().decode(Before.self, from: Data(contentsOf: place.file("Data/tug.json")))
-        #expect(mark.format == 1 && mark.id.uuidString == id)
-        let later = Data(#"{"format":1,"id":"\#(id)","largeFiles":"somewhere","largeOver":-5}"#.utf8)
+        let mark = try JSONDecoder().decode(Start.self, from: Data(contentsOf: place.file("Data/tug.json")))
+        #expect(mark.format == 2 && mark.id.uuidString == id)
+        let later = Data(#"{"format":2,"id":"\#(id)","largeFiles":"somewhere","largeOver":-5}"#.utf8)
         #expect(LargeFileRule(in: later) == .init())
         try later.write(to: place.file("Data/tug.json"))
         #expect(try Marker.id(in: place.file("Data"))?.uuidString == id)

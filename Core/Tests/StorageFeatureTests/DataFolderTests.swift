@@ -18,9 +18,23 @@ import TestSupport
     @Test func theFirstStartMakesTheFolderAndMarksIt() async throws {
         do { _ = try await place.open() }
         let mark = try #require(place.text("Data/tug.json"))
-        #expect(mark.wholeMatch(of: /\{\n  "format" : 1,\n  "id" : "[0-9A-F-]{36}"\n\}/) != nil)
+        #expect(mark.wholeMatch(of: /\{\n  "format" : 2,\n  "id" : "[0-9A-F-]{36}"\n\}/) != nil)
         do { _ = try await place.open() }
         #expect(place.text("Data/tug.json") == mark && contents(of: place.url) == ["Data"])
+    }
+
+    /// So that an older Tug leaves it alone: that one would lose what this one saves.
+    @Test func aFolderFromBeforeGetsTheNewNumber() async throws {
+        let id = "6F9619FF-8B86-D011-B42D-00C04FC964FF"
+        try write(#"{"format":1,"id":"\#(id)","largeOver":5000000,"largeFiles":"apart"}"#, to: place.file("Data/tug.json"))
+        let mark = "{\n  \"format\" : 2,\n  \"id\" : \"\(id)\",\n  \"largeFiles\" : \"apart\",\n  \"largeOver\" : 5000000\n}"
+        do {
+            let storage = try await place.open()
+            #expect(place.text("Data/tug.json") == mark && storage.read("tug.json") == Data(mark.utf8))
+            #expect(storage.largeFiles == LargeFileRule(over: 5_000_000, choice: .apart))
+        }
+        do { _ = try await place.open() }
+        #expect(place.text("Data/tug.json") == mark)
     }
 
     @Test func onlyOneTugHasItOpen() async throws {
@@ -47,7 +61,7 @@ import TestSupport
     }
 
     @Test func theFolderOfALaterTugStaysAsItIs() async throws {
-        let mark = #"{"format":2,"id":7}"#
+        let mark = #"{"format":3,"id":7}"#
         try write(mark, to: place.file("Data/tug.json"))
         try write("old", to: place.file("Notes/x.txt"))
         let folder = place.folder()
