@@ -10,7 +10,7 @@ Tug reads GitHub through the [GitHub CLI](https://cli.github.com) (`gh`), with t
 - [Claude Code](https://code.claude.com/docs/en/setup), only if you use [actions](actions.md)
 - `firebase`, only if you use the [Firebase](firebase.md#what-you-need) window
 - `acli`, only if you use the [Jira](jira.md#what-you-need) window
-- Android Studio or Xcode, only if you use the [Emulators](emulators.md#what-you-need) window
+- Android Studio or Xcode, only if you use the [Emulators](emulators.md#what-you-need) window or the widget [Devices](dashboard.md#devices)
 - your permission to read the events of the Calendar app, only if you want them in the [Calendar](calendar.md#let-tug-see-your-events) window
 
 ## The first start

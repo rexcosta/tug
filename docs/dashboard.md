@@ -18,8 +18,19 @@ The [news](news.md) sources that have items you haven't read. Each row shows how
 
 It needs at least one source. Click **Add Source…** to [add the first](news.md#add-a-source).
 
+## Devices
+
+The Android emulators and iOS simulators of your Mac, each with its state and its system. Those that start, run or stop come first, in the order in which they came up. Then come those that are off, the most likely one first: the one that you selected last in the [Emulators window](emulators.md#the-emulators-window), then the simulators by their last start, and then the others as in the list of that window.
+
+- Click **Start** or **Stop** next to a device. Both do the [same as in the window](emulators.md#start-and-stop). A spinner takes the place of the button until the device is done.
+- If a start or a stop fails, the device has a red triangle until you try again. Hold the pointer over the triangle to see why.
+- Click a device to see it in the Emulators window.
+
+It needs Android Studio or Xcode. One of them is enough: see [What you need](emulators.md#what-you-need).
+
 ## Refresh
 
 To refresh all widgets, click **Refresh** in the toolbar, or press ⌘R while the dashboard is in front. They also refresh by themselves:
 
 - **Unread News** follows your news, which Tug reads [every 30 minutes](news.md#refresh), also while you can't see the dashboard.
+- **Devices** looks every minute which devices run, while you can see the dashboard. For Android, this starts the [server of `adb`](emulators.md#refresh).
