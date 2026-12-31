@@ -62,11 +62,9 @@ struct LargeFileQuestion: Equatable, Sendable {
 
     /// A sheet, and nothing that Tug waits for: this comes from a task. Without a window, the file goes to `Large Files`, which can't fill the
     /// history. Nil when the person cancels.
-    @MainActor static func ask(_ question: LargeFileQuestion) async -> Answer? {
-        let windows = [NSApp.keyWindow].compactMap(\.self) + NSApp.orderedWindows
-        guard let window = windows.first(where: { $0.isVisible && $0.canBecomeMain && !($0 is NSPanel) && $0.attachedSheet == nil }) else {
-            return Answer(keepsVersions: false, isForAll: false)
-        }
+    /// `name`: the window that shows the files.
+    @MainActor static func ask(_ question: LargeFileQuestion, in name: String?) async -> Answer? {
+        guard let window = await window(named: name) else { return Answer(keepsVersions: false, isForAll: false) }
         let alert = NSAlert()
         (alert.messageText, alert.informativeText, alert.showsSuppressionButton) = (question.title, question.text, true)
         alert.suppressionButton?.title = "Don’t ask again"
@@ -81,4 +79,19 @@ struct LargeFileQuestion: Equatable, Sendable {
         default: nil
         }
     }
+
+    /// Waits for the window, which may only be on its way, and for another question in it. After 2 seconds without it, any window will do.
+    @MainActor private static func window(named name: String?) async -> NSWindow? {
+        var tries = 0
+        while let name, tries < 20 {
+            if let window = window(named: name, in: NSApp.windows), window.isVisible {
+                if window.attachedSheet == nil { return window }
+            } else { tries += 1 }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return NSApp.orderedWindows.first { $0.isVisible && $0.canBecomeMain && !($0 is NSPanel) && $0.attachedSheet == nil }
+    }
+
+    /// SwiftUI gives a window the ID of its scene.
+    @MainActor static func window(named name: String, in windows: [NSWindow]) -> NSWindow? { windows.first { $0.identifier?.rawValue == name } }
 }

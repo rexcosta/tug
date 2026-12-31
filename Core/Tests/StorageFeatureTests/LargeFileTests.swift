@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Shared
 import Testing
 import TestSupport
@@ -35,6 +35,35 @@ import VersionedFolder
         #expect(asked.questions == [LargeFileQuestion(files: [.init(name: "a.mov", size: 10_000_001)], over: 10_000_000)])
         // It wasn't for all.
         #expect(storage.largeFiles == .init())
+    }
+
+    /// The copy has what the link leads to.
+    @Test func aLinkToALargeFileAsksToo() async throws {
+        let storage = try await open(answer: nil), link = try temporaryFolder().appending(path: "link.mov")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: try file(10_000_001))
+        #expect(await storage.place(for: [link]) == nil && asked.questions.first?.files.first?.name == "link.mov")
+    }
+
+    @Test func aChoiceOfALaterTugStaysWhenTheSizeChanges() async throws {
+        do { _ = try await place.open() }
+        let id = try #require(place.id)
+        try write(#"{"format":1,"id":"\#(id)","largeFiles":"somewhere"}"#, to: place.file("Data/tug.json"))
+        let storage = try await open(answer: nil)
+        storage.largeFiles.over = 50_000_000
+        #expect(await storage.finish() == nil)
+        #expect(place.text("Data/tug.json")?.contains("somewhere") == true && place.text("Data/tug.json")?.contains("50000000") == true)
+    }
+
+    /// The Emulators window is in front when it makes a note.
+    @Test func theQuestionIsInTheWindowWithTheNotes() {
+        let windows = ["emulators", "notes"].map { name in
+            let window = NSWindow(contentRect: .zero, styleMask: .titled, backing: .buffered, defer: true)
+            window.isReleasedWhenClosed = false
+            window.identifier = NSUserInterfaceItemIdentifier(name)
+            return window
+        }
+        #expect(LargeFileQuestion.window(named: "notes", in: windows) === windows[1])
+        #expect(LargeFileQuestion.window(named: "notes", in: [windows[0]]) == nil)
     }
 
     @Test func severalFilesAskOnce() async throws {
@@ -78,8 +107,8 @@ import VersionedFolder
     @Test(arguments: [LargeFileRule.Choice.ask, .versions]) func withoutAHistoryLargeFilesStayApart(choice: LargeFileRule.Choice) async throws {
         try write("in the way", to: place.history)
         let storage = try await open(answer: nil)
+        // Right after the start, when git hasn't been asked for anything yet.
         storage.largeFiles.choice = choice
-        _ = await storage.finish()
         #expect(await storage.place(for: [try file(10_000_001)]) == .bySize(over: 10_000_000) && asked.questions.isEmpty)
     }
 

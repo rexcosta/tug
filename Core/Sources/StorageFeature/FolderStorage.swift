@@ -17,11 +17,16 @@ public final class FolderStorage: Storage {
     var largeFiles: LargeFileRule {
         didSet {
             guard largeFiles != oldValue, var mark = read(Marker.path).flatMap({ try? JSONDecoder().decode(Marker.self, from: $0) }) else { return }
-            (mark.largeOver, mark.largeFiles) = (largeFiles.over, largeFiles.choice.rawValue)
+            // Only what the person changed: a later Tug can have written a choice that this one doesn't know.
+            if largeFiles.over != oldValue.over { mark.largeOver = largeFiles.over }
+            if largeFiles.choice != oldValue.choice { mark.largeFiles = largeFiles.choice.rawValue }
             if let data = try? mark.encoded() { write(data, to: Marker.path) }
         }
     }
-    @ObservationIgnored var askAboutLargeFiles: @MainActor (LargeFileQuestion) async -> LargeFileQuestion.Answer? = LargeFileQuestion.ask
+    /// The ID of the window that shows the attachments.
+    @ObservationIgnored public var windowForQuestions: String?
+    /// For tests. Nil: a sheet.
+    @ObservationIgnored var askAboutLargeFiles: (@MainActor (LargeFileQuestion) async -> LargeFileQuestion.Answer?)?
 
     /// Writes a file. Without data, it takes away what is at the path.
     private struct Step {
@@ -101,26 +106,29 @@ public final class FolderStorage: Storage {
 
     public func place(for files: [URL]) async -> FilePlace? {
         let over = largeFiles.over
-        // Without older versions, there is nothing to choose.
+        guard largeFiles.choice != .apart else { return .bySize(over: over) }
+        // Without older versions, there is nothing to choose. Right after the start, only a try says whether git is there.
+        await folder.makeVersion()
         guard places.history != nil, await folder.historyProblem == nil else { return .bySize(over: over) }
-        switch largeFiles.choice {
-        case .apart: return .bySize(over: over)
-        case .versions: return .versions
-        case .ask: break
-        }
+        if largeFiles.choice == .versions { return .versions }
         // A file that can't be read has its reason when it is copied.
         let all = try? await onDisk {
             files.compactMap { file -> LargeFileQuestion.File? in
-                let values = try? file.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+                let values = try? file.resolvingSymlinksInPath().resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
                 guard values?.isRegularFile == true, let size = values?.fileSize else { return nil }
                 return .init(name: file.lastPathComponent, size: Int64(size))
             }
         }
         let large = (all ?? []).filter { $0.size > over && $0.size <= LargeFileRule.most }
         guard !large.isEmpty else { return .bySize(over: over) }
-        guard let answer = await askAboutLargeFiles(LargeFileQuestion(files: large, over: over)) else { return nil }
+        guard let answer = await ask(LargeFileQuestion(files: large, over: over)) else { return nil }
         if answer.isForAll { largeFiles.choice = answer.keepsVersions ? .versions : .apart }
         return answer.keepsVersions ? .versions : .bySize(over: over)
+    }
+
+    private func ask(_ question: LargeFileQuestion) async -> LargeFileQuestion.Answer? {
+        if let askAboutLargeFiles { return await askAboutLargeFiles(question) }
+        return await LargeFileQuestion.ask(question, in: windowForQuestions)
     }
 
     public func copy(_ file: URL, to path: String, as place: FilePlace) async throws -> Int64 {

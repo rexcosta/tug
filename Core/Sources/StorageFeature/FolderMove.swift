@@ -34,6 +34,8 @@ struct FolderMove: Sendable {
     /// there has its large files.
     func copy(from old: URL, to new: URL) throws {
         let files = FileManager.default
+        // The copy would copy itself.
+        guard !FolderChoice.isInside(new, dataAt: old) else { throw DataFolder.Problem.failed("This folder is inside your data. Choose another one.") }
         try files.createDirectory(at: new, withIntermediateDirectories: true)
         var names: [String] = []
         for name in Self.names where try Self.isThere(old.appending(path: name)) {
@@ -46,6 +48,7 @@ struct FolderMove: Sendable {
             guard try Self.isEqual(original, place) else { throw Taken() }
         }
         func unfinished(_ name: String) -> URL { new.appending(path: Self.unfinished(name)) }
+        var done: [String] = []
         func removeUnfinished(_ name: String) throws { if try Self.isThere(unfinished(name)) { try files.removeItem(at: unfinished(name)) } }
         do {
             for name in names {
@@ -56,14 +59,22 @@ struct FolderMove: Sendable {
                 guard try Self.isEqual(original, unfinished(name)) else {
                     throw DataFolder.Problem.failed("The copy of “\(name)” is different from the original. Your data is still in its old place.")
                 }
+                // The original goes to the Trash soon, and until then the copy may be only in the memory of the Mac.
+                try Self.sync(unfinished(name))
             }
             for name in names.reversed() {
                 let place = new.appending(path: name)
                 // Files can have come there during the copy.
                 try Self.removeEmpty(place)
                 try files.moveItem(at: unfinished(name), to: place)
+                done.append(name)
             }
+            try Self.sync(new, isLast: true)
         } catch {
+            // A `Large Files` alone would stay for good. It got its name a moment ago, and goes only when it is still nothing but a copy.
+            for name in done where (try? Self.isEqual(old.appending(path: name), new.appending(path: name))) == true {
+                try? files.removeItem(at: new.appending(path: name))
+            }
             for name in names { try? removeUnfinished(name) }
             throw error
         }
@@ -100,6 +111,8 @@ struct FolderMove: Sendable {
     /// for good.
     func discard(_ old: URL, state: [String: String], usedAt new: URL) throws {
         let now = try self.state(of: old)
+        // Its disk can be away. Then a later start does this.
+        guard try !now.isEmpty || Self.isThere(old) else { throw CocoaError(.fileNoSuchFile) }
         guard now.allSatisfy({ state[$0.key] == $0.value }) else { return }
         for name in Self.names.reversed() where now[name] != nil {
             let item = old.appending(path: name)
@@ -112,6 +125,20 @@ struct FolderMove: Sendable {
     }
 
     // MARK: Files
+
+    /// Writes a file, or a folder with all that is in it, from the memory of the Mac to the disk. With `isLast`, only the folder itself, and the
+    /// disk also writes what it has in its own memory.
+    private static func sync(_ item: URL, isLast: Bool = false) throws {
+        let inside = isLast ? [] : try FileManager.default.subpathsOfDirectory(atPath: item.path).map { item.appending(path: $0) }
+        for item in try inside.filter({ try !isLink($0) }) + [item] {
+            let file = open(item.path, O_RDONLY)
+            guard file >= 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
+            defer { close(file) }
+            if isLast, fcntl(file, F_FULLFSYNC) == 0 { return }
+            // Some disks in the network can't do this.
+            guard fsync(file) == 0 || [EINVAL, ENOTSUP].contains(errno) else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
+        }
+    }
 
     /// macOS's own, and at the top the file with which git finds the older versions.
     private static func counts(_ path: String, in folder: URL) -> Bool {

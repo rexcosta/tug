@@ -22,7 +22,7 @@ When the folder already has data of Tug, Tug says when it was last changed, and 
    - If the folder has no data of Tug, Tug moves yours there.
    - If it has data of Tug, Tug uses that data from then on, and yours stays where it is.
 
-Tug then quits, and opens again by itself. When it moves your data, it copies it, compares the copy with the original, and only then puts the original in the Trash. Other files in the old folder stay, such as your screenshots. The older versions stay on this Mac, and go on. If something goes wrong, Tug opens with your data in its old place, and says why.
+Tug then quits, and opens again by itself. When it moves your data, it copies it, compares the copy with the original, and only then puts the original in the Trash. Other files in the old folder stay, such as your screenshots. The older versions stay on this Mac, and go on. If something goes wrong, Tug opens with your data in its old place, and says why. If the original can't go to the Trash, such as on some disks in a network, Tug says so. You can delete it yourself then.
 
 ## What is in it
 

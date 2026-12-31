@@ -74,7 +74,7 @@ struct FolderScreen: Equatable {
         case (nil, .startsEmpty(let url, let canPutBack)):
             (title, buttons) = ("Start Without Your Data?", [.choose, .startEmpty(url)] + (canPutBack ? [.putBackIn(url)] : []))
             text = "Tug can’t use the data that it had. In \(name(url)), it starts empty. Your data stays where it is."
-                + (canPutBack ? "\n\nWhen that data is lost, such as with its disk, Tug can put the newest version that it kept in this folder. Attachments in “Large Files” aren’t in there." : "")
+                + (canPutBack ? "\n\nIf its disk still exists, connect it and open Tug again. If the data is lost, Tug can put the newest version that it kept in this folder. Attachments in “Large Files” aren’t in there." : "")
         case (nil, .incomplete(let url)):
             (title, buttons) = ("Your Data May Not Be Complete", (canPutBack ? [.putBack] : []) + [.choose, .useAsItIs])
             text = "In \(name(url)), Tug’s file “tug.json” is missing. Someone may have deleted more."

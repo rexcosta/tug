@@ -34,6 +34,7 @@ final class Features {
     init(storage: FolderStorage, windows: WindowOpener) {
         self.storage = storage
         self.windows = windows
+        storage.windowForQuestions = NotesWindow.id
         dashboard = DashboardStore(storage: storage)
         news = NewsStore(storage: storage)
         firebase = FirebaseStore(storage: storage)

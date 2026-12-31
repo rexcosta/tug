@@ -77,6 +77,11 @@ enum FolderChoice: Equatable, Sendable {
 
     static func isSame(_ one: URL, _ other: URL) -> Bool { path(of: one) == path(of: other) }
 
+    /// Whether a folder is inside the data, also when only a link of the data leads there.
+    static func isInside(_ folder: URL, dataAt place: URL) -> Bool {
+        FolderMove.names.contains { "\(path(of: folder))/".hasPrefix("\(path(of: place.appending(path: $0)))/") }
+    }
+
     /// To compare. Most disks don't tell capitals from small letters. A folder that isn't there yet can be in one that a link leads to.
     private static func path(of url: URL) -> String {
         let url = url.standardizedFileURL

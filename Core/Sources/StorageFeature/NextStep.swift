@@ -23,7 +23,11 @@ struct Plan: Codable {
     /// While Tug moves the data. A start that finds this doesn't try again: the data is still in the old place.
     var isStarted: Bool?
 
-    func save(in home: URL) throws { try JSONEncoder().encode(self).write(to: home.appending(path: Self.path), options: .atomic) }
+    func save(in home: URL) throws {
+        // Without git, nothing else has made it.
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        try JSONEncoder().encode(self).write(to: home.appending(path: Self.path), options: .atomic)
+    }
 
     static func delete(in home: URL) throws {
         do { try FileManager.default.removeItem(at: home.appending(path: path)) } catch CocoaError.fileNoSuchFile {}

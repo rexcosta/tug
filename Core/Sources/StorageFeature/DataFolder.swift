@@ -133,7 +133,7 @@ public final class DataFolder {
         guard hasPlan else { return }
         plan = nil
         do { try Plan.delete(in: home) } catch {
-            stepProblem = "Tug couldn’t forget that you want to go back, and does it at the next start: \(error.localizedDescription)"
+            stepProblem = "Tug couldn’t forget what you chose, and does it at the next start: \(error.localizedDescription)"
         }
     }
 
@@ -163,6 +163,15 @@ public final class DataFolder {
             let reason = (error as? VersionedFolder.Problem)?.text ?? error.localizedDescription
             stepProblem = "Tug couldn’t go back to the older version, and nothing has changed: \(reason)"
         }
+    }
+
+    /// After a power cut: all of the original is in the Trash, and Tug couldn't remember the new place anymore. `Data` got its name there last, so
+    /// that place has everything.
+    private func finishMove(from known: Remembered) async throws -> FolderStorage? {
+        guard let plan = try? await onDisk({ [home] in try Plan.read(in: home) }), plan.folder == known.id, plan.isStarted == true,
+            case .move(let new) = plan.step, try await onDisk({ try Marker.id(in: new.appending(path: "Data")) }) == known.id
+        else { return nil }
+        return try await enter(new, id: known.id, makesIt: false)
     }
 
     /// Moves the data, or uses other data, before the folder opens. Nil when there is nothing to do or it didn't work: then the known folder opens.
@@ -201,7 +210,11 @@ public final class DataFolder {
                 plan.isStarted = true
                 try plan.save(in: home)
             }
-            return try await move(from: known.place, to: new, id: known.id)
+            let storage = try await move(from: known.place, to: new, id: known.id)
+            if remembered?.old != nil {
+                stepProblem = "Your data is in \(Self.name(new)) now. Tug couldn’t put the original in \(Self.name(known.place)) in the Trash, and tries again at the next start."
+            }
+            return storage
         } catch {
             isMoving = false
             try? await onDisk { [home] in try Plan.delete(in: home) }
@@ -236,6 +249,8 @@ public final class DataFolder {
     /// Changes nothing yet. Nil when the folder can't be changed.
     func change(to chosen: URL) async -> Change? {
         guard canChange, let usual, let known = remembered else { return nil }
+        guard await (try? onDisk({ !FolderChoice.isInside(chosen, dataAt: known.place) || FolderChoice.isSame(chosen, known.place.appending(path: "Data")) })) == true
+        else { return .failed("This folder is inside your data. Choose another one.") }
         do {
             let found = try await onDisk { [home] in try FolderChoice.look(at: chosen, usual: usual, home: home) }
             switch found {
@@ -380,7 +395,10 @@ public final class DataFolder {
         guard let known = remembered else { return try await enter(home, id: nil, makesIt: true) }
         // An empty one is no better than none: the features would start without their data, and save over it when it comes back.
         let data = known.place.appending(path: "Data", directoryHint: .isDirectory)
-        guard try await onDisk({ try !FolderMove.names(in: data).isEmpty }) else { throw Problem.notFound }
+        guard try await onDisk({ try !FolderMove.names(in: data).isEmpty }) else {
+            if usual != nil, let storage = try await finishMove(from: known) { return storage }
+            throw Problem.notFound
+        }
         let mark = try await onDisk { try Marker.id(in: data) }
         guard isSure || mark != nil else {
             question = .incomplete(known.place)

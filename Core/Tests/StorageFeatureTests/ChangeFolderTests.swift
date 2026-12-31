@@ -94,7 +94,8 @@ import VersionedFolder
             do {
                 let folder = place.choosing(), storage = await folder.open()
                 #expect(storage?.read("Notes/a/note.json") != nil, "step \(step)")
-                #expect((folder.stepProblem == nil) == (folder.place?.path == test.other.path), "step \(step)")
+                // In the new place, there can be a word about the original.
+                #expect((folder.stepProblem?.hasPrefix("Tug couldn’t use") == true) == (folder.place?.path == place.url.path), "step \(step)")
             }
             #expect(test.isWhole(place.url) || test.isWhole(test.other), "step \(step)")
             #expect(!contents(of: test.other).contains { $0.hasSuffix("(moving)") }, "step \(step)")
@@ -140,6 +141,71 @@ import VersionedFolder
         let folder = place.choosing()
         #expect(await folder.open() != nil && folder.stepProblem == nil && folder.place?.path == other.path)
         #expect(isWhole(other) && contents(of: place.url) == ["Captures"])
+    }
+
+    /// All of the original is in the Trash.
+    @Test func aPowerCutAfterTheTrashLosesNothing() async throws {
+        try await makeData()
+        for name in ["Data", "Large Files"] {
+            try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+            try FileManager.default.moveItem(at: place.file(name), to: other.appending(path: name))
+        }
+        try Plan(step: .move(to: other), folder: #require(UUID(uuidString: Self.id)), isStarted: true).save(in: place.home)
+        let folder = place.choosing()
+        #expect(await folder.open()?.read("Notes/a/note.json") != nil && folder.stepProblem == nil && folder.place?.path == other.path)
+        #expect(isWhole(other) && !contents(of: place.home).contains("next.json"))
+    }
+
+    /// As without git: then nothing else makes the folder in Application Support.
+    @Test func aPlanNeedsNoFolderForIt() async throws {
+        try await makeData()
+        try FileManager.default.removeItem(at: place.home)
+        #expect(try await start(planning: .move(to: other)).folder.place?.path == other.path)
+    }
+
+    /// `Large Files` had its name already. It would keep the person from choosing the same folder again.
+    @Test func aMoveThatFailsAtTheEndLeavesNothing() async throws {
+        try await makeData()
+        let theirs = other.appending(path: "Data/theirs.txt")
+        place.afterCopy = { copy in if copy.lastPathComponent == "Large Files (moving)" { try write("theirs", to: theirs) } }
+        let (folder, storage) = try await start(planning: .move(to: other))
+        #expect(storage != nil && folder.stepProblem != nil && isWhole(place.url))
+        #expect(contents(of: other) == ["Data"] && contents(of: other.appending(path: "Data")) == ["theirs.txt"])
+    }
+
+    /// The Trash didn't work, and then the disk with the original was away.
+    @Test func anOriginalOnADiskThatIsAwayGoesLater() async throws {
+        try await makeData()
+        place.trashProblem.withLock { $0 = .fileWriteNoPermission }
+        do {
+            let folder = try await start(planning: .move(to: other)).folder
+            #expect(folder.stepProblem?.contains("couldn’t put the original") == true)
+        }
+        place.trashProblem.withLock { $0 = nil }
+        let away = place.bin.appending(path: "away")
+        try FileManager.default.moveItem(at: place.url, to: away)
+        do { #expect(await place.choosing().open() != nil) }
+        try FileManager.default.moveItem(at: away, to: place.url)
+        do { #expect(await place.choosing().open() != nil) }
+        #expect(contents(of: place.url) == ["Captures"] && isWhole(other))
+    }
+
+    /// The copy would copy itself, again and again.
+    @Test func aFolderInsideTheDataIsRefusedAlsoBehindALink() async throws {
+        try await makeData()
+        let big = try temporaryFolder().appending(path: "big")
+        try FileManager.default.moveItem(at: place.file("Large Files"), to: big)
+        try FileManager.default.createSymbolicLink(at: place.file("Large Files"), withDestinationURL: big)
+        do {
+            let folder = place.choosing()
+            _ = try #require(await folder.open())
+            guard case .failed = await folder.change(to: big.appending(path: "New")) else {
+                Issue.record("Not refused")
+                return
+            }
+        }
+        let folder = try await start(planning: .move(to: big.appending(path: "New"))).folder
+        #expect(folder.stepProblem != nil && folder.place?.path == place.url.path && !FileManager.default.fileExists(atPath: big.appending(path: "New").path))
     }
 
     @Test func aCopyThatIsDifferentIsNotUsed() async throws {
