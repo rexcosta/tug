@@ -243,6 +243,58 @@ private final class Shown { var times = 0 }
         store.reveal(UUID(), name: "Old plan")
         #expect(store.notFound == "Old plan")
     }
+
+    // MARK: The quick note on the dashboard
+
+    @Test func aQuickNoteIsSavedAtOnceAndMakesRoomForTheNext() throws {
+        let store = makeStore()
+        store.quickNote = "Call the bank\nabout the card"
+        store.saveQuickNote()
+        let note = try #require(store.notes.first)
+        #expect(try saved(note.id)?.text == "Call the bank\nabout the card" && note.createdAt == clock.now)
+        #expect(store.notes.count == 1 && store.quickNote.isEmpty)
+    }
+
+    /// The window can be open next to the dashboard, with a search and a new note. Or it is closed.
+    @Test func aQuickNoteLeavesTheNotesWindowAsItIs() {
+        let shown = Shown()
+        let store = NoteStore(storage: storage, onDelete: { [deleted] in deleted.ids.formUnion($0) }, showWindow: { shown.times += 1 })
+        let new = store.add()
+        store.search = "release"
+        store.quickNote = "Call the bank"
+        store.saveQuickNote()
+        #expect(store.notes.count == 2 && store.selection == [new.id] && store.search == "release" && shown.times == 0 && deleted.ids.isEmpty)
+        store.leave()
+        store.quickNote = "Buy milk"
+        store.saveQuickNote()
+        #expect(store.notes.count == 2 && store.isLeft)
+    }
+
+    /// The person can be in the middle of a sentence when they close the Notes window.
+    @Test func closingTheNotesWindowLeavesTheQuickNoteInItsField() {
+        let store = makeStore()
+        store.quickNote = "Call the"
+        store.leave()
+        #expect(store.quickNote == "Call the" && store.notes.isEmpty)
+    }
+
+    /// `Features.save()` does this until nothing is unsaved, because the person can type while it waits for the disk.
+    @Test func quittingMakesANoteOfTheQuickNote() {
+        let store = makeStore()
+        store.quickNote = "Call the"
+        #expect(store.hasUnsaved)
+        store.saveQuickNote()
+        store.leave()
+        #expect(!store.hasUnsaved && makeStore().notes.map(\.text) == ["Call the"])
+    }
+
+    /// If they counted as unsaved, quitting would never end.
+    @Test(arguments: ["", " \n\t"]) func spacesAreNoQuickNote(text: String) {
+        let store = makeStore()
+        store.quickNote = text
+        store.saveQuickNote()
+        #expect(store.notes.isEmpty && store.quickNote == text && !store.hasUnsaved)
+    }
 }
 
 @MainActor @Suite struct NoteAttachmentTests {

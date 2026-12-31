@@ -124,6 +124,8 @@ final class Features {
         var problem: String?
         // The person can still type while the disk is busy.
         repeat {
+            // What is in its field on the dashboard has no file yet.
+            notes.saveQuickNote()
             notes.leave()
             problem = await storage.finish()
         } while notes.hasUnsaved
