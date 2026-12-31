@@ -278,6 +278,7 @@ private struct ThisMac: View {
                 disk
             }
             Devices().padding(.top, 12)
+            DockerBox().padding(.top, 12)
         }
     }
 
@@ -351,10 +352,61 @@ private struct Devices: View {
                 }
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+        .listBox()
+    }
+}
+
+/// The containers that Docker runs, or one line that says why there are none.
+private struct DockerBox: View {
+    @Environment(ComputerStore.self) private var computer
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("Docker").fontWeight(.semibold)
+                if !computer.dockerSummary.isEmpty { Text(computer.dockerSummary).foregroundStyle(.secondary) }
+            }
+            .font(.callout)
+            DockerContent(row: nil)
+        }
+        .listBox()
+    }
+}
+
+/// What Docker shows, on This Mac and inside its row: its containers, or one line in their place.
+private struct DockerContent: View {
+    @Environment(ComputerStore.self) private var computer
+    /// The row Docker, for the sentence under its containers. Nil on This Mac.
+    let row: Row?
+
+    var body: some View {
+        if computer.docker == nil {
+            // Docker takes a second or two to answer.
+            ProgressView().controlSize(.small)
+        } else if let note = computer.dockerNote {
+            // What Docker said is the help of the line.
+            if let help = computer.dockerHelp { ListNote(note).help(help) } else { ListNote(note) }
+        } else {
+            NumberHeads(hasArrow: false)
+            ForEach(computer.containers) { container in
+                NumbersLine(name: container.name, note: container.image ?? "", memory: container.memory, processor: computer.share(of: container)) {
+                    RowPicture(kind: .docker, size: 16)
+                } end: {
+                    EmptyView()
+                }
+            }
+            if let row { ListNote(computer.dockerSentence(row)) }
+        }
+    }
+}
+
+extension View {
+    /// The look of a box with a list on This Mac.
+    fileprivate func listBox() -> some View {
+        padding(.horizontal, 14)
+            .padding(.vertical, 11)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
     }
 }
 
@@ -407,7 +459,13 @@ private struct RowInside: View {
             } else {
                 ProgressView().controlSize(.small)
             }
-        case .app, .program, .simulator, .emulator, .docker:
+        case .docker:
+            // Its containers are inside it. Its own programs count in the two numbers above.
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Containers").font(.callout).fontWeight(.semibold)
+                DockerContent(row: row)
+            }
+        case .app, .program, .simulator, .emulator:
             if row.parts.count == 1, row.parts[0].count == 1 {
                 ListNote("One program, with nothing else inside.")
             } else {
