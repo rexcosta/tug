@@ -128,7 +128,7 @@ private let dayBefore = ReminderRule(1, .days, .before), monthAfter = ReminderRu
         store.refresh()
         await until { store.followed.isEmpty }
         window.layoutIfNeeded()
-        #expect(Set(spoken(in: window)).isSuperset(of: ["Dentist", "Not in Calendar any more", "12 months after"]) && menuCount(in: window) == 0)
+        #expect(Set(spoken(in: window)).isSuperset(of: ["Dentist", "Not in Calendar anymore", "12 months after"]) && menuCount(in: window) == 0)
         following.cancel()
         await following.value
     }

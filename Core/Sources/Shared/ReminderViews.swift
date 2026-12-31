@@ -180,7 +180,7 @@ extension ReminderPreset {
 
 extension Reminder {
     /// In place of the time of one that has stopped.
-    public static let notInCalendar = "Not in Calendar any more"
+    public static let notInCalendar = "Not in Calendar anymore"
 
     /// What the name leaves open: "Repository of your-org", "10 minutes before", "1 month after 14 January".
     public func detail(in calendar: Calendar) -> String {

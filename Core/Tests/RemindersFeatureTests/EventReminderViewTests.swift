@@ -46,11 +46,11 @@ private let weekBefore = ReminderRule(1, .weeks, .before), monthAfter = Reminder
     @Test func aStoppedOneHasOnlyDelete() async {
         await store.add([monthAfter], to: .macEvent())
         let window = panel()
-        #expect(menuCount(in: window) == 1 && !spoken(in: window).contains { $0.contains("Not in Calendar any more") })
+        #expect(menuCount(in: window) == 1 && !spoken(in: window).contains { $0.contains("Not in Calendar anymore") })
 
         await store.apply([ReminderSubject.macEvent().id: .missing])
         window.layoutIfNeeded()
-        #expect(menuCount(in: window) == 0 && spoken(in: window).contains("Dentist, 1 month after 14 January, Not in Calendar any more"))
+        #expect(menuCount(in: window) == 0 && spoken(in: window).contains("Dentist, 1 month after 14 January, Not in Calendar anymore"))
         #expect(press("Delete the reminder for Dentist", in: window))
         await until { store.all.isEmpty }
         #expect(store.all.isEmpty)

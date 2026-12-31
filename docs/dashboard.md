@@ -30,7 +30,7 @@ A click and a right-click do the same as in [Waiting for My Review](#waiting-for
 
 ## Today's Reminders
 
-First come the [reminders](reminders.md) that went off and that you haven't read, from any day, the newest first. They have an orange alarm clock. Below them are those that are still to come today, the soonest first. Each row shows what the reminder is about, and its time.
+First come the [reminders](reminders.md) that went off and that you haven't read, from any day, the newest first. They have an orange alarm clock. Below them are those that are still to come today, the soonest first. Each row shows what the reminder is about, and its time. For an event, it also says which of its reminders it is, such as "1 hour before".
 
 - Click a reminder to see what it is about. A news item opens in your browser. If the reminder went off, it now [counts as read](reminders.md#the-reminders-panel), and leaves the widget.
 - Right-click a reminder that went off and choose **Mark as Read**, or **Remind Again** and a new time.

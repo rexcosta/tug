@@ -50,7 +50,7 @@ private let soon = at("2026-10-23T13:00:00Z")
         try check(.init(0, .minutes, .before), of: day, at: "2027-01-20T10:00:00Z", says: "20 January, all day")
     }
 
-    /// Put off, or at once: "in 10 minutes" isn't true any more.
+    /// Put off, or at once: "in 10 minutes" isn't true anymore.
     @Test func offItsRuleItSaysTheDay() throws {
         try check(.init(1, .weeks, .before), at: "2027-01-14T13:00:00Z", says: "Starts on 14 January at 16:00")
         try check(.init(10, .minutes, .before), at: "2027-01-14T16:50:00Z", says: "Started on 14 January at 16:00")

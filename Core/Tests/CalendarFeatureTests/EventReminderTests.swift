@@ -94,7 +94,7 @@ private let dayBefore = ReminderRule(1, .days, .before), tenMinutes = ReminderRu
         #expect(!spoken(in: page(store)).contains("Reminders"))
         reminders.all = [Reminder(subject: subject, dueAt: at("2027-01-20T09:50:00Z"), rule: tenMinutes, stoppedAt: at("2027-01-14T12:00:00Z"))]
         let window = page(store), texts = spoken(in: window)
-        #expect(texts.contains("10 minutes before") && texts.count { $0 == "Not in Calendar any more" } == 2 && menuCount(in: window) == 0)
+        #expect(texts.contains("10 minutes before") && texts.count { $0 == "Not in Calendar anymore" } == 2 && menuCount(in: window) == 0)
         #expect(press("Delete the reminder 10 minutes before", in: window))
     }
 

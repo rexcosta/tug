@@ -38,7 +38,7 @@ import TestSupport
         #expect(store.chosenDay == day("2027-02-20") && store.selected == nil && store.sought == subject(dentist))
         let meanwhile = page(store)
         #expect(meanwhile.contains("Dentist") && meanwhile.contains("Saturday 20 February, 10:00 – 10:45") && meanwhile.contains("Work"))
-        #expect(!meanwhile.contains("Not in Calendar any more") && !meanwhile.contains("Tug can’t find this event."))
+        #expect(!meanwhile.contains("Not in Calendar anymore") && !meanwhile.contains("Tug can’t find this event."))
         await store.read()
         #expect(store.chosenDay == day("2027-03-02") && store.selected?.time == days("2027-03-02") && store.sought == nil)
     }
@@ -94,12 +94,12 @@ import TestSupport
         store.show(subject(dentist))
         await store.read()
         #expect(store.chosenDay == day("2027-02-20") && store.selected == nil)
-        #expect(Set(page(store)).isSuperset(of: ["Dentist", "Saturday 20 February, 10:00 – 10:45", "Work", "Not in Calendar any more"]))
+        #expect(Set(page(store)).isSuperset(of: ["Dentist", "Saturday 20 February, 10:00 – 10:45", "Work", "Not in Calendar anymore"]))
 
         // Its calendar is gone, or Tug may not look: then nobody knows.
         setup.mac.calendars = [.home]
         await store.read()
-        #expect(page(store).contains("Tug can’t find this event.") && !page(store).contains("Not in Calendar any more"))
+        #expect(page(store).contains("Tug can’t find this event.") && !page(store).contains("Not in Calendar anymore"))
         (setup.mac.calendars, setup.mac.access) = ([.work, .home], .refused)
         store.cameToFront()
         #expect(page(store).contains("Tug can’t find this event."))

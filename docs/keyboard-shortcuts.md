@@ -38,7 +38,7 @@ Tug adds these commands to the menu bar. They act on the repository, the PR, the
 | Cleanup | **Show Cleanup**, **Choose What Tug May Clean…** |
 | Firebase | **Show Firebase**, **Open Project in Browser** |
 | Jira | **Show Jira**, **Mark All as Read**, **Choose Folder for Actions…** |
-| Calendar | **Show Calendar**, **New Event…**, **Go to Today** |
+| Calendar | **Show Calendar**, **New Event…**, **Go to Today**, **Show Reminders**, **Choose Folder for Actions…** |
 | Emulators | **Show Emulators**, **Take Screenshot**, **Start Recording** or **Stop Recording**, **Start** or **Stop** with the name of the device, **Show Captures in Finder** |
 | Computer | **Show Computer** |
 
@@ -67,6 +67,7 @@ The **Window** menu brings back the Tug window, the GitHub window, the Actions w
 | A project in the Firebase window | **Open Project in Browser** |
 | An issue in the Firebase window | **Open in Browser**, **Copy Link** |
 | A mention or a work item in the Jira window | **Open in Browser**, **Copy Link**, **Remind Me**, **Make a Note**, **Run Action**. A mention of you also has **Mark as Read** or **Mark as Unread**. |
-| An event in the Calendar window that is only in Tug | **Edit…**, **Delete…** |
+| An event in the Calendar window | **Remind Me**, **Run Action**. One that is only in Tug also has **Edit…** and **Delete…**. |
+| A reminder in the Calendar window | **Show**. One of an event has the commands of the event. |
 | A device in the Emulators window | **Start** when it is off. When it runs, **Screenshot**, **Record** or **Stop Recording**, and **Stop**. |
 | A capture in the Emulators window | **Open**, **Copy**, **Make a Note**, **Show in Finder**, **Move to Trash** |

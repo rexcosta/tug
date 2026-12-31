@@ -2,7 +2,7 @@ import Foundation
 import Shared
 
 extension Reminder {
-    /// What the notification of an event says when it comes. Off its rule, "in 10 minutes" or "a month ago" isn't true any more.
+    /// What the notification of an event says when it comes. Off its rule, "in 10 minutes" or "a month ago" isn't true anymore.
     func text(of event: ReminderSubject.Event, in calendar: Calendar) -> String {
         let words = EventText(today: Day(dueAt, in: calendar), calendar: calendar), last = words.date(event.time.days(in: calendar).upperBound)
         if let rule, rule.side == .after, rule.amount > 0 {
