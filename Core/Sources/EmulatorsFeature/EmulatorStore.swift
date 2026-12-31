@@ -193,17 +193,20 @@ public final class EmulatorStore {
 
     private var devices: [Device] { Device.Platform.allCases.flatMap { platforms[$0]?.devices ?? [] } }
     private var on: [Device] { order.compactMap(device) }
-    private var off: [Device] { devices.filter { state(of: $0.id) == .off } }
 
     /// Those that start, run or stop, in the order in which they came up.
     var running: [Device] { on.filter { $0.matches(search) } }
     /// The others.
-    var groups: [DeviceGroup] { off.filter { $0.matches(search) }.grouped() }
+    var groups: [DeviceGroup] { devices.filter { state(of: $0.id) == .off && $0.matches(search) }.grouped() }
     /// Without those that start or stop, and whatever the person searches for.
     var runningCount: Int { order.count { state(of: $0) == .running } }
 
     /// For the dashboard, whatever the person searches for in the window: those that are on, and then the others, the most likely one first.
-    var byUse: [Device] { on + off.grouped().flatMap(\.devices).sorted { lastUse(of: $0) > lastUse(of: $1) } }
+    /// One that Tug starts keeps its place until it runs. Otherwise it would move away under the pointer, and the next click would hit another one.
+    var byUse: [Device] {
+        let others = devices.filter { state(of: $0.id) == .off || changing[$0.id] == .starting }
+        return on.filter { changing[$0.id] != .starting } + others.grouped().flatMap(\.devices).sorted { lastUse(of: $0) > lastUse(of: $1) }
+    }
     /// The one that was selected last comes before all others. The tools of Android don't say when an emulator started.
     private func lastUse(of device: Device) -> Date { device.id == lastDevice ? .distantFuture : device.startedAt ?? .distantPast }
 

@@ -89,6 +89,20 @@ import TestSupport
         #expect(store.byUse.map(\.name) == ["iPad mini (A17 Pro)", "Medium Phone", "Old Phone", "iPhone Duo", "iPhone 17", "iPhone 18 Pro"])
     }
 
+    /// Otherwise the second click of a double-click would start another one, which is under the pointer then.
+    @Test func aDeviceKeepsItsPlaceWhileItStarts() async {
+        apple.set(.on, iPhone17)
+        let store = setup.makeStore(), widget = DevicesWidget(emulators: store)
+        await widget.refresh()
+        let before = store.byUse.map(\.name), starting = setup.hold("start", of: apple)
+        #expect(press("Start iPad mini", in: draw(widget, height: 400)))
+        await until { store.state(of: iPadMini) == .starting }
+        #expect(store.byUse.map(\.name) == before && before.first == "iPhone 17" && before[1] != "iPad mini (A17 Pro)")
+        await starting.open()
+        await until { store.state(of: iPadMini) == .running }
+        #expect(store.byUse.prefix(2).map(\.name) == ["iPhone 17", "iPad mini (A17 Pro)"])
+    }
+
     /// At once, and not only after the next reading.
     @Test func theOrderFollowsTheSelectionInTheWindow() async {
         let store = await setup.openStore(), window = draw(DevicesWidget(emulators: store), height: 60)

@@ -32,7 +32,7 @@ Also see [keyboard shortcuts and menus](docs/keyboard-shortcuts.md) and [your da
 - Claude Code, for actions only: see [Actions](docs/actions.md#what-you-need)
 - The Firebase CLI (`firebase`), for the Firebase window only: see [Firebase](docs/firebase.md#what-you-need)
 - The Atlassian CLI (`acli`), for the Jira window only: see [Jira](docs/jira.md#what-you-need)
-- Android Studio or Xcode, for the Emulators window only: see [Emulators](docs/emulators.md#what-you-need)
+- Android Studio or Xcode, only for the Emulators window and its widget: see [Emulators](docs/emulators.md#what-you-need)
 - Xcode 27 or later, to build it
 
 ## Build and run
