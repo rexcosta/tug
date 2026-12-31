@@ -2,7 +2,7 @@ import AppKit
 import Shared
 import SwiftUI
 
-/// The Android emulators and iOS simulators of this Mac. It needs no GitHub, so it works while the dashboard shows the setup steps.
+/// The Android emulators and iOS simulators of this Mac.
 public struct EmulatorsWindow: View {
     public static let id = "emulators"
 
@@ -59,42 +59,6 @@ public struct EmulatorsWindow: View {
     private var subtitle: String {
         guard emulators.hasRead, !emulators.needsSetup else { return "" }
         return emulators.runningCount == 0 ? "Nothing runs" : "\(emulators.runningCount) running"
-    }
-}
-
-/// Tells when the window around it can be seen, and when it comes to the front. A window that is minimised, covered or on another Space
-/// can't be seen.
-private struct WindowWatcher: NSViewRepresentable {
-    let onVisibility: (Bool) -> Void
-    let onFront: () -> Void
-
-    func makeNSView(context: Context) -> WatchingView { WatchingView() }
-
-    func updateNSView(_ view: WatchingView, context: Context) {
-        view.onVisibility = onVisibility
-        view.onFront = onFront
-    }
-
-    final class WatchingView: NSView {
-        var onVisibility: (Bool) -> Void = { _ in }
-        var onFront: () -> Void = {}
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            let center = NotificationCenter.default
-            center.removeObserver(self)
-            guard let window else { return }
-            center.addObserver(self, selector: #selector(visibilityChanged), name: NSWindow.didChangeOcclusionStateNotification, object: window)
-            center.addObserver(self, selector: #selector(cameToFront), name: NSWindow.didBecomeKeyNotification, object: window)
-            // It may open behind other windows, or minimised, and then nothing changes.
-            Task {
-                try? await Task.sleep(for: .seconds(1))
-                visibilityChanged()
-            }
-        }
-
-        @objc private func visibilityChanged() { onVisibility(window?.occlusionState.contains(.visible) == true) }
-        @objc private func cameToFront() { onFront() }
     }
 }
 

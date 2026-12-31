@@ -19,7 +19,7 @@ If neither is there, Tug shows where to get them. It looks again when you come b
 
 ## The Emulators window
 
-Open it with **Emulators** in the toolbar, with ⇧⌘E, or with **Emulators > Show Emulators** in the menu bar. On the left is the list of your devices. In Tug, a device is an emulator or a simulator. On the right is the [device](#a-device) that you select.
+Open it with **Emulators** in the toolbar of the [dashboard](dashboard.md), with ⇧⌘E, or with **Emulators > Show Emulators** in the menu bar. On the left is the list of your devices. In Tug, a device is an emulator or a simulator. On the right is the [device](#a-device) that you select.
 
 ### The list
 
@@ -46,7 +46,7 @@ An iPhone Duo has two screens. Choose the outer or the inner one above the pictu
 
 ## Start and stop
 
-Click **Start** or **Stop** on the right, or right-click the device in the list. A start can take half a minute. You can start several devices at the same time.
+Click **Start** or **Stop** on the right, or right-click the device in the list. The widget [Devices](dashboard.md#devices) has these buttons too. A start can take half a minute. You can start several devices at the same time.
 
 - An Android emulator opens its own window.
 - A simulator shows in Device Hub, the app of Xcode for simulators, and Tug opens it. Before Xcode 27, the app is Simulator.
@@ -64,7 +64,7 @@ While a device runs, you can use these buttons, also in its right-click menu:
 
 You can record several devices at the same time, and take screenshots meanwhile.
 
-A recording goes on when you close the window. Until it ends, **Emulators** in the toolbar of the main window is red. Tug also ends and saves a video when:
+A recording goes on when you close the window. Until it ends, **Emulators** in the toolbar of the dashboard is red. Tug also ends and saves a video when:
 
 - **you click Stop.** If Tug can't save the video, the device stays on, and Tug says why. Click **Stop** again to stop it anyway.
 - **you quit Tug.** This can take some seconds. If a video isn't saved after 30 seconds, or can't be saved, Tug stays open and says so. Quit again to quit anyway.
@@ -95,11 +95,11 @@ You can also change the files in Finder, and the window follows. When you rename
 
 While you can see the window, Tug looks every 5 seconds which devices run and what is in the folder. So a device that you start or stop somewhere else shows soon. To look now, click **Refresh**, or press ⌘R while the Emulators window is in front.
 
-While you can't see the window, Tug doesn't look, unless a device records.
+While you can't see the window, Tug looks only when a device records. For the widget [Devices](dashboard.md#devices), it also looks every minute which devices run, as long as you can see the dashboard.
 
 If Tug can't read your devices, a red bar at the bottom of the list says why, and what Tug read before stays.
 
-To read Android emulators, Tug starts the server of `adb` when it isn't running. The server goes on when you quit Tug, as it does with Android Studio.
+To read Android emulators, Tug starts the server of `adb` when it isn't running. If you have Android Studio, this happens soon after Tug starts, because the dashboard shows your devices too. The server goes on when you quit Tug, as it does with Android Studio.
 
 ## When something goes wrong
 

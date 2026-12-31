@@ -277,8 +277,8 @@ struct ReminderSummary: View {
             show(subject)
         } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text(name).font(.body.weight(.medium)).lineLimit(1)
-                Text(detail).lineLimit(1)
+                Text(subject.name(noteTitle: noteTitle)).font(.body.weight(.medium)).lineLimit(1)
+                Text(subject.detail).lineLimit(1)
                 Text(reminderTime(reminder.dueAt)).foregroundStyle(.secondary)
             }
             .font(.callout)
@@ -288,21 +288,6 @@ struct ReminderSummary: View {
         .buttonStyle(.plain)
         .help(help)
         .accessibilityValue(state ?? "")
-    }
-
-    /// A note shows the title it has now, which may differ from the one the reminder saved.
-    var name: String {
-        if case .note(let id) = subject.kind, let title = noteTitle(id) { return title }
-        return subject.name
-    }
-
-    private var detail: String {
-        switch subject.kind {
-        case .repository: "Repository of \(subject.owner)"
-        case .pullRequest, .jira: oneLine(subject.title ?? "")
-        case .note: "Note"
-        case .news(let item): item.source
-        }
     }
 
     private var help: String {
@@ -370,6 +355,24 @@ struct ReminderDialogs: ViewModifier {
 }
 
 // MARK: - Text
+
+extension ReminderSubject {
+    /// A note shows the title it has now, which may differ from the one the reminder saved.
+    func name(noteTitle: (UUID) -> String?) -> String {
+        if case .note(let id) = kind, let title = noteTitle(id) { return title }
+        return name
+    }
+
+    /// What says more than the name, such as the title of a PR.
+    var detail: String {
+        switch kind {
+        case .repository: "Repository of \(owner)"
+        case .pullRequest, .jira: oneLine(title ?? "")
+        case .note: "Note"
+        case .news(let item): item.source
+        }
+    }
+}
 
 extension ReminderUnit {
     var title: String {

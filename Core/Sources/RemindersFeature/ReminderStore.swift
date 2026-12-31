@@ -80,13 +80,20 @@ public final class ReminderStore: Reminding {
     // MARK: What shows
 
     /// The soonest first.
-    var upcoming: [Reminder] { all.filter { !$0.isDue(at: checkedAt) } }
+    var upcoming: [Reminder] { all.filter { !hasGoneOff($0) } }
     /// The newest first.
-    var history: [Reminder] { all.filter { $0.isDue(at: checkedAt) }.reversed() }
-    var unreadCount: Int { history.count { !$0.isRead } }
+    var history: [Reminder] { all.filter(hasGoneOff).reversed() }
+    var unread: [Reminder] { history.filter { !$0.isRead } }
+    var unreadCount: Int { unread.count }
+    /// What the person missed on any day, and then what is still to come today.
+    var today: [Reminder] { unread + upcoming.filter(isToday) }
+
+    // These two go by the last check as well. With the time of now, a reminder would be in no part of `today` between midnight and that check.
+    func hasGoneOff(_ reminder: Reminder) -> Bool { reminder.isDue(at: checkedAt) }
+    func isToday(_ reminder: Reminder) -> Bool { Calendar.current.isDate(reminder.dueAt, inSameDayAs: checkedAt) }
 
     public func upcoming(for id: ReminderSubject.ID) -> Reminder? { upcoming.first { $0.subject.id == id } }
-    public func unread(for id: ReminderSubject.ID) -> Reminder? { history.first { $0.subject.id == id && !$0.isRead } }
+    public func unread(for id: ReminderSubject.ID) -> Reminder? { unread.first { $0.subject.id == id } }
 
     // MARK: Reminders to come
 
@@ -158,7 +165,7 @@ public final class ReminderStore: Reminding {
     /// Marks the whole history as read. Returns what was unread, so the view can still point it out.
     func enterHistory() async -> Set<Reminder.ID> {
         check()
-        let new = Set(history.filter { !$0.isRead }.map(\.id))
+        let new = Set(unread.map(\.id))
         await markRead(new)
         return new
     }

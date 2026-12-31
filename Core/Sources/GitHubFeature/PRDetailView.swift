@@ -91,7 +91,7 @@ struct PRDetailView: View {
 
 /// Posts a comment everyone who can see the PR can read, so it shows the text and asks first.
 private struct PingButton: View {
-    @Environment(DashboardStore.self) private var store
+    @Environment(GitHubStore.self) private var store
     let pr: PullRequest
     let viewer: String
     let now: Date
@@ -123,14 +123,14 @@ private struct PingButton: View {
 }
 
 private struct PingError: View {
-    @Environment(DashboardStore.self) private var store
+    @Environment(GitHubStore.self) private var store
     let pr: PullRequest
 
     var body: some View {
         if let error = store.pingErrors[pr.id] {
             Label("Ping failed: \(error)", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
         } else if case .pinged(let time, isSure: false) = store.pingState(of: pr) {
-            Text("GitHub didn’t answer in time. Open the PR to see if the comment is there. You can ping again after \(reminderTime(time + DashboardStore.timeBetweenPings)).")
+            Text("GitHub didn’t answer in time. Open the PR to see if the comment is there. You can ping again after \(reminderTime(time + GitHubStore.timeBetweenPings)).")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

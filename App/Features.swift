@@ -2,6 +2,7 @@ import ActionsFeature
 import AppKit
 import CalendarFeature
 import CleanupFeature
+import DashboardFeature
 import EmulatorsFeature
 import FirebaseFeature
 import GitHubFeature
@@ -18,7 +19,7 @@ import UserNotifications
 final class Features {
     let storage: FolderStorage
     private let windows: WindowOpener
-    let dashboard: DashboardStore
+    let github: GitHubStore
     let reminders: ReminderStore
     let actions: ActionStore
     let claude = ClaudeStatus()
@@ -32,22 +33,25 @@ final class Features {
     let calendar: CalendarStore
     let emulators = EmulatorStore()
     let exporter = NoteExporter()
+    /// The main window. Last, because its widgets need the stores.
+    private(set) lazy var dashboard = DashboardStore(widgets: widgets)
 
     init(storage: FolderStorage, windows: WindowOpener) {
         self.storage = storage
         self.windows = windows
         storage.windowForQuestions = NotesWindow.id
-        dashboard = DashboardStore(storage: storage)
+        github = GitHubStore(storage: storage)
         news = NewsStore(storage: storage)
         firebase = FirebaseStore(storage: storage)
         jira = JiraStore(storage: storage)
         calendar = CalendarStore(storage: storage)
-        let reminders = ReminderStore(storage: storage) { subject in
-            if subject.window != .dashboard { windows.open(subject.window.id) }
-        }
+        let reminders = ReminderStore(storage: storage) { windows.open($0.window.id) }
         self.reminders = reminders
         actions = ActionStore(storage: storage)
-        runner = ActionRunner(actions: actions, claude: claude, storage: storage, showWindow: { windows.open(ActionsWindow.id) })
+        runner = ActionRunner(
+            actions: actions, claude: claude, storage: storage, showWindow: { windows.open(ActionsWindow.id) },
+            showMessage: { windows.open($0.window.id) }
+        )
         // A deleted note takes its reminders with it.
         notes = NoteStore(storage: storage, onDelete: { ids in
             Task { await reminders.removeAll(of: Set(ids.map(ReminderSubject.id(ofNote:)))) }
@@ -71,12 +75,13 @@ final class Features {
         }
     }
 
-    /// For a click on a reminder, in the panel or on its notification. A PR or a repository shows in the main window, a note and a work item
-    /// in a window of their own, and the page of a news item in the browser.
+    /// For a click on a reminder, in the panel, on the dashboard or on its notification. The page of a news item shows in the browser, and
+    /// everything else in the window of its feature.
     func show(_ subject: ReminderSubject) {
         switch subject.kind {
         case .repository, .pullRequest:
-            dashboard.show(subject)
+            github.show(subject)
+            windows.open(GitHubWindow.id)
         case .note(let note):
             notes.reveal(note, name: subject.name)
             windows.open(NotesWindow.id)
@@ -119,6 +124,8 @@ final class Features {
         var problem: String?
         // The person can still type while the disk is busy.
         repeat {
+            // What is in its field on the dashboard has no file yet.
+            notes.saveQuickNote()
             notes.leave()
             problem = await storage.finish()
         } while notes.hasUnsaved

@@ -12,6 +12,10 @@ final class FakeSweeper: Sweeper, @unchecked Sendable {
     var findings: [Finding] = []
     var issues: [ScanIssue] = []
     var unread: [UnreadFolder] = []
+    /// Nil for the real time.
+    var scannedAt: Date?
+    /// Why a scan stops before its end.
+    var scanFailure: (any Error)?
     /// Why a path can't be deleted.
     var failures: [String: String] = [:]
     /// Run before the answer of each rule, and before each deletion, so that a test can hold them.
@@ -31,15 +35,16 @@ final class FakeSweeper: Sweeper, @unchecked Sendable {
         }
         let issues = issues.filter { options.ruleIDs?.contains($0.rule.id) == true }
         let report = ScanReport(
-            scannedAt: .now, options: options, projectRoots: [], findings: findings, issues: issues, unreadFolders: unread
+            scannedAt: scannedAt ?? .now, options: options, projectRoots: [], findings: findings, issues: issues, unreadFolders: unread
         )
         let rules = Dictionary(grouping: findings, by: \.rule.id).values.sorted { $0[0].rule.id < $1[0].rule.id }
-        let events = rules.map { ScanEvent.ruleFinished($0[0].rule, findings: $0) } + issues.map(ScanEvent.ruleFailed) + [.finished(report)]
-        return AsyncThrowingStream { continuation in
+        let events = rules.map { ScanEvent.ruleFinished($0[0].rule, findings: $0) } + issues.map(ScanEvent.ruleFailed)
+            + (scanFailure == nil ? [.finished(report)] : [])
+        return AsyncThrowingStream { [scanFailure] continuation in
             // Without anything to wait for, all the answers are there at once.
             guard let beforeRule else {
                 for event in events { continuation.yield(event) }
-                continuation.finish()
+                continuation.finish(throwing: scanFailure)
                 return
             }
             let task = Task {
@@ -47,7 +52,7 @@ final class FakeSweeper: Sweeper, @unchecked Sendable {
                     if case .ruleFinished(let rule, _) = event { await beforeRule(rule.id) }
                     continuation.yield(event)
                 }
-                continuation.finish()
+                continuation.finish(throwing: scanFailure)
             }
             continuation.onTermination = { _ in task.cancel() }
         }

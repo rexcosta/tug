@@ -5,7 +5,7 @@ import TestSupport
 @testable import CleanupFeature
 
 @MainActor @Suite struct CleanupDeletingTests {
-    private let sweeper = FakeSweeper()
+    private let sweeper = FakeSweeper(), disk = FakeDisk()
     private let access = CleanupAccess(defaults: MemoryDefaults(), home: URL(filePath: "/Users/me"))
     private let a = "/Users/me/Projects/a/.build", b = "/Users/me/Projects/b/.build", c = "/Users/me/Projects/c/.build"
 
@@ -19,7 +19,9 @@ import TestSupport
             finding("xcode-archives", "/Users/me/Library/Developer/Xcode/Archives", items: ["2026": 5]),
             finding("docker-containers", nil, bytes: 4),
         ]
-        let store = CleanupStore(access: access, sweeper: sweeper, app: URL(filePath: "/Applications/Tug.app"))
+        let store = CleanupStore(
+            access: access, sweeper: sweeper, app: URL(filePath: "/Applications/Tug.app"), readSpace: { [disk] in disk.read() }
+        )
         await store.scan()
         return store
     }
@@ -123,6 +125,15 @@ import TestSupport
         #expect(!store.groups.flatMap(\.rows).contains { $0.id == "swift-build" })
     }
 
+    /// The dashboard shows it, also when the window is closed by then.
+    @Test func afterADeletionTheFreeSpaceIsReadAgain() async throws {
+        let store = await scannedStore()
+        store.ask()
+        #expect(disk.readings.isEmpty)
+        await store.delete(try #require(store.question))
+        #expect(disk.readings.count == 1 && store.space == disk.space)
+    }
+
     @Test func eachDeletionGetsWhatIsAllowedAtThatMoment() async throws {
         let store = await scannedStore()
         store.ask()
@@ -161,7 +172,7 @@ import TestSupport
         access = CleanupAccess(defaults: MemoryDefaults(), home: home)
         disk = SpyDisk(disk: LocalFileSystem(homeDirectory: home))
         let sweeper = SweepEngine(fileSystem: disk, commands: NoCommands())
-        store = CleanupStore(access: access, sweeper: sweeper, app: home.appending(path: "Tug.app"))
+        store = CleanupStore(access: access, sweeper: sweeper, app: home.appending(path: "Tug.app"), readSpace: { nil })
         for file in [
             "Projects/shop/package.json", "Projects/shop/node_modules/a.js", "Projects/shop/index.js",
             "Projects-old/shop/package.json", "Projects-old/shop/node_modules/a.js",

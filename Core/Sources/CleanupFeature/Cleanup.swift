@@ -168,6 +168,20 @@ struct CleanupSilence: Identifiable, Hashable, Sendable {
     let reason: String
 }
 
+/// Where the scan stands, which says what an empty list means.
+enum CleanupScanState: Hashable, Sendable {
+    /// Tug may look nowhere.
+    case notAllowed
+    /// No scan has got to its end since the last change of what Tug may clean, or since the last deletion.
+    case due
+    case running
+    /// It stopped before its end. The text says why.
+    case failed(String)
+    /// Tug couldn't look everywhere, so there can be more than it found.
+    case partial
+    case complete
+}
+
 // MARK: - Deleting
 
 /// What the sheet asks about: the things that were ticked when it opened.

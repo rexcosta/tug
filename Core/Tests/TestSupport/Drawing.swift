@@ -18,12 +18,11 @@ import SwiftUI
 /// Presses the first button or checkbox whose label starts like this, as VoiceOver does. False when there is none.
 @MainActor public func press(_ label: String, in window: NSWindow) -> Bool {
     described {
-        func button(in element: AnyObject) -> AnyObject? {
-            let role = element.accessibilityRole?()
-            if role == .button || role == .checkBox, element.accessibilityLabel?()?.hasPrefix(label) == true { return element }
-            return (element.accessibilityChildren?() ?? []).lazy.compactMap { button(in: $0 as AnyObject) }.first
+        let control = first(in: window) {
+            let role = $0.accessibilityRole?()
+            return (role == .button || role == .checkBox) && $0.accessibilityLabel?()?.hasPrefix(label) == true
         }
-        return button(in: window)?.accessibilityPerformPress?() ?? false
+        return control?.accessibilityPerformPress?() ?? false
     }
 }
 
@@ -54,11 +53,64 @@ import SwiftUI
     }
 }
 
+/// Clicks as the mouse does, twice for a double-click. Only a window that shows gets clicks, so it shows meanwhile, far away from the screens.
+@MainActor public func click(at point: NSPoint, twice: Bool = false, in window: NSWindow) {
+    window.alphaValue = 0
+    window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
+    window.orderFrontRegardless()
+    defer { window.orderOut(nil) }
+    for count in 1...(twice ? 2 : 1) {
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            mouseEvent(type, at: point, count: count, in: window).map { event in ClickedApplication.during(event) { window.sendEvent(event) } }
+        }
+        window.layoutIfNeeded()
+    }
+}
+
+/// An app says which event it handles only when that came out of its queue. But to take one from there ends the program of the tests.
+private final class ClickedApplication: NSApplication {
+    private static var event: NSEvent?
+    override var currentEvent: NSEvent? { Self.event }
+
+    static func during(_ event: NSEvent, _ handle: () -> Void) {
+        let app = NSApplication.shared, usual: AnyClass? = object_setClass(app, Self.self)
+        Self.event = event
+        handle()
+        Self.event = nil
+        usual.map { _ = object_setClass(app, $0) }
+    }
+}
+
+/// What a right-click at this point opens.
+@MainActor public func menu(at point: NSPoint, in window: NSWindow) -> NSMenu? {
+    mouseEvent(.rightMouseDown, at: point, count: 1, in: window).flatMap { window.contentView?.menu(for: $0) }
+}
+
+@MainActor private func mouseEvent(_ type: NSEvent.EventType, at point: NSPoint, count: Int, in window: NSWindow) -> NSEvent? {
+    NSEvent.mouseEvent(
+        with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+        context: nil, eventNumber: 0, clickCount: count, pressure: 1
+    )
+}
+
+/// Whether VoiceOver finds something of this kind, such as a menu.
+@MainActor public func has(_ role: NSAccessibility.Role, in window: NSWindow) -> Bool {
+    described { first(in: window) { $0.accessibilityRole?() == role } != nil }
+}
+
 /// SwiftUI describes its views only while something such as VoiceOver wants that, and only this old method can say so.
-/// Its elements have the methods of NSAccessibilityProtocol, but don't say that they conform.
 @MainActor private func described<Value>(_ look: () -> Value) -> Value {
     let describe = NSSelectorFromString("accessibilitySetValue:forAttribute:"), attribute = "AXEnhancedUserInterface"
     _ = NSApplication.shared.perform(describe, with: true, with: attribute)
     defer { _ = NSApplication.shared.perform(describe, with: false, with: attribute) }
     return look()
+}
+
+/// The elements of SwiftUI have the methods of NSAccessibilityProtocol, but don't say that they conform.
+@MainActor private func first(in element: AnyObject, where isWanted: (AnyObject) -> Bool) -> AnyObject? {
+    if isWanted(element) { return element }
+    for child in element.accessibilityChildren?() ?? [] {
+        if let found = first(in: child as AnyObject, where: isWanted) { return found }
+    }
+    return nil
 }

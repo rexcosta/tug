@@ -2,8 +2,7 @@ import AppKit
 import Shared
 import SwiftUI
 
-/// What Tug found in the allowed places, and what of it to delete. It needs no GitHub, so it works while the dashboard shows the
-/// setup steps.
+/// What Tug found in the allowed places, and what of it to delete.
 public struct CleanupWindow: View {
     public static let id = "cleanup"
 
@@ -58,16 +57,13 @@ public struct CleanupWindow: View {
     }
 }
 
-private extension CleanupStore {
-    var couldntLookEverywhere: Bool { !unreadFolders.isEmpty || !silentTools.isEmpty }
-}
-
 /// Why the list is empty.
 private struct NothingToClean: View {
     @Environment(CleanupStore.self) private var cleanup
 
     var body: some View {
-        if cleanup.access.isEmpty {
+        switch cleanup.scanState {
+        case .notAllowed:
             ContentUnavailableView {
                 Label("Nothing Allowed Yet", systemImage: "internaldrive")
             } description: {
@@ -75,19 +71,17 @@ private struct NothingToClean: View {
             } actions: {
                 SettingsLink { Text("Choose What Tug May Clean…") }.buttonStyle(.borderedProminent)
             }
-        } else if cleanup.isScanning || isBeforeTheFirstScan {
+        // The window shows for a moment before its scan starts.
+        case .due, .running:
             ProgressView("Looking for what you can clean…")
-        } else if let problem = cleanup.scanProblem {
+        case .failed(let problem):
             ContentUnavailableView("Can’t Scan", systemImage: "internaldrive", description: Text(problem))
-        } else if cleanup.couldntLookEverywhere {
+        case .partial:
             ContentUnavailableView("Nothing Found", systemImage: "internaldrive", description: Text("Tug couldn’t look everywhere."))
-        } else {
+        case .complete:
             ContentUnavailableView("Nothing to Clean", systemImage: "internaldrive", description: Text("Tug found nothing in what you allowed."))
         }
     }
-
-    /// The window shows for a moment before its scan starts. "Nothing to Clean" would be wrong then.
-    private var isBeforeTheFirstScan: Bool { cleanup.scannedAt == nil && cleanup.scanProblem == nil }
 }
 
 // MARK: - Messages
@@ -369,7 +363,7 @@ private extension View {
     }
 }
 
-private extension CleanupGroup.Kind {
+extension CleanupGroup.Kind {
     var title: String {
         switch self {
         case .safe: "Safe to clean"

@@ -161,3 +161,20 @@ extension Snapshot {
         )
     }
 }
+
+extension [FoundPR] {
+    var longestWaitingFirst: [FoundPR] { sorted { $0.waitingSince < $1.waitingSince } }
+
+    /// What needs the person comes first, then what waits for others, and then the drafts. In each group, the newest PR comes first.
+    var mostUrgentFirst: [FoundPR] { sorted { ($0.group, $1.pr.createdAt) < ($1.group, $0.pr.createdAt) } }
+}
+
+extension FoundPR {
+    fileprivate var group: Int {
+        switch status {
+        case .conflicts, .checksFailed, .changesRequested, .readyToMerge: 0
+        case .checksRunning, .reviewRequired, .approved, nil: 1
+        case .draft: 2
+        }
+    }
+}

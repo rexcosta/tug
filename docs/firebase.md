@@ -31,7 +31,7 @@ After a wrong code, start again with step 1. You can also log in in Terminal wit
 
 ## The Firebase window
 
-Open it with **Firebase** in the toolbar, with ⇧⌘F, or with **Firebase > Show Firebase** in the menu bar. At the side are the projects that your Google account can see. Select one.
+Open it with **Firebase** in the toolbar of the [dashboard](dashboard.md), with ⇧⌘F, or with **Firebase > Show Firebase** in the menu bar. At the side are the projects that your Google account can see. Select one.
 
 The first time that you select a project, Tug asks before it reads the crashes: `firebase` reads them through Google's Crashlytics API, and when that is off in the project, `firebase` turns it on. Click **Read Crashes** to allow it. Tug changes nothing else in Firebase, and asks only once for each project.
 

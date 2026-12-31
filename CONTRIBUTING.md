@@ -18,7 +18,7 @@ cd ..
 xcodebuild -project Tug.xcodeproj -scheme Tug -configuration Debug -derivedDataPath build build
 ```
 
-To try a build without your own data, give it another folder. That folder also gets its own older versions, in `History`. When you go back to one of them, the build opens again with the same folder. All builds share the preferences, such as what Cleanup may delete, and the notifications. A build with another folder doesn't know your own reminders, so it takes their notifications away, again and again while it is open. A reminder that is due then can stay silent. After you quit that build, go to the main window of your own Tug, which puts them back.
+To try a build without your own data, give it another folder. That folder also gets its own older versions, in `History`. When you go back to one of them, the build opens again with the same folder. All builds share the preferences, such as what Cleanup may delete, and the notifications. A build with another folder doesn't know your own reminders, so it takes their notifications away, again and again while it is open. A reminder that is due then can stay silent. After you quit that build, go to your own Tug, which puts them back.
 
 ```sh
 open -n build/Build/Products/Debug/Tug.app --args -dataFolder /tmp/tug-test
@@ -37,6 +37,24 @@ If `swift test` or `xcodebuild` says that it requires Xcode, the active develope
 - Only `App` knows several features. It makes their stores, connects them, and has the windows and the menu bar.
 - Only what the app needs of a feature is `public`: its window, its menu, its toolbar button and its stores.
 - The tests of a module are in a folder with its name, such as `Core/Tests/NotesFeatureTests`. `Core/Tests/TestSupport` has what several of them use.
+
+## Add a widget to the dashboard
+
+A widget is a type that implements `DashboardWidget` from `Shared`. It belongs to the feature whose data it shows. `UnreadNewsWidget` is an example.
+
+1. Write it in the folder of the feature, such as `Core/Sources/NewsFeature/UnreadNewsWidget.swift`. It is `public`, and gets the store of the feature in its initializer.
+2. Write its tests with those of the feature, such as `Core/Tests/NewsFeatureTests/UnreadNewsWidgetTests.swift`: each state, what it says when a refresh fails, and what a click does.
+3. Add it to the list in `App/Widgets.swift`. The order of the list is the order on the dashboard.
+4. Describe it in `docs/dashboard.md`, in a section with its title.
+
+The dashboard draws the card with the title, the messages and the spinners, and it decides when to refresh. The widget says what there is to show:
+
+- `state` is `needsSetup` while the person has to do something first. When a tool is missing or isn't logged in, use `.needsTool("the GitHub CLI")`. Then the card says to configure the tool, and its button opens the window of the feature, which shows the steps.
+- `state` is `loading` until the first answer, `empty` when the answer is that there is nothing, and `ready` otherwise. Never use `empty` before the first answer, because its text would be wrong.
+- `problem` says why the last refresh failed. What an earlier one found stays.
+- `content` shows only while `state` is `ready`. All cards have the same height, and cut what is too high. For a list, use `WidgetRows` with a `WidgetRow` for each item: it shows as many rows as fit, and how many more there are. A click on a row selects the item in the store, and opens the window with `@Environment(\.widgetWindow)`.
+- `refresh()` reads through the store of the feature, so that the widget and the window show the same data. It doesn't change what the person selected in the window.
+- `refreshInterval` says how often the dashboard calls `refresh()` while someone can see it. After a failure, it tries again sooner. A widget has no timer of its own. Leave the interval out when the store reads by itself.
 
 ## Branches and pull requests
 

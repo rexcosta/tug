@@ -24,6 +24,12 @@ private let berlin: Calendar = {
         #expect(ReminderPreset.tomorrowMorning.date(from: at("2026-10-07T00:30:00+02:00"), calendar: berlin) == at("2026-10-08T09:00:00+02:00"))
     }
 
+    /// A widget shows it next to a time without a day. In many countries, one was "09:05" and the other one "9:05".
+    @Test func aTimeWithADayLooksLikeOneWithoutADay() {
+        let date = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 9, minute: 5))!
+        #expect(reminderTime(date).hasSuffix(" at \(clockTime(date))"))
+    }
+
     @Test(arguments: [
         (ReminderUnit.minutes, 45, "2026-10-24T13:45:00+02:00"), (.hours, 24, "2026-10-25T12:00:00+01:00"), (.days, 1, "2026-10-25T13:00:00+01:00"),
     ])

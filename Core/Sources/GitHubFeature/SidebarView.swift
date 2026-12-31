@@ -2,7 +2,7 @@ import Shared
 import SwiftUI
 
 struct SidebarView: View {
-    @Environment(DashboardStore.self) private var store
+    @Environment(GitHubStore.self) private var store
     let others: OtherFeatures
     @AppStorage("isOthersOpen") private var isOthersOpen = true
     @AppStorage("isWithoutPRsOpen") private var isWithoutPRsOpen = false
@@ -72,7 +72,7 @@ private struct SectionHeader: View {
 }
 
 private struct RepositoryRow: View {
-    @Environment(DashboardStore.self) private var store
+    @Environment(GitHubStore.self) private var store
     let repository: Repository
     let isHighlighted: Bool
     let others: OtherFeatures
@@ -127,7 +127,7 @@ private struct RepositoryRow: View {
 }
 
 private struct AccountMenu: View {
-    @Environment(DashboardStore.self) private var store
+    @Environment(GitHubStore.self) private var store
     @State private var isAdding = false
 
     var body: some View {
@@ -151,7 +151,7 @@ private struct AccountMenu: View {
 }
 
 struct AddAccountSheet: View {
-    @Environment(DashboardStore.self) private var store
+    @Environment(GitHubStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var error: String?

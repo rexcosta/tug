@@ -32,6 +32,8 @@ public final class NoteStore: NoteTaking {
     private(set) var unreadableCount = 0
     /// The name of a note that a reminder asked for, and that is gone.
     var notFound: String?
+    /// What the person types on the dashboard, until it is a note. Here, and not in the view, because the dashboard can close in the meantime.
+    var quickNote = ""
     /// How many groups of files are still being copied into each note. The store keeps it, and not the
     /// view, because the person may select another note while large files copy.
     private(set) var copying: [Note.ID: Int] = [:]
@@ -76,12 +78,24 @@ public final class NoteStore: NoteTaking {
     /// Makes a note and selects it. One with text is saved at once, and clears the search, which could hide it.
     @discardableResult
     public func add(text: String = "") -> Note {
-        let note = Note(text: text, createdAt: wholeSeconds(now()))
         if !text.isEmpty { search = "" }
+        let note = insert(text)
+        select([note.id])
+        return note
+    }
+
+    /// Makes a note of the quick note, unless that is blank. The Notes window stays as it is, also when a new note is open there.
+    public func saveQuickNote() {
+        guard !quickNote.isBlank else { return }
+        insert(quickNote)
+        quickNote = ""
+    }
+
+    @discardableResult private func insert(_ text: String) -> Note {
+        let note = Note(text: text, createdAt: wholeSeconds(now()))
         notes.append(note)
         sort()
         write(note)
-        select([note.id])
         return note
     }
 
@@ -106,7 +120,7 @@ public final class NoteStore: NoteTaking {
         }
     }
 
-    /// Shows a note for its reminder: clears the search, so that the note shows, and selects only it.
+    /// Shows a note, such as that of a reminder: clears the search, so that the note shows, and selects only it.
     /// For a note that is gone, sets `notFound` to the name the reminder knows.
     public func reveal(_ id: Note.ID, name: String) {
         guard note(id) != nil else {
@@ -165,8 +179,9 @@ public final class NoteStore: NoteTaking {
         onDelete(ids)
     }
 
-    /// Whether something was typed since the last save.
-    public var hasUnsaved: Bool { !unsaved.isEmpty }
+    /// Whether something was typed since the last save. Tug doesn't quit while this is true, so a blank quick note, which never becomes a note,
+    /// doesn't count.
+    public var hasUnsaved: Bool { !unsaved.isEmpty || !quickNote.isBlank }
 
     /// Saves every change that waits.
     func flush() {

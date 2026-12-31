@@ -4,11 +4,11 @@ A note is text that you keep in Tug, with files attached to it, such as screensh
 
 ## The Notes window
 
-Open it with **Notes** in the toolbar, with ⇧⌘N, or with **Notes > Show Notes** in the menu bar.
+Open it with **Notes** in the toolbar of the [dashboard](dashboard.md), with ⇧⌘N, or with **Notes > Show Notes** in the menu bar.
 
 The list on the left has your notes, the one you changed last at the top. Each row shows the first line of the note and when you last changed it, a paperclip when it has attachments, and an alarm clock when it has a reminder.
 
-- Click **+**, or press ⌘N, to make a note. You can also make one from a [news item](news.md#what-you-can-do-with-an-item), a [work item in Jira](jira.md#what-you-can-do-with-a-work-item), or a [screenshot or video of an emulator](emulators.md#captures).
+- Click **+**, or press ⌘N, to make a note. You can also write one in [Quick Note](dashboard.md#quick-note) on the dashboard, or make one from a [news item](news.md#what-you-can-do-with-an-item), a [work item in Jira](jira.md#what-you-can-do-with-a-work-item), or a [screenshot or video of an emulator](emulators.md#captures).
 - Click **−** to delete the selected notes, with their attachments and reminders. Tug asks first. You can [get them back](data-folder.md#get-a-deleted-note-back).
 - Right-click a note and choose **Remind Me**, **Export…** or **Delete…**.
 - Type in the search field at the top of the list to see only the notes that hold those words.
@@ -19,6 +19,8 @@ The list on the left has your notes, the one you changed last at the top. Each r
 Select a note to see it on the right, and type its text. The first line is its title, in the list and in notifications. The text is plain: it has no fonts or styles.
 
 Tug saves each change as you type. A note that you leave empty, with no text and no attachments, is deleted when you select another note, close the window or quit Tug. While Tug still copies a file into it, it stays, unless you quit. If it had a text before, you can [get it back](data-folder.md#get-a-deleted-note-back) with that text.
+
+What you type in [Quick Note](dashboard.md#quick-note) on the dashboard is a note only after you save it. Until then it stays in its field, also when you close the dashboard. If you quit Tug before you save it, Tug makes a note of it.
 
 ## Attachments
 

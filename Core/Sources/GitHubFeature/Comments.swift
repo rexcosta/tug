@@ -93,7 +93,7 @@ public final class CommentsStore {
             do {
                 state = .loaded(try await client.comments(of: pr))
             } catch {
-                state = .failed((error as? GitHubError)?.message ?? error.localizedDescription)
+                state = .failed(describe(error))
             }
             entries[pr.id] = Entry(state: state, version: pr.lastChangeAt)
         }

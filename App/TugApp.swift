@@ -1,6 +1,7 @@
 import ActionsFeature
 import CalendarFeature
 import CleanupFeature
+import DashboardFeature
 import EmulatorsFeature
 import FirebaseFeature
 import GitHubFeature
@@ -18,22 +19,14 @@ struct TugApp: App {
     var body: some Scene {
         Window("Tug", id: DashboardStore.windowID) {
             FolderWindow(start: delegate.start) { features in
-                DashboardWindow(
-                    store: features.dashboard, comments: features.comments, reminders: features.reminders, actions: features.runner
-                ) {
+                DashboardWindow(dashboard: features.dashboard, openWindow: delegate.start.windows.open) {
                     DashboardButtons(news: features.news, emulators: features.emulators, reminders: RemindersButton(
                         reminders: features.reminders, noteTitle: { features.notes.note($0)?.title }, show: features.show
                     ))
                 }
-                    .reminderDialogs(features.reminders, for: .dashboard)
-                    .actionDialogs(features.runner, for: .dashboard)
-                    // The reminders are in sync while this window is open.
-                    .task { await features.reminders.keepSynced() }
-                    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-                        Task { await features.reminders.sync() }
-                    }
             }
-            .frame(minWidth: 940, minHeight: 480)
+            // The buttons of all features need this width, also when News and the alarm clock have a number. Otherwise macOS hides some in a menu.
+            .frame(minWidth: 740, minHeight: 400)
         }
         .defaultSize(width: 1180, height: 720)
         .commands {
@@ -43,8 +36,8 @@ struct TugApp: App {
                     RefreshCommand(dashboard: features.dashboard)
                     Divider()
                 }
-                ReminderCommands(dashboard: features.dashboard, reminders: features.reminders)
-                ActionCommands(dashboard: features.dashboard, comments: features.comments, actions: features.runner)
+                GitHubCommands(reminders: features.reminders)
+                ActionCommands(comments: features.comments, actions: features.runner)
                 NoteCommands(notes: features.notes, exporter: features.exporter)
                 NewsCommands(news: features.news, actions: features.runner)
                 CleanupCommands()
@@ -54,6 +47,16 @@ struct TugApp: App {
                 EmulatorCommands()
             }
         }
+
+        Window("GitHub", id: GitHubWindow.id) {
+            FolderWindow(start: delegate.start) { features in
+                GitHubWindow(github: features.github, comments: features.comments, reminders: features.reminders, actions: features.runner)
+                    .reminderDialogs(features.reminders, for: .github)
+                    .actionDialogs(features.runner, for: .github)
+            }
+            .frame(minWidth: 940, minHeight: 480)
+        }
+        .defaultSize(width: 1180, height: 720)
 
         Window("Actions", id: ActionsWindow.id) {
             FolderWindow(start: delegate.start) { ActionsWindow(actions: $0.actions, claude: $0.claude) }

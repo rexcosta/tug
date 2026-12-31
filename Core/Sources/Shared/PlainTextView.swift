@@ -6,6 +6,10 @@ import AppKit
 /// not last; offering none does.
 final class PlainTextView: NSTextView {
     var acceptsDrops = true
+    var takesFirstCursor = true
+
+    /// macOS gives the cursor to the first field of a window before the window shows.
+    override func becomeFirstResponder() -> Bool { (takesFirstCursor || window?.isVisible == true) && super.becomeFirstResponder() }
 
     override var acceptableDragTypes: [NSPasteboard.PasteboardType] {
         acceptsDrops ? super.acceptableDragTypes : []

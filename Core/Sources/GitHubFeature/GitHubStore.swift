@@ -5,7 +5,7 @@ import Shared
 
 /// What the window shows, and what its controls do.
 @MainActor @Observable
-public final class DashboardStore {
+public final class GitHubStore {
     /// Why nothing can be read until the person sets up `gh`.
     enum SetupProblem: Equatable, Sendable { case ghMissing, loggedOut }
     /// `waiting` is for the person, who must type the code on GitHub.
@@ -49,7 +49,7 @@ public final class DashboardStore {
         }
     }
     var selectedPRID: PullRequest.ID?
-    /// What a reminder was about, if GitHub no longer lists it as open.
+    /// What a reminder or a row of a widget was about, if GitHub no longer lists it as open.
     var notFound: ReminderSubject?
 
     private var snapshots: [String: Snapshot] = [:]
@@ -62,9 +62,11 @@ public final class DashboardStore {
     private var refreshTask: Task<Void, Never>?
     private var loginTask: Task<Void, Never>?
     private var loginAttempt = 0
-    /// What a reminder is about, until the data shows whether it is still open.
+    /// What a reminder or a row of a widget is about, until the data shows whether it is still open.
     private var target: ReminderSubject?
 
+    /// For the widgets of the dashboard.
+    let search: PRSearch
     @ObservationIgnored private let client: GitHubClient
     @ObservationIgnored private let storage: any Storage
     @ObservationIgnored private let now: () -> Date
@@ -76,6 +78,7 @@ public final class DashboardStore {
         self.client = client
         self.storage = storage
         self.now = now
+        search = PRSearch(client: client, now: now)
         let file = storage.load(File.self, from: Self.path) ?? File()
         chosenOwner = file.owner
         addedOwners = file.addedOwners ?? []
@@ -91,11 +94,16 @@ public final class DashboardStore {
 
     // MARK: What shows
 
-    var owners: [String] {
-        guard let account else { return [] }
+    var owners: [String] { account.map(owners(with:)) ?? [] }
+
+    private func owners(with account: Account) -> [String] {
         let own = [account.viewer] + account.organizations
         return own + addedOwners.filter { added in !own.contains { isSameLogin($0, added) } }
     }
+
+    /// Whether the window has the account of a PR that the search found. Others are, for example, those of open source projects. The search knows
+    /// the login too, because `account` is empty until the window was open.
+    func canShow(_ pr: PullRequest) -> Bool { search.found.map { owners(with: $0.account).contains(pr.owner) } ?? false }
 
     var isRefreshing: Bool { refreshTask != nil }
     var snapshot: Snapshot? { selectedOwner.flatMap { snapshots[$0] } }
@@ -171,10 +179,6 @@ public final class DashboardStore {
         return wanted.first(where: owners.contains) ?? account.organizations.first ?? account.viewer
     }
 
-    private func describe(_ error: any Error) -> String {
-        (error as? GitHubError)?.message ?? error.localizedDescription
-    }
-
     // MARK: Setup
 
     /// For when the app comes to the front: the person may have installed `gh`, or logged in,
@@ -184,7 +188,7 @@ public final class DashboardStore {
         await refresh()
     }
 
-    /// Logs in through the browser and then shows the dashboard.
+    /// Logs in through the browser and then shows the repositories.
     func logIn() async {
         guard loginState == .idle else { return }
 
@@ -269,13 +273,12 @@ public final class DashboardStore {
 
     // MARK: Selection
 
-    /// Goes to what a reminder is about. If the data does not have it, GitHub is asked again
-    /// before `notFound` says so.
+    /// Goes to what a reminder or a row of a widget is about. If the data does not have it, GitHub is asked again before `notFound` says so.
     public func show(_ subject: ReminderSubject) {
         notFound = nil
         target = subject
         if owners.contains(subject.owner) { select(owner: subject.owner) }
-        if !reachTarget(), account != nil, !isRefreshing { startRefresh() }
+        if !reachTarget(), !isRefreshing { startRefresh() }
     }
 
     private func reachTarget() -> Bool {

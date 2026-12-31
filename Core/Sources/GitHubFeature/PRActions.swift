@@ -48,7 +48,7 @@ extension ActionTarget {
             // Read just before Terminal opens, so the prompt has the latest ones.
             values[.comments] = PromptText.comments(try await comments.fresh(pr).map(PromptText.Comment.init), timeZone: timeZone)
         } catch {
-            throw ActionProblem("Can’t read the comments of #\(pr.number): \((error as? GitHubError)?.message ?? error.localizedDescription)")
+            throw ActionProblem("Can’t read the comments of #\(pr.number): \(describe(error))")
         }
         return values
     }

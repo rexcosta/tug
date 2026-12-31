@@ -4,8 +4,8 @@ import Testing
 import TestSupport
 @testable import RemindersFeature
 
-/// The title that a note has now, and what the panel was told.
-@MainActor @Observable private final class Title {
+/// The title that a note has now, and what a view was told.
+@MainActor @Observable final class Title {
     var now: String? = "Release 2.0"
     @ObservationIgnored private(set) var told: [String?] = []
 
@@ -48,24 +48,23 @@ import TestSupport
 
     /// What opens then is for the app to know.
     @Test(arguments: [
-        (ReminderSubject.pr(1), "app-ios #1"), (.repository, "app-ios"), (.aNote, "Release 2.0"), (.newsItem, "Item 7"), (.workItem, "TEAM-431"),
+        (ReminderSubject.pr(1), "app-ios #1, PR 1"), (.repository, "app-ios, Repository of your-org"), (.aNote, "Release 2.0, Note"),
+        (.newsItem, "Item 7, Example"), (.workItem, "TEAM-431, Crash when saving a draft offline"),
     ], [RemindersPanel.Tab.upcoming, .history])
-    func aClickClosesThePanelAndShowsWhatTheReminderIsAbout(_ reminder: (subject: ReminderSubject, name: String), tab: RemindersPanel.Tab) async {
+    func aClickClosesThePanelAndShowsWhatTheReminderIsAbout(_ reminder: (subject: ReminderSubject, text: String), tab: RemindersPanel.Tab) async {
         await store.set(reminder.subject, .in1Hour)
         if tab == .history { await goOff() }
         var calls: [String] = []
         let panel = RemindersPanel(
             reminders: store, tab: tab, noteTitle: { _ in "Release 2.0" }, show: { calls.append($0.id) }, close: { calls.append("close") }
         )
-        #expect(press(reminder.name, in: draw(panel)))
+        #expect(press(reminder.text, in: draw(panel)))
         #expect(calls == ["close", reminder.subject.id])
     }
 
     /// The reminder saved the title of that time.
     @Test func aNoteShowsTheTitleItHasNow() {
-        func name(_ title: String?) -> String {
-            ReminderSummary(reminder: Reminder(subject: .aNote, dueAt: clock.now), noteTitle: { _ in title }, show: { _ in }, close: {}).name
-        }
+        func name(_ title: String?) -> String { ReminderSubject.aNote.name(noteTitle: { _ in title }) }
         #expect(name("Release 2.0") == "Release 2.0" && name(nil) == "Release checklist")
     }
 

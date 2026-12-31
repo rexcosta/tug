@@ -8,7 +8,7 @@ import TestSupport
 @MainActor @Suite struct ActionRunnerTests {
     private final class Mac: @unchecked Sendable { var hasClaude = true }
     private final class Seen {
-        var scripts: [URL] = [], used: [Set<Variable>] = [], windows = 0
+        var scripts: [URL] = [], used: [Set<Variable>] = [], windows = 0, messages: [Action.Kind] = []
         var terminal: (any Error)?
     }
     private let mac = Mac(), seen = Seen(), storage = MemoryStorage(), parent: URL
@@ -25,7 +25,7 @@ import TestSupport
         return ActionRunner(actions: ActionStore(storage: storage), claude: claude, folders: folders, scripts: parent, open: { [seen] in
             if let error = seen.terminal { throw error }
             seen.scripts.append($0)
-        }, showWindow: { [seen] in seen.windows += 1 })
+        }, showWindow: { [seen] in seen.windows += 1 }, showMessage: { [seen] in seen.messages.append($0) })
     }
 
     private func target(_ problem: ActionProblem? = nil) -> ActionTarget {
@@ -44,7 +44,21 @@ import TestSupport
         let prompt = script.deletingLastPathComponent().appending(path: "prompt.txt")
         #expect(try String(contentsOf: prompt, encoding: .utf8) == "Read Item 7 and {repo}")
         #expect(seen.used == [[.newsTitle, .repo]] && seen.scripts.count == 1)
-        #expect(runner.failure == nil && !runner.needsClaude)
+        #expect(runner.failure == nil && !runner.needsClaude && seen.messages.isEmpty)
+    }
+
+    /// The person can run an action from the dashboard, and the window with the messages may be closed then.
+    @Test func whatStopsARunOpensTheWindowOfItsKind() async {
+        let runner = makeRunner()
+        mac.hasClaude = false
+        await runner.run(summary, on: target())
+        #expect(seen.messages == [.news])
+        mac.hasClaude = true
+        await runner.run(summary, on: target(ActionProblem("x")))
+        #expect(seen.messages == [.news, .news])
+        seen.terminal = ActionProblem("y")
+        await runner.run(summary, on: target())
+        #expect(seen.messages == [.news, .news, .news])
     }
 
     @Test func withoutClaudeNothingIsReadAndTheInstallMessageShows() async {

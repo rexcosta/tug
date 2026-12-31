@@ -25,13 +25,13 @@ Tug keeps these in its preferences:
 - which folder has your data
 - the project folders and tools that Tug may [clean](cleanup.md)
 - the device that you selected last in [Emulators](emulators.md), and that Tug made the folder for your captures
-- which sections of the sidebar are open
+- which sections of the sidebar are open in the GitHub window
 
 An [export](notes.md#export-notes) of notes writes a zip file where you choose.
 
 The screenshots and videos that you take in [Emulators](emulators.md#captures) are files in the folder `Tug` in your Documents folder. They stay there until you delete them.
 
-The data of PRs, comments and news stays in memory, and is gone when you quit Tug. So are the crashes from Firebase, the work items and comments from Jira, the events of the Calendar app, what a scan of [Cleanup](cleanup.md) finds, what you tick there, and the picture of a device that [Emulators](emulators.md#a-device) shows. `gh` keeps the login of GitHub, `firebase` the one of Google and `acli` the one of Jira: Tug never sees your passwords or tokens. While `firebase` runs, its log is in a temporary folder that only you can read. Tug deletes this folder right after. If you quit Tug in the middle, macOS does it later. A video that Tug records, and each picture of a simulator, is in a temporary folder too, until it is complete.
+The data of PRs, comments and news stays in memory, and is gone when you quit Tug. So are the crashes from Firebase, the work items and comments from Jira, the events of the Calendar app, how much of your disk is free, what a scan of [Cleanup](cleanup.md) finds, what you tick there, and the picture of a device that [Emulators](emulators.md#a-device) shows. `gh` keeps the login of GitHub, `firebase` the one of Google and `acli` the one of Jira: Tug never sees your passwords or tokens. While `firebase` runs, its log is in a temporary folder that only you can read. Tug deletes this folder right after. If you quit Tug in the middle, macOS does it later. A video that Tug records, and each picture of a simulator, is in a temporary folder too, until it is complete.
 
 Tug sends nothing to iCloud itself, and has no analytics. But if iCloud Drive syncs your Documents folder, everything in `~/Documents/Tug` goes there too: your notes with their attachments, your reminders, your events that are only in Tug, your other data with the names and email addresses in it, and your screenshots and videos. If you don't want that, [choose a folder](data-folder.md#choose-the-folder) somewhere else for your data.
 
@@ -48,7 +48,7 @@ If Tug crashes while it records an Android emulator, the video stays on that emu
 ## What Tug sends
 
 - Except for news sources on GitHub, such as the releases of a repository, Tug talks to GitHub only through `gh`, with your login.
-- It reads the accounts, repositories, PRs and comments that it shows.
+- It reads the accounts, repositories, PRs and comments that it shows, in the GitHub window and on the [dashboard](dashboard.md#refresh).
 - It writes one thing to GitHub: the comment of a [ping](ping-reviewers.md), after you confirm it.
 - It reads your news from the websites of your sources, without a login or cookies. When you add a source, it also reads the page that you paste. These websites see the name and version of Tug and, like any website you visit, the internet address of your Mac.
 - It reads your Firebase projects, their apps and the crashes of an app through `firebase`, with its login. It changes nothing in Firebase, except that `firebase` turns on Google's Crashlytics API in a project when it is off. Tug [asks you before](firebase.md#the-firebase-window).

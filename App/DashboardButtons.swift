@@ -3,19 +3,21 @@ import CalendarFeature
 import CleanupFeature
 import EmulatorsFeature
 import FirebaseFeature
+import GitHubFeature
 import JiraFeature
 import NewsFeature
 import NotesFeature
 import RemindersFeature
 import SwiftUI
 
-/// The buttons of the other features in the toolbar of the main window.
+/// The buttons of the features in the toolbar of the main window.
 struct DashboardButtons: ToolbarContent {
     let news: NewsStore
     let emulators: EmulatorStore
     let reminders: RemindersButton
 
     var body: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) { WindowButton(title: "GitHub", symbol: "arrow.triangle.pull", key: "G", id: GitHubWindow.id) }
         ToolbarItem(placement: .primaryAction) { NewsButton(news: news) }
         ToolbarItem(placement: .primaryAction) { WindowButton(title: "Notes", symbol: "note.text", key: "N", id: NotesWindow.id) }
         ToolbarItem(placement: .primaryAction) { WindowButton(title: "Calendar", symbol: "calendar", key: "C", id: CalendarWindow.id) }

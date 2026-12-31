@@ -10,7 +10,7 @@ import TestSupport
     private let derived = "/Users/me/Library/Developer/Xcode/DerivedData"
 
     private func store(app: String = "/Applications/Tug.app") -> CleanupStore {
-        CleanupStore(access: access, sweeper: sweeper, app: URL(filePath: app))
+        CleanupStore(access: access, sweeper: sweeper, app: URL(filePath: app), readSpace: { nil })
     }
 
     private func allow(_ folders: [String] = ["/Users/me/Projects"], _ tools: [String] = []) {
@@ -175,6 +175,21 @@ import TestSupport
         #expect(names(store) == [.costly: ["node-modules"]] && !store.isScanning && store.scannedAt != nil)
     }
 
+    /// The open window then starts a new one. While it is closed, nobody does, and Tug must not go on in what the person took away.
+    @Test func aChangeEndsTheScanAtOnce() async {
+        allow(["/Users/me/Projects"], ["xcode"])
+        sweeper.findings = [finding("xcode-derived-data", derived, items: ["A": 1])]
+        let gate = Gate()
+        sweeper.beforeRule = { _ in await gate.pass() }
+        let store = store()
+        let scan = Task { await store.scan() }
+        await gate.waitForArrival()
+        access.set(false, "xcode")
+        await scan.value
+        #expect(!store.isScanning && store.scannedAt == nil && store.scanState == .due)
+        await gate.open()
+    }
+
     @Test func whatIsNoLongerAllowedLeavesAtOnce() async throws {
         allow(["/Users/me/Projects", "/Users/me/Projects-old"], ["xcode"])
         sweeper.findings = [
@@ -228,6 +243,71 @@ import TestSupport
         #expect(store.silentTools.map(\.tool) == ["Docker"] && store.silentTools.first?.reason == "Docker didn't answer: no daemon")
         access.set(false, "docker")
         #expect(store.silentTools.isEmpty)
+    }
+
+    // MARK: Where the scan stands
+
+    /// Only when Tug looked everywhere does an empty list mean that there is nothing to clean.
+    @Test func aScanThatDidNotSeeEverythingSaysSo() async {
+        let store = store()
+        #expect(store.scanState == .notAllowed)
+        allow(["/Users/me/Projects"], ["docker"])
+        #expect(store.scanState == .due)
+        sweeper.scanFailure = SweepError.unsupported("No disk")
+        await store.scan()
+        #expect(store.scanState == .failed("No disk"))
+        sweeper.scanFailure = nil
+        sweeper.issues = [ScanIssue(rule: finding("docker-images", nil).rule, reason: "no daemon")]
+        await store.scan()
+        #expect(store.scanState == .partial)
+        sweeper.issues = []
+        sweeper.unread = [UnreadFolder(url: URL(filePath: "/Users/me/Projects/a"), reason: .noPermission)]
+        await store.scan()
+        #expect(store.scanState == .partial)
+        sweeper.unread = []
+        await store.scan()
+        #expect(store.scanState == .complete)
+    }
+
+    @Test func aScanIsDueUntilOneGotToItsEnd() async {
+        allow()
+        sweeper.findings = [finding("node-modules", "/Users/me/Projects/a/node_modules")]
+        let gate = Gate()
+        sweeper.beforeRule = { _ in await gate.pass() }
+        let store = store()
+        let scan = Task { await store.scan() }
+        await gate.waitForArrival()
+        #expect(store.scanState == .running)
+        scan.cancel()
+        await scan.value
+        #expect(store.scanState == .due)
+        await gate.open()
+        await store.scan()
+        #expect(store.scanState == .complete)
+    }
+
+    /// The window scans again when something changes. While it is closed, nobody does, and the last scan says nothing about now.
+    @Test func afterAChangeAScanIsDueAgain() async throws {
+        allow()
+        let projects = URL(filePath: "/Users/me/Projects")
+        sweeper.unread = [UnreadFolder(url: projects, reason: .noPermission)]
+        let store = store()
+        await store.scan()
+        // This takes the problem of the folder away, before anyone has looked in it.
+        access.replace(projects.path, with: projects)
+        #expect(!store.couldntLookEverywhere && store.scanState == .due)
+
+        sweeper.unread = []
+        sweeper.findings = [finding("swift-build", "/Users/me/Projects/a/.build")]
+        await store.scan()
+        #expect(store.scanState == .complete)
+        access.set(true, "docker")
+        #expect(store.scanState == .due)
+
+        await store.scan()
+        store.ask()
+        await store.delete(try #require(store.question))
+        #expect(store.groups.isEmpty && store.scanState == .due)
     }
 
     @Test func closingTheWindowEndsTheScan() async throws {

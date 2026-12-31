@@ -46,7 +46,7 @@ struct GitHubClient: Sendable {
 
     func account() async throws -> Account {
         let data: ViewerData = try await cli.graphql(Queries.viewer)
-        return Account(viewer: data.viewer.login, organizations: data.viewer.organizations.nodes.compactMap { $0?.login })
+        return data.viewer.account
     }
 
     /// GitHub's spelling of a user or organization, or nil if it has none with this name.
@@ -113,6 +113,23 @@ struct GitHubClient: Sendable {
         return result
     }
 
+    // MARK: Search
+
+    /// The open PRs that wait for a review of the person, and those that are theirs, whoever owns the repository. GitHub gets both questions at
+    /// the same time: together in one, they can take longer than it has patience for.
+    func search(now: Date) async throws -> FoundPRs {
+        async let waiting: SearchData = cli.graphql(Queries.waiting, variables: [
+            // Otherwise the newest come first, and the PRs that have waited longest could be missing.
+            "search": "is:open is:pr archived:false draft:false review-requested:@me sort:created-asc",
+        ])
+        async let mine: SearchData = cli.graphql(Queries.mine, variables: ["search": "is:open is:pr archived:false author:@me"])
+        let account = try await waiting.viewer.account
+        return FoundPRs(
+            account: account, waiting: try await waiting.search.found.map { $0.found(viewer: account.viewer) }.longestWaitingFirst,
+            mine: try await mine.search.found.map { $0.found(viewer: account.viewer) }.mostUrgentFirst, fetchedAt: now
+        )
+    }
+
     // MARK: Comments
 
     func comment(_ body: String, on pr: PullRequest) async throws {
@@ -148,3 +165,6 @@ struct GitHubClient: Sendable {
             .map(\.element)
     }
 }
+
+/// Why GitHub couldn't be read, or did not do what it was asked.
+func describe(_ error: any Error) -> String { (error as? GitHubError)?.message ?? error.localizedDescription }
