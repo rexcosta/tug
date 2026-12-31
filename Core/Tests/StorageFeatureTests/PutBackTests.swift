@@ -85,6 +85,21 @@ import TestSupport
         #expect(await folder.putBack()?.read("\(note)/note.json") != nil)
     }
 
+    @Test func versionsWithoutAMarkAreNotTakenForTheData() async throws {
+        do {
+            let storage = try #require(await place.choosing().use())
+            storage.write(Data("1".utf8), to: "a.json")
+            #expect(await storage.finish() == nil)
+            try FileManager.default.removeItem(at: place.file("Data/tug.json"))
+            await storage.makeLastVersion(within: patience)
+        }
+        try FileManager.default.removeItem(at: place.file("Data"))
+        let folder = place.choosing()
+        #expect(await folder.open() == nil)
+        #expect(await folder.putBack() == nil)
+        #expect(folder.problem == .failed("The older versions have no data of Tug.") && contents(of: place.url).isEmpty)
+    }
+
     /// One with only a part would look as if the rest were deleted.
     @Test func whatCanNotBePutBackLeavesNoFolder() async throws {
         try await makeAndDelete()
