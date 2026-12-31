@@ -1,0 +1,203 @@
+import Foundation
+import Testing
+import TestSupport
+@testable import ComputerFeature
+
+private let safari = "/Applications/Safari.app/Contents/MacOS/Safari"
+private let xcode = "/Applications/Xcode.app/Contents/MacOS/Xcode"
+private let safariRow = Row.Kind.app("/Applications/Safari.app"), xcodeRow = Row.Kind.app("/Applications/Xcode.app")
+
+/// Xcode has more memory, and Safari uses more of the processor: 0.84 s against 0.28 s in each 2 s.
+private func look(_ number: Int, safariMemory: UInt64 = 300 * MB, others: [Program] = []) -> Reading {
+    let time = Double(number)
+    return reading(at: time * 2, [
+        program(1, "/sbin/launchd", parent: 0, own: false), program(2, "/usr/libexec/logd", own: false),
+        program(200, safari, memory: safariMemory, time: time * 0.84), program(400, xcode, memory: 2 * GB, time: time * 0.28),
+    ] + others, dock: [200, 400], machine: machine(busy: UInt64(10_000 + number * 1_400), idle: UInt64(50_000 + number * 1_400)))
+}
+
+@MainActor @Suite(.timeLimit(.minutes(1))) struct ComputerStoreTests {
+    @Test func itReadsOnlyWhileTheWindowCanBeSeen() async {
+        let setup = ComputerSetup([look(0), look(1), look(2)])
+        let store = setup.makeStore()
+        #expect(setup.computer.calls.isEmpty && store.numbers == nil && store.rows.isEmpty)
+        store.opened()
+        await until { store.numbers != nil && setup.pauses.lengths.contains(ComputerStore.firstPause) }
+        #expect(store.numbers?.processor == nil && store.rows.allSatisfy { $0.processor == nil })
+        setup.pauses.end(ComputerStore.firstPause)
+        await until { store.numbers?.processor == 50 && setup.pauses.lengths.contains(ComputerStore.pause) }
+        #expect(setup.computer.count("reading") == 2 && setup.computer.count("mac") == 1 && store.mac?.model == "MacBook Pro")
+        #expect(store.readAt == setup.clock.now && store.problem == nil)
+        store.isVisible = false
+        await until { setup.pauses.lengths.isEmpty }
+        #expect(setup.computer.count("reading") == 2)
+        store.closed()
+        #expect(store.numbers == nil && store.rows.isEmpty)
+    }
+
+    /// Review Focus 1.
+    @Test func afterTheWindowWasHiddenTheFirstReadingHasNoShares() async {
+        let setup = ComputerSetup([look(0), look(1), look(300), look(301)])
+        let store = await setup.openStore(readings: 2)
+        #expect(store.numbers?.processor == 50)
+        store.isVisible = false
+        await until { setup.pauses.lengths.isEmpty }
+        store.isVisible = true
+        await until { setup.computer.count("reading") == 3 && setup.pauses.lengths.contains(ComputerStore.firstPause) }
+        #expect(store.numbers?.processor == nil && store.rows.allSatisfy { $0.processor == nil })
+        setup.pauses.end(ComputerStore.firstPause)
+        await until { store.numbers?.processor == 50 }
+    }
+
+    @Test func theRowsAreInTheChosenOrderAndTheOrderStays() async {
+        let setup = ComputerSetup([look(0), look(1)])
+        let store = await setup.openStore(readings: 2)
+        #expect(store.order == .memory && store.rows.map(\.id).prefix(2) == [.system, xcodeRow])
+        store.order = .processor
+        #expect(store.rows.map(\.id) == [.system, safariRow, xcodeRow, .others])
+        #expect(setup.defaults.string(forKey: "computerOrder") == "processor" && setup.makeStore().order == .processor)
+        setup.defaults.set("by weight", forKey: "computerOrder")
+        #expect(setup.makeStore().order == .memory)
+    }
+
+    @Test func aSmallRowGoesAfterAMinute() async {
+        let small = [program(700, "/usr/libexec/trustd", memory: 200 * MB)], smaller = [program(700, "/usr/libexec/trustd", memory: MB)]
+        let setup = ComputerSetup([look(0, others: small), look(1, others: smaller), look(2, others: smaller)])
+        let store = await setup.openStore(readings: 1)
+        setup.clock.now += 59
+        setup.pauses.end(ComputerStore.firstPause)
+        await until { setup.computer.count("reading") == 2 && setup.pauses.lengths.contains(ComputerStore.pause) }
+        #expect(store.rows.contains { $0.id == .program("trustd") })
+        setup.clock.now += 2
+        setup.pauses.end(ComputerStore.pause)
+        await until { setup.computer.count("reading") == 3 }
+        #expect(!store.rows.contains { $0.id == .program("trustd") })
+    }
+
+    @Test func itOpensOnThisMacAndGoesBackWhenTheRowIsGone() async {
+        let setup = ComputerSetup([look(0), reading(at: 2, [program(400, xcode, memory: 2 * GB)], dock: [400])])
+        let store = await setup.openStore(readings: 1)
+        #expect(store.selection == .mac && store.selectedRow == nil)
+        store.selection = .row(safariRow)
+        #expect(store.selectedRow?.id == safariRow)
+        setup.pauses.end(ComputerStore.firstPause)
+        await until { setup.computer.count("reading") == 2 }
+        #expect(store.selection == .mac)
+        store.selection = .row(xcodeRow)
+        store.closed()
+        store.opened()
+        #expect(store.selection == .mac)
+        store.closed()
+    }
+
+    @Test func psRunsOnlyWhileSystemIsSelected() async throws {
+        let setup = ComputerSetup([look(0), look(1)])
+        setup.computer.ps = .success([2: PSLine(processorTime: 1, memory: 10 * MB)])
+        let store = await setup.openStore(readings: 2)
+        #expect(setup.computer.count("ps") == 0 && store.systemParts == nil)
+        store.selection = .row(.system)
+        await until { store.systemParts != nil && setup.pauses.lengths.contains(ComputerStore.systemPause) }
+        #expect(store.systemParts?.map(\.name) == ["logd"] && store.systemParts?.first?.processor == nil && store.systemProblem == nil)
+        setup.computer.ps = .success([2: PSLine(processorTime: 1.84, memory: 10 * MB)])
+        setup.clock.now += 6
+        setup.pauses.end(ComputerStore.systemPause)
+        await until { store.systemParts?.first?.processor != nil }
+        // 0.84 s in the 6 s of the clock, on 14 cores.
+        #expect(near(store.systemParts?.first?.processor, 1))
+        store.selection = .mac
+        await until { !setup.pauses.lengths.contains(ComputerStore.systemPause) }
+        #expect(store.systemParts == nil && setup.computer.count("ps") == 2)
+    }
+
+    @Test func whenPSFailsTheInsideSaysSo() async {
+        let setup = ComputerSetup([look(0)])
+        setup.computer.ps = .failure(.failed("ps: illegal option"))
+        let store = await setup.openStore()
+        store.selection = .row(.system)
+        await until { store.systemProblem != nil }
+        #expect(store.systemProblem == "Tug can’t look inside macOS’s own programs on this Mac." && store.systemParts == nil)
+        #expect(store.problem == nil && !store.rows.isEmpty)
+    }
+
+    @Test func theDiskIsReadWhenTheWindowShowsAndOnceAMinute() async {
+        let setup = ComputerSetup([look(0)])
+        let store = await setup.openStore()
+        await until { store.disk != nil && setup.pauses.lengths.contains(ComputerStore.diskPause) }
+        #expect(store.disk?.free == 123_400_000_000 && setup.computer.count("disk") == 1)
+        setup.computer.disk = nil
+        setup.pauses.end(ComputerStore.diskPause)
+        await until { setup.computer.count("disk") == 2 }
+        // macOS gave nothing this time: the number from before stays.
+        #expect(store.disk?.free == 123_400_000_000)
+    }
+
+    @Test func aSlowDiskDoesNotHoldTheNumbers() async {
+        let setup = ComputerSetup([look(0), look(1)])
+        let gate = Gate()
+        setup.computer.beforeAnswer = { if $0 == "disk" { await gate.pass() } }
+        let store = setup.makeStore()
+        store.opened()
+        await gate.waitForArrival()
+        await until { store.numbers != nil }
+        #expect(store.disk == nil && store.numbers != nil)
+        await gate.open()
+        await until { store.disk != nil }
+        store.closed()
+    }
+
+    @Test func whenTheMacGivesNothingTheOldRowsStay() async {
+        let setup = ComputerSetup([look(0), reading(at: 2, [], machine: nil)])
+        let store = await setup.openStore(readings: 1)
+        let (rows, readAt) = (store.rows, store.readAt)
+        setup.clock.now += 2
+        setup.pauses.end(ComputerStore.firstPause)
+        await until { store.problem != nil }
+        #expect(store.problem == "macOS gave no numbers for this Mac." && store.rows == rows && store.readAt == readAt)
+    }
+
+    @Test func aDeviceHasItsNameAndAnEmulatorIsAskedOnce() async {
+        let udid = "4A1B2C3D-5E6F-4A7B-8C9D-0E1F2A3B4C5D"
+        let launches: [Int32: Launch] = [
+            50: Launch(arguments: ["launchd_sim"], environment: ["SIMULATOR_UDID": udid, "SIMULATOR_DEVICE_NAME": "iPhone 18 Pro", "SIMULATOR_ROOT": "/R/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot"]),
+            61: Launch(arguments: ["qemu-system-aarch64", "-avd", "Medium_Phone"], environment: [:]),
+        ]
+        let devices = [program(50, "/x/launchd_sim", memory: 300 * MB), program(61, "/sdk/qemu-system-aarch64", memory: 400 * MB)]
+        let setup = ComputerSetup([reading(at: 0, devices, launches: launches), reading(at: 2, devices, launches: launches)])
+        setup.computer.emulators = ["Medium_Phone": EmulatorName(name: "Medium Phone", apiLevel: 36)]
+        let store = await setup.openStore(readings: 2)
+        await until { store.title(of: .emulator("Medium_Phone")) == "Medium Phone" }
+        #expect(store.devices.map(\.id) == [.emulator("Medium_Phone"), .simulator(udid)])
+        #expect(store.title(of: .simulator(udid)) == "iPhone 18 Pro" && store.detail(of: store.devices[1]) == "iOS simulator · iOS 27.0")
+        #expect(store.detail(of: store.devices[0]) == "Android emulator · API 36" && setup.computer.count("emulator Medium_Phone") == 1)
+        #expect(store.title(of: .emulator("Other_Phone")) == "Other_Phone" && store.title(of: .simulator("50")) == "Simulator")
+    }
+
+    @Test func theOtherTitlesAndDetails() async throws {
+        let setup = ComputerSetup([look(0, others: [program(201, "/Applications/Safari.app/Contents/Helpers/x", parent: 200)])])
+        let store = await setup.openStore()
+        #expect(store.title(of: .app("/Applications/Visual Studio Code.app")) == "Visual Studio Code" && store.title(of: .program("claude")) == "claude")
+        #expect(store.title(of: .system) == "System" && store.title(of: .others) == "Other programs")
+        let details = [safariRow, xcodeRow, .system, .others].map { kind in store.rows.first { $0.id == kind }.map(store.detail(of:)) }
+        #expect(details == ["2 processes", "", "macOS itself", "0 processes"])
+    }
+
+    @Test func comingToTheFrontReadsTheMacAtOnce() async {
+        let setup = ComputerSetup([look(0), look(1), look(2)])
+        let store = await setup.openStore(readings: 2)
+        await until { store.disk != nil }
+        store.cameToFront()
+        await until { setup.computer.count("reading") == 3 }
+        #expect(setup.computer.count("disk") == 1)
+    }
+
+    @Test func refreshReadsEverythingAtOnce() async {
+        let setup = ComputerSetup([look(0), look(1), look(2)])
+        let store = await setup.openStore(readings: 2)
+        await until { store.disk != nil }
+        let (readings, disks) = (setup.computer.count("reading"), setup.computer.count("disk"))
+        store.refresh()
+        #expect(store.isReading)
+        await until { !store.isReading }
+        #expect(setup.computer.count("reading") == readings + 1 && setup.computer.count("disk") == disks + 1)
+    }
+}
