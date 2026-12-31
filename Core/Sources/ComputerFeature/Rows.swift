@@ -138,16 +138,26 @@ private struct Places {
     private let byNumber: [Int32: Program]
     /// The folder of each app with an icon in the Dock, by the number of its program.
     private let apps: [Int32: String]
+    private let launches: [Program.ID: Launch]
 
     init(_ reading: Reading) {
         byNumber = Dictionary(reading.programs.map { ($0.id.pid, $0) }, uniquingKeysWith: { first, _ in first })
         apps = Dictionary(reading.dockApps.map { ($0.pid, $0.bundle) }, uniquingKeysWith: { first, _ in first })
+        launches = reading.launches
     }
 
     /// The first rule that fits decides.
     func kind(of program: Program) -> Row.Kind {
         // macOS gives no path mostly for a program that is ending. It must never be a row with an empty name.
         guard !program.path.isEmpty else { return .others }
+        // A simulator or an emulator, with everything under it. They come before the apps: the emulator that Tug starts has Tug as its
+        // parent, and many programs of a simulator are in an app folder of their own.
+        var here = program
+        for _ in 0..<64 {
+            if let device = device(here) { return device }
+            guard here.parent > 1, let above = byNumber[here.parent] else { break }
+            here = above
+        }
         // An app, whoever started it: a game stays apart from its launcher.
         if let app = apps[program.id.pid] { return .app(app) }
         // On the way up, the first shell or app decides. macOS uses numbers again, so parents can go in a circle: the way ends after 64.
@@ -163,5 +173,15 @@ private struct Places {
         // Only macOS knows that a WebKit program belongs to Safari.
         if let responsible = program.responsible.flatMap({ byNumber[$0] }), let folder = appFolder(in: responsible.path) { return .app(folder) }
         return .program(program.name)
+    }
+
+    /// The simulator or the emulator that this program itself is.
+    private func device(_ program: Program) -> Row.Kind? {
+        if program.name == "launchd_sim" {
+            // Without what it was started with, it is still one row, by its number.
+            return .simulator(launches[program.id].flatMap { SimulatorFacts($0) }?.udid ?? "\(program.id.pid)")
+        }
+        guard program.name.hasPrefix("qemu-system-"), let name = launches[program.id].flatMap({ avd(of: $0) }) else { return nil }
+        return .emulator(name)
     }
 }
