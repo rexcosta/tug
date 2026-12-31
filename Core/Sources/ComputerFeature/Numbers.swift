@@ -51,15 +51,6 @@ func memoryText(_ bytes: UInt64, locale: Locale = .current) -> String {
     return "\(number(megabytes / 1024, decimals: 1, locale)) GB"
 }
 
-/// "123 GB", "9.4 GB", "1.2 TB", "640 MB": with 1 GB as 1,000 MB, as Finder writes disk space. One decimal under 10 of a unit.
-func diskText(_ bytes: Int64, locale: Locale = .current) -> String {
-    var (value, unit) = (Double(max(bytes, 0)) / 1_000_000, "MB")
-    for larger in ["GB", "TB"] where value.rounded() >= 1000 { (value, unit) = (value / 1000, larger) }
-    // 9.96 is "10", not "10.0".
-    let isSmall = value > 0 && (value * 10).rounded() < 100
-    return "\(number(value, decimals: isSmall ? 1 : 0, locale)) \(unit)"
-}
-
 /// "19.6%", and "–" for nil.
 func shareText(_ share: Double?, locale: Locale = .current) -> String {
     share.map { "\(number($0, decimals: 1, locale))%" } ?? "–"

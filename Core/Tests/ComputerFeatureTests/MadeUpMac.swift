@@ -30,12 +30,15 @@ func machine(
     )
 }
 
-/// `dock` are the numbers of the programs that have an icon in the Dock. `launches` are by the number of the program.
+/// `dock` are the numbers of the programs that have an icon in the Dock. `launches` are by the number of the program: as on a real Mac, a
+/// reading has only the facts of a device from them.
 func reading(at: Double = 0, _ programs: [Program], dock: [Int32] = [], machine: Machine? = machine(), launches: [Int32: Launch] = [:]) -> Reading {
     let byNumber = Dictionary(programs.map { ($0.id.pid, $0) }, uniquingKeysWith: { first, _ in first })
     return Reading(
         at: at, machine: machine, programs: programs,
-        dockApps: dock.compactMap { pid in byNumber[pid].flatMap { appFolder(in: $0.path) }.map { DockApp(pid: pid, bundle: $0) } },
-        launches: Dictionary(uniqueKeysWithValues: launches.compactMap { pid, launch in byNumber[pid].map { ($0.id, launch) } })
+        dockApps: dock.compactMap { pid in byNumber[pid].flatMap { ownAppFolder(in: $0.path) }.map { DockApp(pid: pid, bundle: $0) } },
+        devices: Dictionary(uniqueKeysWithValues: launches.compactMap { pid, launch in
+            byNumber[pid].flatMap { program in DeviceFacts(programNamed: program.name, launch: launch).map { (program.id, $0) } }
+        })
     )
 }

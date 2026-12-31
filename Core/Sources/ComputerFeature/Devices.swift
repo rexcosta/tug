@@ -10,6 +10,27 @@ struct SimulatorFacts: Equatable, Sendable {
     let system: String?
 }
 
+/// What a program says about the device that it is: all that a reading keeps of what the program was started with.
+enum DeviceFacts: Equatable, Sendable {
+    case simulator(SimulatorFacts)
+    /// By the name of its AVD.
+    case emulator(String)
+
+    /// Whether Tug reads what a program of this name was started with. Only these two kinds, and never anything else.
+    static func mayRead(programNamed name: String) -> Bool { name == "launchd_sim" || name.hasPrefix("qemu-system-") }
+
+    /// Nil for a program that is no device, and for one that doesn't say which.
+    init?(programNamed name: String, launch: Launch) {
+        if name == "launchd_sim", let facts = SimulatorFacts(launch) {
+            self = .simulator(facts)
+        } else if name.hasPrefix("qemu-system-"), let avd = avd(of: launch) {
+            self = .emulator(avd)
+        } else {
+            return nil
+        }
+    }
+}
+
 extension SimulatorFacts {
     /// Nil when neither the environment nor the arguments have a UDID. It is in an extension, so that the struct keeps its own initializer.
     init?(_ launch: Launch) {
@@ -43,7 +64,7 @@ func avd(of launch: Launch) -> String? {
 extension Reading {
     /// The simulators that run, by their UDID.
     var simulators: [String: SimulatorFacts] {
-        let facts = programs.filter { $0.isOwn && $0.name == "launchd_sim" }.compactMap { launches[$0.id].flatMap { SimulatorFacts($0) } }
+        let facts = devices.values.compactMap { device in if case .simulator(let facts) = device { facts } else { nil } }
         return Dictionary(facts.map { ($0.udid, $0) }, uniquingKeysWith: { first, _ in first })
     }
 }

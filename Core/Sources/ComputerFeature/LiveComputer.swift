@@ -26,12 +26,15 @@ struct LiveComputer: ComputerTools {
     @concurrent func reading() async -> Reading {
         let at = ProcessInfo.processInfo.systemUptime
         var programs: [Program] = []
-        var launches: [Program.ID: Launch] = [:]
+        var devices: [Program.ID: DeviceFacts] = [:]
         for pid in Self.numbers() {
             guard let program = program(pid) else { continue }
             programs.append(program)
-            // Only of these two kinds, and never of anything else: what a program was started with can hold secrets.
-            if program.isOwn, program.name == "launchd_sim" || program.name.hasPrefix("qemu-system-") { launches[program.id] = Self.launch(of: pid) }
+            // Only of these two kinds, and never of anything else: what a program was started with can hold secrets. The facts of the
+            // device are all that is kept of it.
+            if program.isOwn, DeviceFacts.mayRead(programNamed: program.name), let launch = Self.launch(of: pid) {
+                devices[program.id] = DeviceFacts(programNamed: program.name, launch: launch)
+            }
         }
         // This list only changes on the main actor.
         let apps = await MainActor.run {
@@ -39,11 +42,12 @@ struct LiveComputer: ComputerTools {
         }
         let paths = Dictionary(programs.map { ($0.id.pid, $0.path) }, uniquingKeysWith: { first, _ in first })
         // By the path of the program itself, so that an app and its helpers have the same folder, whichever link macOS shows for the app.
+        // Its own folder, and not the outermost one: Device Hub is an app inside Xcode's folder.
         let dock = apps.compactMap { pid, bundle -> DockApp? in
-            guard let folder = paths[pid].flatMap(appFolder(in:)) ?? bundle?.standardizedFileURL.path else { return nil }
+            guard let folder = paths[pid].flatMap(ownAppFolder(in:)) ?? bundle?.standardizedFileURL.path else { return nil }
             return DockApp(pid: pid, bundle: folder)
         }
-        return Reading(at: at, machine: Self.machine(), programs: programs, dockApps: dock, launches: launches)
+        return Reading(at: at, machine: Self.machine(), programs: programs, dockApps: dock, devices: devices)
     }
 
     private static func numbers() -> [pid_t] {

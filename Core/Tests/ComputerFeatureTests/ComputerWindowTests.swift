@@ -50,6 +50,8 @@ private func look(_ number: Int) -> Reading {
         for text in ["MacBook Pro · M3 Max · 14 cores · 36 GB", "14 cores", "of 36 GB in use", "Pressure: normal", "Macintosh HD", "Simulators and emulators"] {
             #expect(await shows(text, in: window), "\(text)")
         }
+        // One simulator runs.
+        #expect(await shows("1 runs", in: window))
         store.order = .processor
         window.layoutIfNeeded()
         store.closed()
@@ -98,7 +100,7 @@ private func look(_ number: Int) -> Reading {
         store.selection = .row(.system)
         await until { store.systemParts != nil }
         window.layoutIfNeeded()
-        for text in ["macOS itself", "Wired Memory in Activity Monitor", "Memory here is what each program has in use right now. Activity Monitor counts more.", "logd"] {
+        for text in ["macOS itself", "Wired Memory in Activity Monitor", "Memory here is what each program has in memory right now. Activity Monitor counts it in another way.", "logd"] {
             #expect(await shows(text, in: window), "\(text)")
         }
         store.closed()
@@ -128,9 +130,24 @@ private func look(_ number: Int) -> Reading {
         let window = draw(store)
         window.layoutIfNeeded()
         #expect(store.devices.isEmpty && window.subtitle == "M3 Max" && store.numbers != nil)
+        // Red, as in the Disk Space widget of the dashboard, which has the same limit.
+        #expect(store.diskLevel == .critical)
         for text in ["No simulator or emulator runs.", "Nearly out", "Almost full", "Swap: ", "macOS gave no numbers for this Mac."] {
             #expect(await shows(text, in: window), "\(text)")
         }
+        store.closed()
+    }
+
+    /// The Disk Space widget of the dashboard shows the same disk. A number that is written in another way there looks like another number.
+    @Test func theDiskIsWrittenAsTheDashboardWritesIt() async {
+        let setup = ComputerSetup([look(0)])
+        setup.computer.disk = Disk(name: "Macintosh HD", total: 500_100_000_000, free: 123_400_000_000)
+        let store = await setup.openStore()
+        let window = draw(store)
+        window.layoutIfNeeded()
+        #expect(store.diskLevel == .normal)
+        // "123.4 GB", and "123,4 GB" on a Mac that writes a comma.
+        for text in ["\(fileSize(123_400_000_000)) free", "of \(fileSize(500_100_000_000))"] { #expect(await shows(text, in: window), "\(text)") }
         store.closed()
     }
 

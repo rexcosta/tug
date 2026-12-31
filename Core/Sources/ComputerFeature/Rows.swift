@@ -58,6 +58,14 @@ func appFolder(in path: String) -> String? {
     return "/" + parts[...index].joined(separator: "/")
 }
 
+/// The folder of the app whose own program this is: the innermost folder that ends in ".app". An app can be inside another one, as
+/// Device Hub is inside Xcode.
+func ownAppFolder(in path: String) -> String? {
+    let parts = path.split(separator: "/")
+    guard let index = parts.dropLast().lastIndex(where: { $0.hasSuffix(".app") }) else { return nil }
+    return "/" + parts[...index].joined(separator: "/")
+}
+
 extension Row.Kind {
     /// What it holds. Rows with the same number are in the order of this.
     var text: String {
@@ -126,8 +134,8 @@ extension [Part] {
     }
 
     /// As the window lists them: in the order of the list, with those without a share last when that order is the processor. After
-    /// `limit` lines, one more holds the rest: "12 more" for 12 programs. The kernel is small in memory and often the busiest part of
-    /// System, so a list that is cut by memory alone would never show it.
+    /// `limit` lines, one more holds the rest: "12 more" for 12 programs. A program can be small in memory and the busiest of all, so a
+    /// list that is cut by memory alone would never show it.
     func listed(byProcessor: Bool, limit: Int) -> [Part] {
         let sorted = byProcessor ? sorted { first, second in
             // Among equal shares, the memory decides, and then the name.
@@ -150,12 +158,14 @@ private struct Places {
     private let byNumber: [Int32: Program]
     /// The folder of each app with an icon in the Dock, by the number of its program.
     private let apps: [Int32: String]
-    private let launches: [Program.ID: Launch]
+    private let dockFolders: Set<String>
+    private let devices: [Program.ID: DeviceFacts]
 
     init(_ reading: Reading) {
         byNumber = Dictionary(reading.programs.map { ($0.id.pid, $0) }, uniquingKeysWith: { first, _ in first })
         apps = Dictionary(reading.dockApps.map { ($0.pid, $0.bundle) }, uniquingKeysWith: { first, _ in first })
-        launches = reading.launches
+        dockFolders = Set(reading.dockApps.map(\.bundle))
+        devices = reading.devices
     }
 
     /// The first rule that fits decides.
@@ -181,19 +191,35 @@ private struct Places {
             parent = above.parent
         }
         // A helper that macOS starts for an app, or an app in the menu bar.
-        if let folder = appFolder(in: program.path) { return .app(folder) }
+        if let folder = folder(holding: program.path) { return .app(folder) }
         // Only macOS knows that a WebKit program belongs to Safari.
-        if let responsible = program.responsible.flatMap({ byNumber[$0] }), let folder = appFolder(in: responsible.path) { return .app(folder) }
+        if let responsible = program.responsible, let other = byNumber[responsible], let folder = apps[responsible] ?? folder(holding: other.path) {
+            return .app(folder)
+        }
         return .program(program.name)
+    }
+
+    /// The app folder that a program at this path counts with: the folder of an app in the Dock that holds it, the innermost one first,
+    /// and else the outermost app folder. So a helper of Device Hub counts as Device Hub, and not as Xcode, which holds Device Hub.
+    private func folder(holding path: String) -> String? {
+        let parts = path.split(separator: "/")
+        var (folder, inDock, outermost): (String, String?, String?) = ("", nil, nil)
+        for part in parts.dropLast() {
+            folder += "/\(part)"
+            guard part.hasSuffix(".app") else { continue }
+            outermost = outermost ?? folder
+            if dockFolders.contains(folder) { inDock = folder }
+        }
+        return inDock ?? outermost
     }
 
     /// The simulator or the emulator that this program itself is.
     private func device(_ program: Program) -> Row.Kind? {
-        if program.name == "launchd_sim" {
-            // Without what it was started with, it is still one row, by its number.
-            return .simulator(launches[program.id].flatMap { SimulatorFacts($0) }?.udid ?? "\(program.id.pid)")
+        switch devices[program.id] {
+        case .simulator(let facts): .simulator(facts.udid)
+        case .emulator(let avd): .emulator(avd)
+        // Without what it was started with, a simulator is still one row, by its number.
+        case nil: program.name == "launchd_sim" ? .simulator("\(program.id.pid)") : nil
         }
-        guard program.name.hasPrefix("qemu-system-"), let name = launches[program.id].flatMap({ avd(of: $0) }) else { return nil }
-        return .emulator(name)
     }
 }

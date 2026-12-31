@@ -55,12 +55,6 @@ import Testing
         #expect(memoryText(5939 * MB, locale: Locale(identifier: "pt_PT")) == "5,8 GB")
     }
 
-    @Test func diskSpaceIsWrittenAsFinderDoes() {
-        #expect(diskText(123_400_000_000, locale: english) == "123 GB" && diskText(500_100_000_000, locale: english) == "500 GB")
-        #expect(diskText(9_440_000_000, locale: english) == "9.4 GB" && diskText(1_200_000_000_000, locale: english) == "1.2 TB")
-        #expect(diskText(640_000_000, locale: english) == "640 MB" && diskText(0, locale: english) == "0 MB")
-    }
-
     @Test func aShareHasOneDecimal() {
         #expect(shareText(19.64, locale: english) == "19.6%" && shareText(0.04, locale: english) == "0.0%" && shareText(100, locale: english) == "100.0%")
         #expect(shareText(nil, locale: english) == "–")

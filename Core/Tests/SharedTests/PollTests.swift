@@ -24,7 +24,7 @@ import TestSupport
         await until { pauses.lengths == [.seconds(2)] }
         poll.isOn = false
         await until { pauses.lengths.isEmpty }
-        #expect(counter.count == 1)
+        #expect(pauses.lengths.isEmpty && counter.count == 1)
     }
 
     @Test func itNeverReadsTwiceAtTheSameTime() async {

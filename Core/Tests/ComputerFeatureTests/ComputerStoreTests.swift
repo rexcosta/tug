@@ -30,7 +30,7 @@ private func look(_ number: Int, safariMemory: UInt64 = 300 * MB, others: [Progr
         #expect(store.readAt == setup.clock.now && store.problem == nil)
         store.isVisible = false
         await until { setup.pauses.lengths.isEmpty }
-        #expect(setup.computer.count("reading") == 2)
+        #expect(setup.pauses.lengths.isEmpty && setup.computer.count("reading") == 2)
         store.closed()
         #expect(store.numbers == nil && store.rows.isEmpty)
     }
@@ -47,6 +47,86 @@ private func look(_ number: Int, safariMemory: UInt64 = 300 * MB, others: [Progr
         #expect(store.numbers?.processor == nil && store.rows.allSatisfy { $0.processor == nil })
         setup.pauses.end(ComputerStore.firstPause)
         await until { store.numbers?.processor == 50 }
+        #expect(store.numbers?.processor == 50)
+    }
+
+    /// One click makes a window both seen and the front one, so two readings follow each other within milliseconds. Over such a time the
+    /// counters of the Mac say nothing.
+    @Test func aReadingRightAfterAnotherIsLeftOut() async {
+        let close = reading(at: 0.012, look(0).programs, dock: [200, 400], machine: machine(busy: 10_017, idle: 50_151))
+        let setup = ComputerSetup([look(0), close, look(1)])
+        let gate = Gate()
+        setup.computer.beforeAnswer = { if $0 == "reading" { await gate.pass() } }
+        let store = setup.makeStore()
+        store.opened()
+        await gate.waitForArrival()
+        // The first reading is on its way, and the window asks for another one.
+        store.cameToFront()
+        for _ in 0..<10 { await Task.yield() }
+        await gate.open()
+        await until { setup.computer.count("reading") == 2 && setup.pauses.lengths.contains(ComputerStore.firstPause) }
+        #expect(setup.computer.count("reading") == 2 && store.numbers != nil && store.numbers?.processor == nil)
+        #expect(store.rows.allSatisfy { $0.processor == nil })
+        // The next one counts from the first.
+        setup.pauses.end(ComputerStore.firstPause)
+        await until { store.numbers?.processor != nil }
+        #expect(store.numbers?.processor == 50)
+        store.closed()
+    }
+
+    /// The right side goes back to This Mac when the program of the selected row quits, and not when it only gets small.
+    @Test func theSelectedRowStaysWhileItsProgramRuns() async {
+        let large = [program(900, "/usr/local/bin/node", memory: 200 * MB)], small = [program(900, "/usr/local/bin/node", memory: 90 * MB)]
+        let setup = ComputerSetup([look(0, others: large), look(1, others: small), look(2, others: small), look(3)])
+        let store = await setup.openStore(readings: 1)
+        store.selection = .row(.program("node"))
+        setup.clock.now += 61
+        setup.pauses.end(ComputerStore.firstPause)
+        await until { setup.computer.count("reading") == 2 && setup.pauses.lengths.contains(ComputerStore.pause) }
+        setup.clock.now += 61
+        setup.pauses.end(ComputerStore.pause)
+        await until { setup.computer.count("reading") == 3 && setup.pauses.lengths.contains(ComputerStore.pause) }
+        #expect(setup.computer.count("reading") == 3 && store.selection == .row(.program("node")) && store.selectedRow?.memory == 90 * MB)
+        // It quit.
+        setup.pauses.end(ComputerStore.pause)
+        await until { setup.computer.count("reading") == 4 && setup.pauses.lengths.contains(ComputerStore.pause) }
+        #expect(setup.computer.count("reading") == 4 && store.selection == .mac)
+    }
+
+    /// After the window was hidden, the answer of `ps` from before is old too.
+    @Test func afterTheWindowWasHiddenTheInsideOfSystemHasNoShares() async {
+        let setup = ComputerSetup([look(0), look(1), look(2), look(3)])
+        setup.computer.ps = .success([2: PSLine(processorTime: 1, memory: 10 * MB)])
+        let store = await setup.openStore(readings: 2)
+        store.selection = .row(.system)
+        await until { store.systemParts != nil && setup.pauses.lengths.contains(ComputerStore.systemPause) }
+        store.isVisible = false
+        await until { setup.pauses.lengths.isEmpty }
+        // Ten minutes later, `logd` has used 0.84 s more.
+        setup.clock.now += 600
+        setup.computer.ps = .success([2: PSLine(processorTime: 1.84, memory: 10 * MB)])
+        store.isVisible = true
+        await until { setup.computer.count("ps") == 2 && setup.pauses.lengths.contains(ComputerStore.systemPause) }
+        #expect(setup.computer.count("ps") == 2 && store.systemParts?.map(\.name) == ["logd"] && store.systemParts?.first?.processor == nil)
+        // Six seconds later it has a share again.
+        setup.computer.ps = .success([2: PSLine(processorTime: 2.68, memory: 10 * MB)])
+        setup.clock.now += 6
+        setup.pauses.end(ComputerStore.systemPause)
+        await until { store.systemParts?.first?.processor != nil }
+        #expect(near(store.systemParts?.first?.processor, 1))
+    }
+
+    /// The times of `ps` have hundredths of a second, so two answers within a moment give no share.
+    @Test func anAnswerOfPSRightAfterAnotherIsLeftOut() async {
+        let setup = ComputerSetup([look(0), look(1), look(2)])
+        setup.computer.ps = .success([2: PSLine(processorTime: 1, memory: 10 * MB)])
+        let store = await setup.openStore(readings: 2)
+        store.selection = .row(.system)
+        await until { store.systemParts != nil && setup.pauses.lengths.contains(ComputerStore.systemPause) }
+        setup.computer.ps = .success([2: PSLine(processorTime: 1.01, memory: 10 * MB)])
+        store.refresh()
+        await until { setup.computer.count("ps") == 2 && !store.isReading }
+        #expect(setup.computer.count("ps") == 2 && store.systemParts?.map(\.name) == ["logd"] && store.systemParts?.first?.processor == nil)
     }
 
     @Test func theRowsAreInTheChosenOrderAndTheOrderStays() async {
@@ -147,6 +227,7 @@ private func look(_ number: Int, safariMemory: UInt64 = 300 * MB, others: [Progr
         setup.computer.disk = nil
         setup.pauses.end(ComputerStore.diskPause)
         await until { setup.computer.count("disk") == 2 && setup.pauses.lengths.contains(ComputerStore.diskPause) }
+        #expect(setup.computer.count("disk") == 2)
         // macOS gave nothing this time: the number from before stays.
         #expect(store.disk?.free == 123_400_000_000)
     }
@@ -207,7 +288,7 @@ private func look(_ number: Int, safariMemory: UInt64 = 300 * MB, others: [Progr
         await until { store.disk != nil }
         store.cameToFront()
         await until { setup.computer.count("reading") == 3 }
-        #expect(setup.computer.count("disk") == 1)
+        #expect(setup.computer.count("reading") == 3 && setup.computer.count("disk") == 1)
     }
 
     @Test func refreshReadsEverythingAtOnce() async {

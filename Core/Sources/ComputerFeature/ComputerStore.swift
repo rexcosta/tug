@@ -17,6 +17,13 @@ public final class ComputerStore {
     static let systemPause: Duration = .seconds(6)
     /// How long a row stays after it got small. Without this, rows would come and go with each reading.
     static let rowStays: TimeInterval = 60
+    /// A reading that comes sooner after the one before is left out: the Mac counts its processor time in hundredths of a second, so a
+    /// share over less says nothing. One click can ask for two readings, when it makes the window both seen and the front one.
+    static let shortest = 0.4
+    /// The same for `ps`, whose times have hundredths of a second for each program.
+    static let shortestSystem: TimeInterval = 1
+    /// An answer of `ps` from longer ago is too old for a share, as after the Mac slept.
+    static let longestSystem: TimeInterval = 30
     static let noSystem = "Tug can’t look inside macOS’s own programs on this Mac."
     static let noNumbers = "macOS gave no numbers for this Mac."
     private static let orderKey = "computerOrder"
@@ -40,8 +47,9 @@ public final class ComputerStore {
     var isVisible = false {
         didSet {
             guard isVisible != oldValue else { return }
-            // The reading before is old now. A share over the time that the window was hidden, or the Mac slept, would mean nothing.
-            if isVisible { (last, isFirstPause) = (nil, true) }
+            // The reading before is old now, and so is the answer of `ps`. A share over the time that the window was hidden, or the Mac
+            // slept, would mean nothing.
+            if isVisible { (last, isFirstPause, psBefore) = (nil, true, nil) }
             turnReading()
         }
     }
@@ -68,6 +76,8 @@ public final class ComputerStore {
 
     /// The reading before, for the processor shares.
     @ObservationIgnored private var last: Reading?
+    /// Of the last reading, for the names inside System. Unlike `last`, it stays when the window is seen again.
+    @ObservationIgnored private var programs: [Program] = []
     @ObservationIgnored private var isFirstPause = true
     /// When each group was last large enough for a row.
     @ObservationIgnored private var largeAt: [Row.Kind: Date] = [:]
@@ -172,7 +182,7 @@ public final class ComputerStore {
     /// Forgets what it read: Tug keeps nothing of it.
     func closed() {
         isVisible = false
-        (numbers, rows, disk, problem, readAt, last, largeAt, simulators) = (nil, [], nil, nil, nil, nil, [:], [:])
+        (numbers, rows, disk, problem, readAt, last, largeAt, simulators, programs) = (nil, [], nil, nil, nil, nil, [:], [:], [])
         forgetSystem()
     }
 
@@ -202,13 +212,6 @@ public final class ComputerStore {
         }
     }
 
-    /// Returns after a reading of everything that began after the call.
-    func read() async {
-        askers += 1
-        await readEverything()
-        askers -= 1
-    }
-
     private func readEverything() async {
         await macPoll.now()
         await diskPoll.now()
@@ -225,17 +228,21 @@ public final class ComputerStore {
         let reading = await tools.reading()
         // An answer that comes after the window was closed would bring back what was forgotten.
         guard isVisible else { return }
+        if let last, reading.at - last.at < Self.shortest { return }
         guard let numbers = MacNumbers(reading, before: last) else { return problem = Self.noNumbers }
         let moment = now()
         let kept = largeAt.filter { moment.timeIntervalSince($0.value) < Self.rowStays }
-        let found = reading.rows(before: last, limits: limits, keeping: Set(kept.keys))
+        var keeping = Set(kept.keys)
+        // The selected row stays while its program runs, however small it gets. It goes only when the program quits.
+        if case .row(let kind) = selection { keeping.insert(kind) }
+        let found = reading.rows(before: last, limits: limits, keeping: keeping)
         largeAt = kept
         for row in found where limits.isLarge(row) { largeAt[row.id] = moment }
 
         self.numbers = numbers
         rows = inOrder(found)
         simulators = reading.simulators
-        (last, readAt, problem) = (reading, moment, nil)
+        (last, programs, readAt, problem) = (reading, reading.programs, moment, nil)
         // The program of the selected row quit.
         if case .row = selection, selectedRow == nil { selection = .mac }
         askForNames(of: found)
@@ -259,9 +266,12 @@ public final class ComputerStore {
         switch answer {
         case .success(let lines):
             let moment = now()
+            let passed = psBefore.map { moment.timeIntervalSince($0.at) }
+            // What shows stays, with the answer from before.
+            if let passed, passed < Self.shortestSystem { return }
+            let before = passed.map { $0 < Self.longestSystem } == true ? psBefore : nil
             systemParts = ComputerFeature.systemParts(
-                now: lines, before: psBefore?.lines, seconds: psBefore.map { moment.timeIntervalSince($0.at) } ?? 0, programs: last?.programs ?? [],
-                cores: numbers?.cores ?? 0
+                now: lines, before: before?.lines, seconds: before == nil ? 0 : passed ?? 0, programs: programs, cores: numbers?.cores ?? 0
             )
             (psBefore, systemProblem) = ((moment, lines), nil)
         case .failure:

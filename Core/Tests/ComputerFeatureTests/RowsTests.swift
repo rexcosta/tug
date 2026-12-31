@@ -74,6 +74,28 @@ private let everyGroup = RowLimits(memory: 0, processor: 0)
         #expect(kinds[id(1)] == nil && kinds[id(2)] == nil && kinds[id(101)] == nil)
     }
 
+    /// Device Hub and Instruments are apps with an icon in the Dock, and their folders are inside Xcode's.
+    @Test func anAppInsideAnotherAppIsARowOfItsOwn() {
+        let xcode = "/Applications/Xcode.app"
+        let (hub, instruments) = ("\(xcode)/Contents/Applications/DeviceHub.app", "\(xcode)/Contents/Applications/Instruments.app")
+        let all = [
+            program(400, "\(xcode)/Contents/MacOS/Xcode"),
+            program(410, "\(hub)/Contents/MacOS/DeviceHub"),
+            // macOS started these two: one for Device Hub, and one for Xcode.
+            program(411, "\(hub)/Contents/XPCServices/Helper.xpc/Contents/MacOS/Helper"),
+            program(412, "\(xcode)/Contents/SharedFrameworks/DVTKit.framework/XPCServices/Service.xpc/Contents/MacOS/Service"),
+            // Only macOS knows that this one works for Device Hub.
+            program(413, webContent, responsible: 410),
+            program(420, "\(instruments)/Contents/MacOS/Instruments"),
+        ]
+        let kinds = reading(all, dock: [400, 410, 420]).kinds()
+        #expect(kinds[id(400)] == .app(xcode) && kinds[id(412)] == .app(xcode))
+        #expect(kinds[id(410)] == .app(hub) && kinds[id(411)] == .app(hub) && kinds[id(413)] == .app(hub))
+        #expect(kinds[id(420)] == .app(instruments))
+        // Xcode doesn't run: Instruments is still Instruments, and not Xcode.
+        #expect(reading([all[5]], dock: [420]).kinds()[id(420)] == .app(instruments))
+    }
+
     @Test func withoutTheCallThatIsNotPublicOnlyThoseProgramsChange() {
         let without = programs.map { program($0.id.pid, $0.path, parent: $0.parent, own: $0.isOwn) }
         let kinds = reading(without, dock: dock).kinds()
@@ -151,7 +173,7 @@ private let everyGroup = RowLimits(memory: 0, processor: 0)
         #expect(big.parts.count == 45 && big.parts.first?.name == "helper-45" && big.parts.last?.name == "helper-1")
     }
 
-    /// The kernel is small in memory and often the busiest part of System. Listed by memory only, it would never show.
+    /// A program can be small in memory and the busiest of all. In a list that is cut by memory only, it would never show.
     @Test func theInsideIsInTheOrderOfTheListAndEndsWithTheRest() {
         // The one with the most memory uses the least of the processor.
         let parts = (1...45).map { Part(name: "helper-\($0)", count: 1, memory: UInt64($0) * MB, processor: Double(46 - $0)) }

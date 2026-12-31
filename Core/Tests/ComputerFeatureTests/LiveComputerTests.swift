@@ -1,4 +1,5 @@
 import Foundation
+import Shared
 import Testing
 @testable import ComputerFeature
 
@@ -39,7 +40,7 @@ import Testing
         let found = await computer.disk()
         let disk = try #require(found)
         let lines = try await computer.psLines()
-        print("cores: \(mac.cores), model known: \(mac.model != nil), disk: \(diskText(disk.free)) of \(diskText(disk.total)), lines of ps: \(lines.count)")
+        print("cores: \(mac.cores), model known: \(mac.model != nil), disk: \(fileSize(disk.free)) of \(fileSize(disk.total)), lines of ps: \(lines.count)")
         #expect(mac.cores > 0 && mac.memory > 0 && !mac.chip.isEmpty && !mac.chip.hasPrefix("Apple"))
         #expect(disk.total > 0 && disk.free > 0 && disk.free < disk.total && !disk.name.isEmpty)
         #expect(lines.count > 100 && lines[1] != nil)

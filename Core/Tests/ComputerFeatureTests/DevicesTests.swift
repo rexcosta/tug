@@ -28,6 +28,18 @@ private let emulator = Launch(arguments: [qemu, "-avd", "Medium_Phone", "-read-o
         #expect(avd(of: Launch(arguments: ["/opt/homebrew/bin/qemu-system-aarch64", "-m", "2048", "-avd"], environment: [:])) == nil)
     }
 
+    /// What a program was started with can hold secrets. Only the facts of a device leave it, and only of these two kinds of programs.
+    @Test func onlyTheFactsOfADeviceLeaveWhatItWasStartedWith() {
+        #expect(DeviceFacts(programNamed: "launchd_sim", launch: simulator) == .simulator(SimulatorFacts(udid: udid, name: "iPhone 18 Pro", system: "iOS 27.0")))
+        #expect(DeviceFacts(programNamed: "qemu-system-aarch64-headless", launch: emulator) == .emulator("Medium_Phone"))
+        // A machine of colima, and a program of another kind with the same arguments.
+        let colima = Launch(arguments: ["qemu-system-aarch64", "-m", "2048"], environment: ["TOKEN": "secret"])
+        #expect(DeviceFacts(programNamed: "qemu-system-aarch64", launch: colima) == nil && DeviceFacts(programNamed: "node", launch: emulator) == nil)
+        #expect(DeviceFacts(programNamed: "launchd_sim", launch: Launch(arguments: ["launchd_sim"], environment: [:])) == nil)
+        #expect(DeviceFacts.mayRead(programNamed: "launchd_sim") && DeviceFacts.mayRead(programNamed: "qemu-system-x86_64"))
+        #expect(!DeviceFacts.mayRead(programNamed: "zsh") && !DeviceFacts.mayRead(programNamed: "qemu-img"))
+    }
+
     @Test func everythingUnderThemIsTheirRow() {
         let now = reading([
             program(50, "/Library/Developer/PrivateFrameworks/CoreSimulator.framework/Versions/A/Resources/bin/launchd_sim"),

@@ -58,8 +58,8 @@ extension ComputerStore {
         }
     }
 
-    /// Yellow when less than a tenth is free. That is the limit of the Disk Space widget too.
-    fileprivate var diskLevel: Meter.Level { disk.map { $0.free * 10 < $0.total } == true ? .warning : .normal }
+    /// Red when less than a tenth is free, as in the Disk Space widget of the dashboard: the same disk has the same color in both.
+    var diskLevel: Meter.Level { disk.map { $0.free * 10 < $0.total } == true ? .critical : .normal }
     fileprivate var memoryShare: Double { numbers.map { Double($0.memoryInUse) / Double(max($0.memory, 1)) } ?? 0 }
     fileprivate var diskShare: Double { disk.map { 1 - Double($0.free) / Double(max($0.total, 1)) } ?? 0 }
     /// "41%", without a decimal: it is the large number.
@@ -127,7 +127,7 @@ private struct ThisMacButton: View {
                 Label { Text("This Mac").fontWeight(.semibold) } icon: { Image(systemName: "desktopcomputer").accessibilityHidden(true) }
                 line("Processor", share: (computer.numbers?.processor ?? 0) / 100, level: .normal, computer.busy.map { "\($0) busy" })
                 line("Memory", share: computer.memoryShare, level: computer.memoryLevel, computer.numbers.map { "\(memoryText($0.memoryFree)) free" })
-                line("Disk", share: computer.diskShare, level: computer.diskLevel, computer.disk.map { "\(diskText($0.free)) free" })
+                line("Disk", share: computer.diskShare, level: computer.diskLevel, computer.disk.map { "\(fileSize($0.free)) free" })
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 9)
@@ -229,6 +229,19 @@ private struct ComputerDetail: View {
     }
 }
 
+/// Boxes with numbers: side by side while every text in them fits, and else one under the other. So a small window cuts no number.
+private struct Boxes<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            // As high as the highest of them.
+            HStack(alignment: .top, spacing: 12) { content }.fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 12) { content }
+        }
+    }
+}
+
 /// The head of the right side: a picture, a name, and a line that says what it is.
 private struct Head<Picture: View>: View {
     let title: String
@@ -255,7 +268,7 @@ private struct ThisMac: View {
             Head(title: "This Mac", line: line) {
                 Image(systemName: "desktopcomputer").font(.system(size: 26)).foregroundStyle(.secondary).frame(width: 30, height: 30).accessibilityHidden(true)
             }
-            HStack(alignment: .top, spacing: 12) {
+            Boxes {
                 NumberBox(
                     label: "Processor", symbol: "cpu", value: computer.busy ?? "–", word: computer.busy == nil ? "" : "busy",
                     share: (computer.numbers?.processor ?? 0) / 100, lines: computer.numbers.map { ["\($0.cores) cores"] } ?? []
@@ -263,7 +276,6 @@ private struct ThisMac: View {
                 memory
                 disk
             }
-            .fixedSize(horizontal: false, vertical: true)
             Devices().padding(.top, 12)
         }
     }
@@ -297,8 +309,9 @@ private struct ThisMac: View {
     @ViewBuilder private var disk: some View {
         if let disk = computer.disk {
             NumberBox(
-                label: "Disk", symbol: "internaldrive", value: diskText(disk.free), word: "free", share: computer.diskShare, level: computer.diskLevel,
-                lines: ["of \(diskText(disk.total))"] + (disk.name.isEmpty ? [] : [disk.name]), alert: computer.diskLevel == .normal ? nil : "Almost full"
+                // Written as the Disk Space widget writes it, so that the same disk has the same number in both.
+                label: "Disk", symbol: "internaldrive", value: fileSize(disk.free), word: "free", share: computer.diskShare, level: computer.diskLevel,
+                lines: ["of \(fileSize(disk.total))"] + (disk.name.isEmpty ? [] : [disk.name]), alert: computer.diskLevel == .normal ? nil : "Almost full"
             )
         } else {
             NumberBox(label: "Disk", symbol: "internaldrive", value: "–", word: "", share: 0, lines: [])
@@ -316,7 +329,7 @@ private struct Devices: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("Simulators and emulators").fontWeight(.semibold)
-                if !devices.isEmpty { Text("\(devices.count) run").foregroundStyle(.secondary) }
+                if !devices.isEmpty { Text(devices.count == 1 ? "1 runs" : "\(devices.count) run").foregroundStyle(.secondary) }
             }
             .font(.callout)
             if devices.isEmpty {
@@ -355,7 +368,7 @@ private struct RowInside: View {
 
         VStack(alignment: .leading, spacing: 0) {
             Head(title: computer.title(of: row.id), line: line) { RowPicture(kind: row.id, size: 30) }
-            HStack(alignment: .top, spacing: 12) {
+            Boxes {
                 NumberBox(
                     label: "Memory", symbol: "memorychip", value: memoryText(row.memory), word: "", share: share,
                     // The memory of System is what macOS itself holds and can't give back.
@@ -365,7 +378,6 @@ private struct RowInside: View {
                     label: "Processor", symbol: "cpu", value: shareText(row.processor), word: "", share: (row.processor ?? 0) / 100, lines: ["of the whole Mac"]
                 )
             }
-            .fixedSize(horizontal: false, vertical: true)
             inside.padding(.top, 18)
         }
     }
@@ -389,7 +401,7 @@ private struct RowInside: View {
             if let problem = computer.systemProblem {
                 ListNote(problem, isProblem: true)
             } else if computer.systemParts != nil {
-                Parts(parts: computer.inside(row), note: "Memory here is what each program has in use right now. Activity Monitor counts more.")
+                Parts(parts: computer.inside(row), note: "Memory here is what each program has in memory right now. Activity Monitor counts it in another way.")
             } else {
                 ProgressView().controlSize(.small)
             }

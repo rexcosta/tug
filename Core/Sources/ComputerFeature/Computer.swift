@@ -21,12 +21,23 @@ struct Program: Equatable, Sendable {
     let memory: UInt64?
     /// The program that macOS calls responsible for this one. Nil when macOS doesn't say, or says the program itself.
     let responsible: Int32?
+    /// The last part of the path. It is kept, because the grouping asks for it many times for each program.
+    let name: String
 
-    /// The last part of the path.
-    var name: String { path.split(separator: "/").last.map(String.init) ?? "" }
+    init(id: ID, parent: Int32, isOwn: Bool, path: String, processorTime: Double?, memory: UInt64?, responsible: Int32?) {
+        self.id = id
+        self.parent = parent
+        self.isOwn = isOwn
+        self.path = path
+        self.processorTime = processorTime
+        self.memory = memory
+        self.responsible = responsible
+        name = String(path[(path.lastIndex(of: "/").map(path.index(after:)) ?? path.startIndex)...])
+    }
 }
 
-/// What a program was started with. Tug reads it only of `launchd_sim` and of emulators, and never shows it.
+/// What a program was started with. It can hold secrets, such as a token. So Tug reads it only of the two kinds of programs that
+/// `DeviceFacts` names, takes the facts of the device from it, and lets go of the rest at once: no reading has one.
 struct Launch: Equatable, Sendable {
     let arguments: [String]
     let environment: [String: String]
@@ -65,8 +76,8 @@ struct Reading: Equatable, Sendable {
     let machine: Machine?
     let programs: [Program]
     let dockApps: [DockApp]
-    /// Of the programs that start a simulator or are an emulator.
-    let launches: [Program.ID: Launch]
+    /// What the programs that are a simulator or an emulator say about their device.
+    let devices: [Program.ID: DeviceFacts]
 }
 
 /// The disk with the home folder, in bytes.

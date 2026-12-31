@@ -58,7 +58,7 @@ final class FakeComputer: ComputerTools, @unchecked Sendable {
 
     func reading() async -> Reading {
         await answer("reading") {
-            left.count > 1 ? left.removeFirst() : left.first ?? Reading(at: 0, machine: nil, programs: [], dockApps: [], launches: [:])
+            left.count > 1 ? left.removeFirst() : left.first ?? Reading(at: 0, machine: nil, programs: [], dockApps: [], devices: [:])
         }
     }
 
