@@ -1,4 +1,5 @@
 import Foundation
+import Shared
 import TestSupport
 @testable import CalendarFeature
 
@@ -14,7 +15,7 @@ func macEvent(
     id: String? = nil, planned: String? = nil, repeats: Bool = false, place: String? = nil, notes: String = ""
 ) -> MacEvent {
     MacEvent(
-        id: id ?? title, calendar: calendar, title: title, time: time, planned: planned.map(at) ?? time.start(in: CalendarFeatureTests.calendar()),
+        id: id ?? title, calendar: calendar, title: title, time: time, planned: planned.map(at) ?? time.start(in: TestSupport.calendar()),
         repeats: repeats, place: place, notes: notes
     )
 }

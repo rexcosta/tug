@@ -1,4 +1,5 @@
 import Foundation
+import Shared
 
 /// The whole weeks that a month is in.
 struct MonthGrid: Equatable {

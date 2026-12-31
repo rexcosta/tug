@@ -26,7 +26,7 @@ import TestSupport
         calendar.cgColor = CGColor(red: 1, green: 0, blue: 0, alpha: 1)
         (event.calendar, event.title, event.startDate, event.endDate) = (calendar, "Dentist", at(start), at(end))
         change(event)
-        return try #require(MacEvent(event, in: CalendarFeatureTests.calendar()))
+        return try #require(MacEvent(event, in: TestSupport.calendar()))
     }
 
     @Test func anEventHasWhatShows() throws {

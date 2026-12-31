@@ -1,3 +1,4 @@
+import Shared
 import SwiftUI
 
 /// Whether Tug may read the events of the Calendar app. macOS has no access that only reads.

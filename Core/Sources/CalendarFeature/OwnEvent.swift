@@ -1,4 +1,5 @@
 import Foundation
+import Shared
 
 /// An event that is only in Tug. It never shows in the Calendar app.
 struct OwnEvent: Identifiable, Hashable, Sendable {
