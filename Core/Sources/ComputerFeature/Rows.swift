@@ -11,6 +11,8 @@ struct Row: Equatable, Identifiable, Sendable {
         case simulator(String)
         /// By the name of its AVD.
         case emulator(String)
+        /// Docker Desktop, with its helpers, its virtual machine and its window.
+        case docker
         case system
         case others
     }
@@ -71,10 +73,17 @@ extension Row.Kind {
     var text: String {
         switch self {
         case .app(let text), .program(let text), .simulator(let text), .emulator(let text): text
+        case .docker: "Docker"
         case .system: "System"
         case .others: "Other programs"
         }
     }
+}
+
+/// Whether an app folder is Docker Desktop, or is inside it: one of the parts of its path is `Docker.app`. The window of Docker Desktop
+/// is an app of its own in there. OrbStack, colima and the others stay ordinary apps.
+func isOfDocker(_ folder: String) -> Bool {
+    folder.split(separator: "/").contains("Docker.app")
 }
 
 extension Reading {
@@ -110,7 +119,8 @@ extension Reading {
             }
             let row = Row(id: kind, count: programs.count, memory: memory(programs), processor: processor(programs), parts: byName.heaviestFirst())
             switch kind {
-            case .simulator, .emulator: rows.append(row)
+            // These always have a row, however small they are.
+            case .simulator, .emulator, .docker: rows.append(row)
             default: if limits.isLarge(row) || keeping.contains(kind) { rows.append(row) } else { small += programs }
             }
         }
@@ -168,8 +178,15 @@ private struct Places {
         devices = reading.devices
     }
 
-    /// The first rule that fits decides.
+    /// Where a program belongs. Every rule that ends in an app also ends in Docker, when the app is Docker Desktop or is inside it.
     func kind(of program: Program) -> Row.Kind {
+        let kind = place(of: program)
+        if case .app(let folder) = kind, isOfDocker(folder) { return .docker }
+        return kind
+    }
+
+    /// The first rule that fits decides.
+    private func place(of program: Program) -> Row.Kind {
         // macOS gives no path mostly for a program that is ending. It must never be a row with an empty name.
         guard !program.path.isEmpty else { return .others }
         // A simulator or an emulator, with everything under it. They come before the apps: the emulator that Tug starts has Tug as its

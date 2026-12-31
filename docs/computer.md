@@ -1,8 +1,8 @@
 # Computer
 
-Computer shows how busy your Mac is, how much memory and disk are free, and what uses the memory and the processor. An app counts with its helpers, and a simulator or an emulator counts as one thing. So you see what each of them costs, which Activity Monitor doesn't tell you.
+Computer shows how busy your Mac is, how much memory and disk are free, and what uses the memory and the processor. An app counts with its helpers, and a simulator or an emulator counts as one thing. So you see what each of them costs, which Activity Monitor doesn't tell you. When your Mac has Docker, you also see its containers.
 
-Tug needs no login and no other tool for this.
+Tug needs no login and no other tool for this. Only the containers of Docker need the `docker` command: see [Docker](#docker).
 
 ## The Computer window
 
@@ -20,6 +20,8 @@ The first row has three numbers, each with a bar: how busy the processor is, how
 
 Under them, **Simulators and emulators** has the iOS simulators and Android emulators that run, each with its memory and its share of the processor. Click one to see what is inside it. When none runs, the box says so.
 
+Under that, **Docker** has the containers that run: see [Docker](#docker).
+
 ### The list
 
 Each row is something that uses your Mac, with its name and one number. **Sort by** chooses the number and the order: **Memory** or **Processor**. Tug remembers what you chose.
@@ -29,6 +31,7 @@ A row is one of these:
 - **An app, with its helpers.** Safari counts with the programs that show its web pages, and Xcode with the compilers that it starts. The line under the name says how many processes that is.
 - **A program that you started in a shell,** such as `claude` or `node`, under its own name. Programs with the same name are one row. They don't count as Terminal.
 - **A simulator or an emulator,** with all the programs inside it.
+- **Docker:** Docker Desktop, with its helpers and its virtual machine. The line under the name says how many containers run, or how many processes Docker has when it gives no answer.
 - **A program of macOS that works for you,** such as `iconservicesagent`, under its own name.
 - **System:** macOS itself.
 - **Other programs:** everything that is too small for a row of its own.
@@ -41,6 +44,35 @@ Select a row to see its memory and its share of the processor, and under **What'
 
 Inside **System** are the programs of macOS that Tug can ask about. The kernel isn't one of them, because macOS doesn't list it. Its work counts in the share of **System**.
 
+Inside **Docker** are its containers: see [Docker](#docker).
+
+## Docker
+
+When the `docker` command is on your Mac, Tug asks it which containers run. Tug looks for the command where Docker Desktop, Homebrew, OrbStack and Rancher Desktop put it.
+
+- **On This Mac,** the box **Docker** has each container that runs, with its image, its memory and its share of the processor. Next to the title is how many run, and how much memory Docker itself holds.
+- **In the list,** Docker Desktop is the row **Docker**, with its helpers, its virtual machine and its own window. The line under the name says how many containers run, or how many processes Docker has when it gives no answer. Select the row to see the containers, and how much of Docker's memory they use.
+
+The containers are in the order of the list.
+
+Only Docker Desktop is the row **Docker**. The programs of OrbStack, colima and Rancher Desktop are rows under their own names, as other apps and programs are, and the box has their containers all the same.
+
+What the numbers of a container mean:
+
+- **Its memory** is the number that `docker stats` shows.
+- **Its share of the processor** is a share of the whole Mac, as everywhere in this window. Docker counts one core as 100%, so Tug divides Docker's number by the cores of your Mac. The result is close and not exact, because Docker's virtual machine has cores of its own.
+- **The memory of the containers is a part of the memory of Docker.** Docker keeps memory for its virtual machine, and the containers use a part of that. So the row can hold much more than its containers use.
+
+Tug asks Docker every 10 seconds while you can see the window, and at once when you come back to the window or refresh.
+
+In place of the containers, the box can say one of these:
+
+- **Docker isn't on this Mac:** Tug found no `docker` command.
+- **Docker isn't running:** Docker gave no answer, or not within 10 seconds. Hold the pointer over the line to read what Docker said. Start Docker, and the containers show within 10 seconds. Tug doesn't see what you set only in your shell, such as `DOCKER_HOST`: then Tug can say this while `docker ps` works in Terminal.
+- **Docker works with another machine:** the context of Docker, or `DOCKER_HOST`, sends its commands to another machine. Tug shows only what runs on this Mac.
+- **No container runs:** Docker answered, and has none.
+- **Tug can't find the docker command on this Mac:** Docker Desktop runs, and its command is not where Tug looks.
+
 ## What the numbers mean
 
 - **A share of the processor is a share of the whole Mac.** On a Mac with 14 cores, a program that uses one whole core shows 7.1%. Activity Monitor counts one core as 100%, and shows 100% for that program. So here the shares of all rows add up to the number of **This Mac**.
@@ -52,7 +84,7 @@ Inside **System** are the programs of macOS that Tug can ask about. The kernel i
 
 ## Refresh
 
-While you can see the window, Tug reads your Mac every 2 seconds, and the disk once a minute. It reads at once when you come back to the window, press ⌘R, or click **Refresh**.
+While you can see the window, Tug reads your Mac every 2 seconds, the disk once a minute, and Docker every 10 seconds. It reads at once when you come back to the window, press ⌘R, or click **Refresh**.
 
 While the window is closed, minimised, covered by other windows or on another Space, Tug reads nothing. When you see it again, the shares of the processor show as "–" for half a second: a share needs two readings, and the one from before is too old. Inside **System**, they show as "–" for 6 seconds.
 
@@ -64,6 +96,7 @@ Tug keeps nothing of what it reads here, and sends nothing. See [your data](your
 - While **System** is selected, it runs `ps` every 6 seconds, because only `ps` can read the programs of macOS itself.
 - Of a simulator, and of each program whose name starts with `qemu-system-`, such as an Android emulator, it reads what the program was started with. It takes the name of the device from that, and keeps nothing else of it. For the name that Android Studio shows for an emulator, it asks the tools of Android once.
 - It asks macOS once for the model of your Mac, with `system_profiler`, and keeps only the name of the model.
+- When the `docker` command is on your Mac, it runs `docker context inspect`, `docker stats` and `docker ps` every 10 seconds. It takes the names, the images, the memory and the processor of the containers from their answers.
 
 ## When something goes wrong
 

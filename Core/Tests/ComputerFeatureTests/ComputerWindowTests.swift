@@ -168,4 +168,63 @@ private func look(_ number: Int) -> Reading {
 
     /// macOS saves the size and the place of a window under its ID.
     @Test func itsIDStays() { #expect(ComputerWindow.id == "computer") }
+
+    @Test func thisMacShowsTheContainersOfDocker() async {
+        let setup = ComputerSetup([reading(at: 0, dockerPrograms(), dock: [810])])
+        setup.computer.docker = .running([apiContainer, postgresContainer, redisContainer])
+        let store = await setup.openStore()
+        await until { store.docker != nil }
+        let window = draw(store)
+        window.layoutIfNeeded()
+        for text in ["3 containers · holds", "api", "node:22", "postgres-dev", "postgres:17", "redis:8"] { #expect(await shows(text, in: window), "\(text)") }
+        store.closed()
+    }
+
+    @Test func dockerSaysWhatIsMissing() async {
+        let lines: [(DockerAnswer, String)] = [
+            (.missing, "Docker isn’t on this Mac."), (.elsewhere, "Docker works with another machine."),
+            (.stopped("Cannot connect to the Docker daemon."), "Docker isn’t running."), (.running([]), "No container runs."),
+        ]
+        for (answer, text) in lines {
+            let setup = ComputerSetup([look(0)])
+            setup.computer.docker = answer
+            let store = await setup.openStore()
+            await until { store.docker != nil }
+            let window = draw(store)
+            window.layoutIfNeeded()
+            #expect(await shows(text, in: window), "\(text)")
+            store.closed()
+        }
+    }
+
+    @Test func theRowOfDockerShowsItsContainers() async {
+        let setup = ComputerSetup([reading(at: 0, dockerPrograms(), dock: [810])])
+        setup.computer.docker = .running([apiContainer, postgresContainer, redisContainer])
+        let store = await setup.openStore()
+        await until { store.docker != nil }
+        let window = draw(store)
+        window.layoutIfNeeded()
+        store.selection = .row(.docker)
+        window.layoutIfNeeded()
+        #expect(store.selectedRow?.id == .docker)
+        for text in ["Docker Desktop · 3 containers", "Containers", "postgres:17", "Docker itself holds", "Its containers use"] {
+            #expect(await shows(text, in: window), "\(text)")
+        }
+        // Its containers are inside it, and not its programs.
+        #expect(!spoken(in: window).contains { $0.contains("com.docker.backend") })
+        store.closed()
+    }
+
+    @Test func theRowOfDockerSaysWhenDockerGivesNoList() async {
+        let setup = ComputerSetup([reading(at: 0, dockerPrograms(), dock: [810])])
+        setup.computer.docker = .stopped("Cannot connect to the Docker daemon.")
+        let store = await setup.openStore()
+        await until { store.docker != nil }
+        let window = draw(store)
+        window.layoutIfNeeded()
+        store.selection = .row(.docker)
+        window.layoutIfNeeded()
+        for text in ["Docker Desktop · 6 processes", "Containers", "Docker isn’t running."] { #expect(await shows(text, in: window), "\(text)") }
+        store.closed()
+    }
 }

@@ -2,6 +2,7 @@ import AndroidWrapper
 import AppKit
 import Darwin
 import Foundation
+import Shared
 
 /// With the system calls of this Mac. Nothing here runs on the main actor, and nothing waits for anything else: a slow `ps` or a slow
 /// disk doesn't hold the next look at the programs.
@@ -203,8 +204,18 @@ struct LiveComputer: ComputerTools {
         return EmulatorName(name: device.displayName ?? device.name, apiLevel: device.apiLevel)
     }
 
-    /// What a program writes. Its arguments go one by one, never through a shell. After `seconds`, Tug ends it.
-    private static func output(of path: String, _ arguments: [String], environment: [String: String]?, atMost seconds: Double) throws(ComputerError) -> String {
+    /// Without the program `docker`, no command runs. Each of its commands gets 10 seconds: after that, Tug ends it, and Docker counts
+    /// as not running.
+    @concurrent func docker() async -> DockerAnswer {
+        guard let path = dockerPlaces(home: NSHomeDirectory()).first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else { return .missing }
+        return await dockerAnswer { arguments in
+            await attempt { () async throws(ComputerError) in try Self.output(of: path, arguments, environment: nil, atMost: 10) }
+        }
+    }
+
+    /// What a program writes. Its arguments go one by one, never through a shell. After `seconds`, Tug asks the program to end. A
+    /// program can take that as a request only, as `docker` does, so 2 seconds later Tug ends it.
+    static func output(of path: String, _ arguments: [String], environment: [String: String]?, atMost seconds: Double) throws(ComputerError) -> String {
         let process = Process()
         process.executableURL = URL(filePath: path)
         process.arguments = arguments
@@ -212,20 +223,50 @@ struct LiveComputer: ComputerTools {
         let (written, complaints) = (Pipe(), Pipe())
         process.standardOutput = written
         process.standardError = complaints
+        let ended = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in ended.signal() }
         let name = URL(filePath: path).lastPathComponent
         do { try process.run() } catch { throw .failed("\(name) didn’t start: \(error.localizedDescription)") }
 
-        let number = process.processIdentifier
-        let limit = DispatchWorkItem { kill(number, SIGTERM) }
-        DispatchQueue.global().asyncAfter(deadline: .now() + seconds, execute: limit)
-        // Both of these programs write little to their second pipe, so it can wait.
-        let answer = String(decoding: written.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        let complaint = String(decoding: complaints.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        process.waitUntilExit()
-        limit.cancel()
-        guard process.terminationStatus == 0 else {
-            throw .failed(complaint.split(separator: "\n").first.map(String.init) ?? "\(name) gave no answer")
+        // Both pipes are read at once: a program that fills one of them must not wait until Tug has read the other to its end.
+        let (answer, complaint) = (PipeText(written), PipeText(complaints))
+        if ended.wait(timeout: .now() + seconds) == .timedOut {
+            process.terminate()
+            // Only while it still runs: after its end, macOS may give its number to another program.
+            if ended.wait(timeout: .now() + 2) == .timedOut {
+                kill(process.processIdentifier, SIGKILL)
+                _ = ended.wait(timeout: .now() + 2)
+            }
         }
-        return answer
+        // The program has ended, so what it wrote is in the pipes. A child of it can keep a pipe open for long, and must not hold Tug: the
+        // rest gets a moment, and no more.
+        let moment = DispatchTime.now() + 1
+        let (text, words) = (answer.text(until: moment), complaint.text(until: moment))
+        guard !process.isRunning, process.terminationReason == .exit, process.terminationStatus == 0 else {
+            throw .failed(words.split(separator: "\n").first.map(String.init) ?? "\(name) gave no answer")
+        }
+        return text
+    }
+}
+
+/// Reads a pipe to its end, on a thread of its own.
+private final class PipeText: @unchecked Sendable {
+    private let lock = NSLock()
+    private var data = Data()
+    private let ended = DispatchSemaphore(value: 0)
+
+    init(_ pipe: Pipe) {
+        let handle = pipe.fileHandleForReading
+        Thread.detachNewThread { [self] in
+            // It waits for more, and gives nothing at the end of the pipe.
+            while case let more = handle.availableData, !more.isEmpty { lock.withLock { data.append(more) } }
+            ended.signal()
+        }
+    }
+
+    /// What the pipe had until it ended, or until `moment`.
+    func text(until moment: DispatchTime) -> String {
+        _ = ended.wait(timeout: moment)
+        return lock.withLock { String(decoding: data, as: UTF8.self) }
     }
 }

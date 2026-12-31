@@ -18,6 +18,8 @@ protocol ComputerTools: Sendable {
     func psLines() async throws(ComputerError) -> [Int32: PSLine]
     /// Nil when it can't be read.
     func emulator(avd: String) async -> EmulatorName?
+    /// Asks Docker which containers run. It can take seconds.
+    func docker() async -> DockerAnswer
 }
 
 /// The seconds of this many ticks of the kernel. On an Apple chip, a tick is 125/3 nanoseconds: read as nanoseconds, a processor time is

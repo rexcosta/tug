@@ -7,10 +7,12 @@ final class FakeComputer: ComputerTools, @unchecked Sendable {
     private let lock = NSLock()
     private var left: [Reading]
     private var recorded: [String] = []
+    private var given: [String] = []
     private var chosenDisk: Disk? = Disk(name: "Macintosh HD", total: 500_100_000_000, free: 123_400_000_000)
     private var chosenMac = Mac(model: "MacBook Pro", chip: "M3 Max", cores: 14, memory: 36 * GB)
     private var chosenPS: Result<[Int32: PSLine], ComputerError> = .success([:])
     private var chosenEmulators: [String: EmulatorName] = [:]
+    private var chosenDocker = DockerAnswer.missing
     private var hold: @Sendable (String) async -> Void = { _ in }
 
     init(_ readings: [Reading]) { left = readings }
@@ -36,8 +38,15 @@ final class FakeComputer: ComputerTools, @unchecked Sendable {
         set { lock.withLock { chosenEmulators = newValue } }
     }
 
-    /// "reading", "disk", "mac", "ps", "emulator Medium_Phone", in the order of the calls.
+    var docker: DockerAnswer {
+        get { lock.withLock { chosenDocker } }
+        set { lock.withLock { chosenDocker = newValue } }
+    }
+
+    /// "reading", "disk", "mac", "ps", "emulator Medium_Phone", "docker", in the order of the calls.
     var calls: [String] { lock.withLock { recorded } }
+    /// The same calls, in the order in which their answers were given. A call that a test holds is not in it yet.
+    var answered: [String] { lock.withLock { given } }
     func count(_ call: String) -> Int { calls.count { $0 == call } }
 
     /// Runs before each answer, so that a test can hold it.
@@ -53,6 +62,7 @@ final class FakeComputer: ComputerTools, @unchecked Sendable {
             return (value(), hold)
         }
         await hold(call)
+        lock.withLock { given.append(call) }
         return value
     }
 
@@ -66,6 +76,7 @@ final class FakeComputer: ComputerTools, @unchecked Sendable {
     func mac() async -> Mac { await answer("mac") { chosenMac } }
     func psLines() async throws(ComputerError) -> [Int32: PSLine] { try await answer("ps") { chosenPS }.get() }
     func emulator(avd: String) async -> EmulatorName? { await answer("emulator \(avd)") { chosenEmulators[avd] } }
+    func docker() async -> DockerAnswer { await answer("docker") { chosenDocker } }
 }
 
 /// A store with a made-up Mac, a clock and pauses that only the test moves, and preferences that last as long as the test.

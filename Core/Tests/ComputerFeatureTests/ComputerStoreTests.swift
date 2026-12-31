@@ -301,4 +301,193 @@ private func look(_ number: Int, safariMemory: UInt64 = 300 * MB, others: [Progr
         await until { !store.isReading }
         #expect(setup.computer.count("reading") == readings + 1 && setup.computer.count("disk") == disks + 1)
     }
+
+    /// Docker gives `answer` from now on, and the store has asked it again.
+    private func docker(_ answer: DockerAnswer, in setup: ComputerSetup, _ store: ComputerStore) async {
+        setup.computer.docker = answer
+        setup.clock.now += 10
+        store.refresh()
+        await until { store.docker == answer && !store.isReading }
+    }
+
+    @Test func dockerIsAskedEveryTenSecondsWhileTheWindowCanBeSeen() async {
+        let setup = ComputerSetup([look(0), look(1)])
+        setup.computer.docker = .running([redisContainer, apiContainer])
+        let store = setup.makeStore()
+        #expect(store.docker == nil && setup.computer.count("docker") == 0)
+        store.opened()
+        await until { store.docker != nil && setup.pauses.lengths.contains(ComputerStore.dockerPause) }
+        #expect(setup.computer.count("docker") == 1 && store.docker == .running([redisContainer, apiContainer]))
+        setup.computer.docker = .running([])
+        setup.clock.now += 10
+        setup.pauses.end(ComputerStore.dockerPause)
+        await until { store.docker == .running([]) }
+        #expect(setup.computer.count("docker") == 2)
+        store.isVisible = false
+        await until { setup.pauses.lengths.isEmpty }
+        // No pause goes on, so nothing asks again.
+        #expect(setup.pauses.lengths.isEmpty)
+        // What it knew stays while the window is hidden, and goes when the window closes.
+        #expect(setup.computer.count("docker") == 2 && store.docker == .running([]))
+        store.closed()
+        #expect(store.docker == nil)
+    }
+
+    /// Review Focus 1.
+    @Test func aSlowDockerDoesNotHoldTheNumbers() async {
+        let setup = ComputerSetup([look(0), look(1)])
+        let gate = Gate()
+        setup.computer.beforeAnswer = { if $0 == "docker" { await gate.pass() } }
+        let store = setup.makeStore()
+        store.opened()
+        await gate.waitForArrival()
+        await until { store.numbers != nil && setup.pauses.lengths.contains(ComputerStore.firstPause) }
+        setup.pauses.end(ComputerStore.firstPause)
+        await until { store.numbers?.processor != nil }
+        #expect(store.docker == nil && store.numbers?.processor == 50)
+        // A click on Refresh reads the Mac at once, and waits for Docker.
+        store.refresh()
+        await until { setup.computer.count("reading") == 3 }
+        #expect(store.docker == nil && store.isReading)
+        await gate.open()
+        await until { store.docker != nil && !store.isReading }
+        #expect(store.docker == .missing)
+        store.closed()
+    }
+
+    /// Review Focus 4. See this test fail once without the guard.
+    @Test func anAnswerOfDockerAfterTheWindowClosedIsLeftOut() async {
+        let setup = ComputerSetup([look(0)])
+        setup.computer.docker = .running([apiContainer])
+        let gate = Gate()
+        setup.computer.beforeAnswer = { if $0 == "docker" { await gate.pass() } }
+        let store = setup.makeStore()
+        store.opened()
+        await gate.waitForArrival()
+        store.closed()
+        await gate.open()
+        await until { setup.computer.answered.contains("docker") }
+        for _ in 0..<20 { await Task.yield() }
+        #expect(store.docker == nil && store.containers.isEmpty)
+    }
+
+    /// See the first half of this test fail once without the guard of one second.
+    @Test func comingToTheFrontAndRefreshAskDockerAtOnce() async {
+        let setup = ComputerSetup([look(0), look(1)])
+        let store = await setup.openStore(readings: 2)
+        await until { store.docker != nil }
+        #expect(setup.computer.count("docker") == 1)
+        // One click can make the window both seen and the front one. An answer of the last second is new enough.
+        store.cameToFront()
+        await until { setup.computer.count("reading") == 3 }
+        for _ in 0..<20 { await Task.yield() }
+        #expect(setup.computer.count("docker") == 1)
+        // The clock moves only when the answer is there: the second that an answer is new enough counts from its arrival.
+        setup.clock.now += 3
+        setup.computer.docker = .running([apiContainer])
+        store.cameToFront()
+        await until { store.docker == .running([apiContainer]) }
+        #expect(setup.computer.count("docker") == 2)
+        setup.clock.now += 3
+        setup.computer.docker = .running([])
+        store.refresh()
+        #expect(store.isReading)
+        await until { !store.isReading }
+        #expect(setup.computer.count("docker") == 3 && store.docker == .running([]))
+        store.closed()
+    }
+
+    @Test func theContainersAreInTheOrderOfTheListWithSharesOfTheWholeMac() async {
+        let setup = ComputerSetup([look(0)])
+        setup.computer.docker = .running([redisContainer, postgresContainer, apiContainer])
+        let store = setup.makeStore()
+        // Until the Mac's cores are known, a share is not known either.
+        #expect(store.share(of: postgresContainer) == nil && store.containers.isEmpty && store.containerMemory == nil)
+        store.opened()
+        await until { store.docker != nil && store.numbers != nil }
+        #expect(store.containers.map(\.name) == ["api", "postgres-dev", "redis"])
+        // Docker counts one core as 100. The made-up Mac has 14 cores.
+        #expect(near(store.share(of: postgresContainer), 5) && near(store.share(of: apiContainer), 0.4) && store.share(of: redisContainer) == nil)
+        #expect(store.containerMemory == 870 * MB)
+        store.order = .processor
+        // The one without a share is last.
+        #expect(store.containers.map(\.name) == ["postgres-dev", "api", "redis"])
+        store.closed()
+    }
+
+    @Test func whatTheWindowSaysInPlaceOfTheContainers() async {
+        let words = "Cannot connect to the Docker daemon at unix:///Users/me/.docker/run/docker.sock. Is the docker daemon running?"
+        let setup = ComputerSetup([look(0)])
+        let store = setup.makeStore()
+        // Before Docker has answered, there is nothing to say.
+        #expect(store.dockerNote == nil && store.dockerHelp == nil && store.dockerSummary.isEmpty)
+        store.opened()
+        await until { store.docker != nil }
+        #expect(store.dockerNote == "Docker isn’t on this Mac." && store.dockerSummary.isEmpty)
+        await docker(.elsewhere, in: setup, store)
+        #expect(store.dockerNote == "Docker works with another machine.")
+        await docker(.stopped(words), in: setup, store)
+        #expect(store.dockerNote == "Docker isn’t running." && store.dockerHelp == words)
+        await docker(.running([]), in: setup, store)
+        #expect(store.dockerNote == "No container runs." && store.dockerHelp == nil && store.dockerSummary.isEmpty)
+        await docker(.running([apiContainer]), in: setup, store)
+        #expect(store.dockerNote == nil && store.dockerSummary == "1 container")
+        store.closed()
+    }
+
+    @Test func theRowOfDockerSaysHowManyContainersRun() async throws {
+        let setup = ComputerSetup([reading(at: 0, dockerPrograms(), dock: [810])])
+        setup.computer.docker = .stopped("docker gave no answer")
+        let store = await setup.openStore()
+        await until { store.docker != nil }
+        let row = try #require(store.rows.first { $0.id == .docker })
+        let holds = "holds \(memoryText(80 * MB))"
+        #expect(store.title(of: .docker) == "Docker")
+        // When Docker gives no list, the line counts its processes, as for an app.
+        #expect(store.detail(of: row) == "6 processes" && store.dockerSummary == holds)
+        await docker(.running([]), in: setup, store)
+        #expect(store.detail(of: row) == "No containers" && store.dockerSummary == holds)
+        await docker(.running([apiContainer]), in: setup, store)
+        #expect(store.detail(of: row) == "1 container" && store.dockerSummary == "1 container · \(holds)")
+        await docker(.running([apiContainer, postgresContainer, redisContainer]), in: setup, store)
+        #expect(store.detail(of: row) == "3 containers" && store.dockerSummary == "3 containers · \(holds)")
+        #expect(store.dockerSentence(row) == "Docker itself holds \(memoryText(80 * MB)) on this Mac. Its containers use \(memoryText(870 * MB)) of that.")
+        // Without a memory from Docker, the sentence says only what Tug knows.
+        await docker(.running([Container(id: "3c4d5e6f7a8b", name: "redis", image: "redis:8", memory: nil, processor: nil)]), in: setup, store)
+        #expect(store.dockerSentence(row) == "Docker itself holds \(memoryText(80 * MB)) on this Mac.")
+        store.closed()
+    }
+
+    /// Two sizes that the command could write, and that are more together than a count of bytes can hold.
+    @Test func theMemoryOfHugeContainersDoesNotEndTug() async throws {
+        let huge = try #require(bytes(ofDockerSize: "15000000TiB"))
+        let setup = ComputerSetup([look(0)])
+        setup.computer.docker = .running([
+            Container(id: "1a2b3c4d5e6f", name: "api", image: nil, memory: huge, processor: nil),
+            Container(id: "2b3c4d5e6f7a", name: "web", image: nil, memory: huge, processor: nil),
+        ])
+        let store = await setup.openStore()
+        await until { store.docker != nil }
+        #expect(store.containerMemory == .max)
+        store.closed()
+    }
+
+    /// Review Focus 5: colima and OrbStack have the command, and no Docker Desktop.
+    @Test func withoutDockerDesktopTheContainersShowWithoutWhatDockerHolds() async {
+        let setup = ComputerSetup([look(0)])
+        setup.computer.docker = .running([apiContainer, postgresContainer, redisContainer])
+        let store = await setup.openStore()
+        await until { store.docker != nil }
+        #expect(store.dockerSummary == "3 containers" && store.dockerNote == nil && !store.rows.contains { $0.id == .docker })
+        store.closed()
+    }
+
+    /// Review Focus 5: Docker Desktop runs, and its command is in none of the places.
+    @Test func dockerDesktopWithoutItsCommandIsNotCalledMissing() async {
+        let setup = ComputerSetup([reading(at: 0, dockerPrograms(), dock: [810])])
+        let store = await setup.openStore()
+        await until { store.docker != nil }
+        #expect(store.docker == .missing && store.dockerNote == "Tug can’t find the docker command on this Mac.")
+        store.closed()
+    }
 }
