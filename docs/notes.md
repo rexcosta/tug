@@ -53,7 +53,7 @@ Tug makes the zip file while you go on working. If it can't, it says why. If an 
 
 Notes and their attachments are in [Tug's folder](data-folder.md), and never go to GitHub. If iCloud Drive syncs your Documents folder and Tug's folder is in there, they go to iCloud too.
 
-When you delete a note, it goes, with its attachments, to the [older versions](data-folder.md#older-versions) of your data. If there are none, it goes to the Trash, in a folder whose name is a long ID.
+When you delete a note, it goes, with its attachments, to the [older versions](data-folder.md#older-versions) of your data. If there are none, it goes to the Trash, in a folder whose name is a long ID. You can [get a deleted note back](data-folder.md#get-a-deleted-note-back) in Tug's settings.
 
 If Tug can't save, such as on a full disk, every window says so at the bottom. What you wrote stays in Tug, and Tug tries again by itself. When you quit before that, it asks first.
 
