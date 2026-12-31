@@ -45,7 +45,9 @@ When the event is gone from the Calendar app, nothing is selected anymore.
 
 ### Choose the calendars
 
-Click **Calendars** at the top to choose what shows: each calendar, by account, and the events that are only in Tug. The button is filled while something is hidden. This changes only the Calendar window, and Tug remembers it. New calendars show.
+Click **Calendars** at the top to choose what shows: each calendar, by account, and the events that are only in Tug. The button is filled while something is hidden. This changes only the Calendar window, and Tug remembers it.
+
+At first, all calendars show, and later the new ones too. macOS doesn't tell Tug which ones you ticked in the Calendar app.
 
 ## Events that are only in Tug
 
