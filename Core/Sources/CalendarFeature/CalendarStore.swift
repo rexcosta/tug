@@ -79,7 +79,7 @@ public final class CalendarStore {
 
     init(mac: any MacCalendar, storage: any Storage, now: @escaping () -> Date, calendar calendarOfTheMac: @escaping () -> Calendar) {
         self.mac = mac
-        follower = EventFollower(mac: mac, calendar: calendarOfTheMac)
+        follower = EventFollower(mac: mac, now: now, calendar: calendarOfTheMac)
         self.storage = storage
         self.now = now
         self.calendarOfTheMac = calendarOfTheMac
@@ -150,7 +150,8 @@ public final class CalendarStore {
         if event.calendar != nil, access == .full {
             // What the window has read is only around the chosen day.
             let isRead = found?.days.contains(event.time.days(in: calendar).lowerBound) == true
-            guard let fate = follower.fates[subject.id] ?? (isRead ? found?.reading.look(for: subject, in: calendar).fate : nil) else { return nil }
+            let fate = follower.fates[subject.id] ?? (isRead ? found?.reading.look(for: subject, at: now(), in: calendar).fate : nil)
+            guard let fate else { return nil }
             if fate == .missing { return Reminder.notInCalendar }
         }
         return "Tug can’t find this event."
@@ -306,7 +307,7 @@ public final class CalendarStore {
 
     private func find(_ subject: ReminderSubject) -> CalendarEvent? {
         if let own = subject.event?.own { return ownEvents.first { $0.id == own }.map(CalendarEvent.init) }
-        return (followed[subject.id] ?? found?.reading.look(for: subject, in: calendar).event).map(CalendarEvent.init)
+        return (followed[subject.id] ?? found?.reading.look(for: subject, at: now(), in: calendar).event).map(CalendarEvent.init)
     }
 
     // MARK: From the start of Tug on

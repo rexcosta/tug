@@ -23,12 +23,13 @@ private func lunch(
     /// Then the 20th and all after it moved to Thursday.
     private var thursdays: [MacEvent] { later[..<2] + ["01-21", "01-28", "02-04"].map { lunch("2027-\($0)T10:00:00Z", id: "D") } }
 
-    /// What becomes of a reminder of this event, when the Calendar app had all of `before` and now has all of `after`.
+    /// What becomes of a reminder of this event, when the Calendar app had all of `before` and now has all of `after`. All of them are still to come.
     private func fate(
-        of event: MacEvent, _ before: [MacEvent], _ after: [MacEvent], calendars: [MacCalendarInfo] = [.work, .home], zone: String = "Europe/Lisbon"
+        of event: MacEvent, _ before: [MacEvent], _ after: [MacEvent], at time: String = "2027-01-01T12:00:00Z",
+        calendars: [MacCalendarInfo] = [.work, .home], zone: String = "Europe/Lisbon"
     ) -> EventFate {
         let known = ReminderSubject(event, among: before, in: calendar())
-        return MacReading(calendars: calendars, events: after).look(for: known, in: calendar(in: zone)).fate
+        return MacReading(calendars: calendars, events: after).look(for: known, at: at(time), in: calendar(in: zone)).fate
     }
 
     private func found(_ event: MacEvent, _ all: [MacEvent], zone: String = "Europe/Lisbon") -> EventFate {
@@ -117,6 +118,17 @@ private func lunch(
         #expect(fate(of: series[1], series, both) == .missing)
     }
 
+    /// The person did the first one, and it is gone since then. Its reminders must not go to the next one of that week.
+    @Test func afterItsStartTheNextOneIsAnother() {
+        let monday = lunch("2027-01-11T18:00:00Z", repeats: false), friday = lunch("2027-01-15T18:00:00Z", id: "X", repeats: false)
+        #expect(fate(of: monday, [monday], [friday], at: "2027-01-11T17:59:59Z") == found(friday, [friday]))
+        #expect(fate(of: monday, [monday], [friday], at: "2027-01-11T18:00:00Z") == .missing)
+        // Its series has another day now, or the person has moved it on that day, when it was late already.
+        let thursday = lunch("2027-01-14T09:00:00Z"), evening = lunch("2027-01-11T20:00:00Z", id: "X", repeats: false)
+        #expect(fate(of: series[1], series, [thursday], at: "2027-01-13T12:00:00Z") == found(thursday, [thursday]))
+        #expect(fate(of: monday, [monday], [evening], at: "2027-01-11T18:05:00Z") == found(evening, [evening]))
+    }
+
     // MARK: One that doesn't repeat
 
     @Test func oneMovesByMonths() {
@@ -146,8 +158,27 @@ private func lunch(
     @Test func theOtherCalendarCountsWhenItIsAllThatIsLeft() {
         let mine = lunch("2027-01-13T09:00:00Z"), other = lunch("2027-01-13T09:00:00Z", in: .home)
         #expect(fate(of: mine, [other, mine], [other, mine]) == found(mine, [other, mine]) && fate(of: mine, [other, mine], [other]) == found(other, [other]))
-        // But only with its ID.
-        #expect(fate(of: mine, [mine], [lunch("2027-01-13T09:00:00Z", id: "X", in: .home)]) == .missing)
+    }
+
+    /// Such as from an account to another one, where it gets a new ID.
+    @Test func oneGoesToAnotherCalendar() {
+        let mine = lunch("2027-01-13T09:00:00Z"), there = lunch("2027-01-13T09:00:00Z", id: "X", in: .home, repeats: false)
+        #expect(fate(of: mine, [mine], [there]) == found(there, [there]))
+        #expect(fate(of: mine, [mine], [there], calendars: [.home]) == found(there, [there]))
+        // When it keeps its ID, the person can also change it.
+        let single = lunch("2027-01-13T09:00:00Z", repeats: false), changed = lunch("2027-02-10T12:00:00Z", title: "Lunch", in: .home, repeats: false)
+        #expect(fate(of: single, [single], [changed]) == found(changed, [changed]))
+        // One day of a series that had moved alone.
+        let moved = lunch("2027-01-07T09:00:00Z", id: "X", in: .home, repeats: false)
+        #expect(fate(of: one[0], one, [moved] + series[1...]) == found(moved, [moved] + series[1...]))
+        // What is in its own calendar counts first.
+        let later = lunch("2027-01-13T10:00:00Z", id: "C")
+        #expect(fate(of: mine, [mine], [there, later]) == found(later, [there, later]))
+        // Only the same event is it, and only one.
+        for other in [lunch("2027-01-13T10:00:00Z", id: "X", in: .home), lunch("2027-01-13T09:00:00Z", id: "X", title: "Lunch", in: .home)] {
+            #expect(fate(of: mine, [mine], [other]) == .missing)
+        }
+        #expect(fate(of: mine, [mine], [there, lunch("2027-01-13T09:00:00Z", id: "Y", in: .holidays)]) == .missing)
     }
 
     /// Such as on a new Mac, or after an account was added again.

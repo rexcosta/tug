@@ -11,11 +11,13 @@ final class EventFollower {
     private(set) var fates: [ReminderSubject.ID: EventFate] = [:]
 
     @ObservationIgnored private let mac: any MacCalendar
+    @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let calendar: () -> Calendar
     @ObservationIgnored private var wishes: AsyncStream<Void>.Continuation?
 
-    init(mac: any MacCalendar, calendar: @escaping () -> Calendar) {
+    init(mac: any MacCalendar, now: @escaping () -> Date, calendar: @escaping () -> Calendar) {
         self.mac = mac
+        self.now = now
         self.calendar = calendar
     }
 
@@ -45,7 +47,7 @@ final class EventFollower {
             if mac.access != .full { (events, fates) = ([:], [:]) }
             return
         }
-        let (fates, events) = await Self.look(for: subjects, in: reading, calendar)
+        let (fates, events) = await Self.look(for: subjects, in: reading, at: now(), calendar)
         (self.events, self.fates) = (events, fates)
         await reminders.apply(fates)
     }
@@ -66,15 +68,15 @@ final class EventFollower {
 
     /// Not on the main thread: a full calendar has thousands of events in these years.
     @concurrent private static func look(
-        for subjects: Set<ReminderSubject>, in reading: MacReading, _ calendar: Calendar
+        for subjects: Set<ReminderSubject>, in reading: MacReading, at now: Date, _ calendar: Calendar
     ) async -> (fates: [ReminderSubject.ID: EventFate], events: [ReminderSubject.ID: MacEvent]) {
         var fates: [ReminderSubject.ID: EventFate] = [:], events: [ReminderSubject.ID: MacEvent] = [:]
         for subject in subjects {
-            let (fate, event) = reading.look(for: subject, in: calendar)
+            let (fate, event) = reading.look(for: subject, at: now, in: calendar)
             fates[subject.id] = fate
             // Also by the ID that it had: a click on an old notification has that one.
             events[subject.id] = event
-            if case .found(let now) = fate { events[now.id] = event }
+            if case .found(let new) = fate { events[new.id] = event }
         }
         return (fates, events)
     }

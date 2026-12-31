@@ -111,6 +111,16 @@ import TestSupport
         #expect(!press("Edit…", in: draw(EventPage(others: OtherFeatures()).environment(store))))
     }
 
+    /// It was three days ago, and the person has deleted it since then.
+    @Test func itDoesNotGoToTheNextOneOfThatWeek() async {
+        setup.mac.events = [macEvent("Gym", moments("2027-01-15T18:00:00Z", "2027-01-15T19:00:00Z"), id: "B")]
+        let store = await setup.openStore(), monday = macEvent("Gym", moments("2027-01-11T18:00:00Z", "2027-01-11T19:00:00Z"), id: "A")
+        store.show(subject(monday))
+        await store.read()
+        #expect(store.chosenDay == day("2027-01-11") && store.selected == nil)
+        #expect(Set(page(store)).isSuperset(of: ["Gym", "Monday 11 January, 18:00 – 19:00", "Not in Calendar anymore"]))
+    }
+
     /// Until then, nobody knows. One that is only in Tug needs no look.
     @Test func itSaysNothingBeforeItHasLooked() async throws {
         let store = await setup.openStore(), conference = macEvent("Conference", days("2031-07-01"))

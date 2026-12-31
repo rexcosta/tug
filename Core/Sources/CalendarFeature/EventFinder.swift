@@ -21,10 +21,10 @@ extension ReminderSubject {
 
 extension MacReading {
     /// What became of the event of a reminder. In a series, a day that changes mostly gets a new ID, and so do all days from one on.
-    func look(for known: ReminderSubject, in calendar: Calendar) -> (fate: EventFate, event: MacEvent?) {
+    func look(for known: ReminderSubject, at now: Date, in calendar: Calendar) -> (fate: EventFate, event: MacEvent?) {
         guard let event = known.event, let mac = event.mac else { return (.unknown, nil) }
         let home = home(of: mac)
-        guard let found = find(mac, title: known.name, first: event.time.days(in: calendar).lowerBound, home: home?.id, in: calendar) else {
+        guard let found = find(mac, title: known.name, time: event.time, home: home?.id, at: now, in: calendar) else {
             return (home == nil ? .unknown : .missing, nil)
         }
         return (.found(ReminderSubject(found, among: events, in: calendar)), found)
@@ -37,7 +37,9 @@ extension MacReading {
         return alike.count == 1 ? alike[0] : nil
     }
 
-    private func find(_ mac: ReminderSubject.Event.Mac, title: String, first: Day, home: String?, in calendar: Calendar) -> MacEvent? {
+    private func find(
+        _ mac: ReminderSubject.Event.Mac, title: String, time: EventTime, home: String?, at now: Date, in calendar: Calendar
+    ) -> MacEvent? {
         let planned = switch mac.planned {
         case .day(let day): day.start(in: calendar)
         case .moment(let date): date
@@ -46,18 +48,18 @@ extension MacReading {
         // Better a reminder too many than one that is lost: so one in another calendar counts too.
         if let event = same.first(where: { $0.calendar.id == home }) ?? same.first { return event }
 
+        func only(_ found: [MacEvent]) -> MacEvent? { found.count == 1 ? found[0] : nil }
         let alike = events.filter { $0.calendar.id == home && ($0.id == mac.id || $0.shownTitle == title) }
-        func only(_ fits: (MacEvent) -> Bool) -> MacEvent? {
-            let found = alike.filter(fits)
-            return found.count == 1 ? found[0] : nil
-        }
         // Only this day moved.
-        if let event = only({ $0.planned == planned }) { return event }
+        if let event = only(alike.filter { $0.planned == planned }) { return event }
         // The series got another time, or another weekday. When there were two, one is gone, and nobody knows which.
-        if mac.isOnlyOfDay, let event = only({ $0.firstDay(in: calendar) == first }) { return event }
-        let week = first.startOfWeek(in: calendar)
-        if mac.isOnlyOfWeek, let event = only({ $0.firstDay(in: calendar).startOfWeek(in: calendar) == week }) { return event }
-        return nil
+        let first = time.days(in: calendar).lowerBound, week = first.startOfWeek(in: calendar)
+        if mac.isOnlyOfDay, let event = only(alike.filter { $0.firstDay(in: calendar) == first }) { return event }
+        // After its start, only its own series counts: another one with its title is the next training of that week, and not the one that is over.
+        let hasStarted = time.hasStarted(at: now, in: calendar), ofWeek = alike.filter { $0.firstDay(in: calendar).startOfWeek(in: calendar) == week }
+        if mac.isOnlyOfWeek, let event = only(ofWeek.filter { !hasStarted || $0.id == mac.id }) { return event }
+        // It went to another calendar, and got a new ID there.
+        return only(events.filter { $0.shownTitle == title && $0.time == time })
     }
 }
 

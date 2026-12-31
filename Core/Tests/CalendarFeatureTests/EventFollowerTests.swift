@@ -66,6 +66,17 @@ import TestSupport
         }
     }
 
+    /// It was three days ago.
+    @Test func afterItsStartTheNextOneIsAnother() async {
+        let monday = macEvent("Gym", moments("2027-01-11T18:00:00Z", "2027-01-11T19:00:00Z"), id: "A")
+        setup.mac.events = [macEvent("Gym", moments("2027-01-15T18:00:00Z", "2027-01-15T19:00:00Z"), id: "B")]
+        reminders.all = [reminder(of: subject(monday))]
+        await withTug { store in
+            await until { reminders.fates.count == 1 }
+            #expect(reminders.fates == [["event:A": .missing]] && store.followed.isEmpty)
+        }
+    }
+
     /// Nothing of the Calendar app is needed for one that is only in Tug.
     @Test func withoutRemindersItReadsNothing() async {
         setup.mac.events = [dentist]
