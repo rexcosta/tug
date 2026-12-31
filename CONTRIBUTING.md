@@ -26,6 +26,14 @@ Always do this with a build that raises `format` in `Core/Sources/StorageFeature
 open -n build/Build/Products/Debug/Tug.app --args -dataFolder /tmp/tug-test
 ```
 
+A click on a notification starts Tug without this option, so with your own folder. To try notifications, give the build a bundle ID of its own, and save the folder for it. Then it also has its own preferences and permissions, and leaves your own Tug alone:
+
+```sh
+xcodebuild -project Tug.xcodeproj -scheme Tug -configuration Debug -derivedDataPath build PRODUCT_BUNDLE_IDENTIFIER=com.example.TugTrial build
+defaults write com.example.TugTrial dataFolder /tmp/tug-test
+open -n build/Build/Products/Debug/Tug.app
+```
+
 If `swift test` or `xcodebuild` says that it requires Xcode, the active developer folder is the Command Line Tools. Put `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` in front of the command.
 
 ## Where the code goes
