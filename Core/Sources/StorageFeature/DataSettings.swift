@@ -60,6 +60,10 @@ public struct DataSettings: View {
                         Button("Go Back…", action: goBack).disabled(older.chosen == nil || isBusy)
                     }
                 }
+                HStack {
+                    Spacer()
+                    Button("Delete Older Versions…", action: deleteOlderVersions).disabled(isBusy)
+                }
                 if let problem { Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.secondary) }
             } header: {
                 HStack {
@@ -87,6 +91,12 @@ public struct DataSettings: View {
             problem = nil
             quit()
         } catch { problem = error.localizedDescription }
+    }
+
+    /// What it asks can't wait for the size of the large files: see `goBack`.
+    private func deleteOlderVersions() {
+        guard ask(.deleteOlderVersions(unused: older.unusedSize)) else { return }
+        work { try await older.deleteAll() }
     }
 
     private func findNotes() {
@@ -127,6 +137,15 @@ public struct DataSettings: View {
                 title: "Go back to \(date.formatted(date: .abbreviated, time: .shortened))?",
                 text: "Everything in Tug will be as it was then: notes, reminders, actions, news and what you chose. Tug opens again. What you have now stays in the list.",
                 button: "Go Back"
+            )
+        }
+
+        /// `unused`: the size of the large files that only older versions have. Some can be back in a note by then.
+        static func deleteOlderVersions(unused: Int64) -> Question {
+            let trash = unused > 0 ? " Up to \(fileSize(unused)) of large attachments that no note has anymore go to the Trash." : ""
+            return Question(
+                title: "Delete all older versions?",
+                text: "You can’t go back anymore, and deleted notes are gone for good. Your data of now stays.\(trash)", button: "Delete", isDestructive: true
             )
         }
     }

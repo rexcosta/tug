@@ -69,14 +69,80 @@ import VersionedFolder
             await older.read()
         }
         // The newest one is what is there now.
-        older.selection = older.days[0].versions[0].id
+        let versions = older.days.flatMap(\.versions), version = versions[1]
+        older.selection = versions[0].id
         #expect(older.chosen == nil)
-        let version = older.days[0].versions[1]
         older.selection = version.id
         var asked: [DataSettings.Question] = [], quits = 0
         let view = DataSettings(folder: folder, older: older, quit: { quits += 1 }, ask: { asked.append($0); return isSure })
         #expect(press("Go Back…", in: draw(view, size: NSSize(width: 560, height: 900))))
         #expect(asked == [.goBack(to: version.date)] && quits == (isSure ? 1 : 0))
         #expect(folder.plan?.step == (isSure ? .goBack(version: version.id) : nil))
+    }
+
+    // MARK: Deleting them
+
+    private func attach(_ name: String, to note: String, of storage: FolderStorage) async throws {
+        let file = try temporaryFolder().appending(path: name)
+        try makeFile(file, bytes: 10_000_001)
+        _ = try await storage.copy(file, to: "Notes/\(note)/attachments/\(name)")
+        storage.write(Data("password of \(note)".utf8), to: "Notes/\(note)/note.json")
+    }
+
+    @Test func onlyTheDataOfNowIsLeft() async throws {
+        let storage = try await place.open(), older = OlderVersions(storage: storage)
+        try await attach("gone.mov", to: "gone", of: storage)
+        try await attach("stays.mov", to: "stays", of: storage)
+        // Of the person, and not of Tug.
+        try write("mine", to: place.file("Large Files/Invoice 202612.pdf"))
+        await older.read()
+        #expect(await storage.unusedLargeFilesSize() == 0)
+        storage.remove("Notes/gone")
+        await older.read()
+        #expect(older.days.flatMap(\.versions).count >= 2)
+        #expect(await storage.unusedLargeFilesSize() == 10_000_001)
+
+        // Without waiting for it.
+        storage.write(Data("last".utf8), to: "actions.json")
+        try await older.deleteAll()
+        #expect(older.days.flatMap(\.versions).count == 1)
+        #expect(try place.git("show", "HEAD:actions.json") == "last")
+        let objects = try place.git("cat-file", "--batch-all-objects", "--batch")
+        #expect(objects.contains("password of stays") && !objects.contains("password of gone"))
+        #expect(contents(of: place.bin).count == 1 && contents(of: place.bin)[0].hasPrefix("gone "))
+        #expect(contents(of: place.file("Large Files")).count == 2 && FileManager.default.fileExists(atPath: place.file("Large Files/Invoice 202612.pdf").path))
+        #expect(FileManager.default.fileExists(atPath: storage.url(of: "Notes/stays/attachments/stays.mov").path))
+
+        // And it goes on.
+        storage.write(Data("next".utf8), to: "actions.json")
+        await older.read()
+        #expect(older.days.flatMap(\.versions).count == 2 && older.problem == nil)
+    }
+
+    @Test func deletingWorksWithoutAHistory() async throws {
+        try write("in the way", to: place.history)
+        let storage = try await place.open(), older = OlderVersions(storage: storage)
+        storage.write(Data("1".utf8), to: "actions.json")
+        // What it can't do has a reason. The data is there in any case.
+        try? await older.deleteAll()
+        #expect(place.text("Data/actions.json") == "1" && older.days.isEmpty)
+    }
+
+    @Test(arguments: [true, false]) func deletingAsksFirst(isSure: Bool) async throws {
+        let folder = place.folder(), storage = try #require(await folder.open()), older = OlderVersions(storage: storage)
+        for text in ["1", "2"] {
+            storage.write(Data(text.utf8), to: "actions.json")
+            await older.read()
+        }
+        var asked: [DataSettings.Question] = []
+        let view = DataSettings(folder: folder, older: older, ask: { asked.append($0); return isSure })
+        #expect(press("Delete Older Versions…", in: draw(view, size: NSSize(width: 560, height: 900))))
+        await until { !asked.isEmpty && (!isSure || older.days.flatMap(\.versions).count == 1) }
+        #expect(asked == [.deleteOlderVersions(unused: 0)] && older.days.flatMap(\.versions).count == (isSure ? 1 : 2))
+    }
+
+    @Test func theQuestionSaysWhatGoesToTheTrash() {
+        #expect(!DataSettings.Question.deleteOlderVersions(unused: 0).text.contains("Trash"))
+        #expect(DataSettings.Question.deleteOlderVersions(unused: 45_000_000).text.contains("Up to \(fileSize(45_000_000)) of large attachments that no note has anymore go to the Trash."))
     }
 }

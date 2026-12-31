@@ -18,11 +18,14 @@ final class OlderVersions {
     private(set) var isReading = false
     private(set) var olderVersionsSize: Int64 = 0
     private(set) var largeFilesSize: Int64 = 0
+    /// Of the large files that only older versions have.
+    private(set) var unusedSize: Int64 = 0
     var selection: VersionedFolder.Version.ID?
 
     @ObservationIgnored let storage: FolderStorage
     private var all: [VersionedFolder.Version] = []
     private var limit = 100
+    @ObservationIgnored private var lastRead: Task<Void, Never>?
 
     init(storage: FolderStorage) { self.storage = storage }
 
@@ -30,8 +33,25 @@ final class OlderVersions {
     /// The chosen one. Nil for the newest: that is what is there now.
     var chosen: VersionedFolder.Version? { all.dropFirst().first { $0.id == selection } }
 
+    /// One after the other: what changed during the last one counts too.
     func read() async {
-        guard !isReading else { return }
+        let task = Task { [lastRead] in
+            await lastRead?.value
+            await readNow()
+        }
+        lastRead = task
+        await task.value
+    }
+
+    func deleteAll() async throws {
+        do { try await storage.deleteOlderVersions() } catch {
+            await read()
+            throw error
+        }
+        await read()
+    }
+
+    private func readNow() async {
         isReading = true
         defer { isReading = false }
         do {
@@ -76,6 +96,7 @@ final class OlderVersions {
         let places = storage.places
         let sizes = try? await onDisk { (Self.size(of: places.history), Self.size(of: places.largeFiles)) }
         (olderVersionsSize, largeFilesSize) = sizes ?? (0, 0)
+        unusedSize = await storage.unusedLargeFilesSize()
     }
 
     private nonisolated static func size(of folder: URL?) -> Int64 {

@@ -221,6 +221,27 @@ public final class FolderStorage: Storage {
         }
     }
 
+    /// Nobody can go back after this. The large files that only older versions had go to the Trash.
+    func deleteOlderVersions() async throws(StorageError) {
+        await settle()
+        do {
+            try await findAgain()
+            try await folder.deleteOlderVersions()
+        } catch { throw StorageError(errorDescription: reason(error)) }
+    }
+
+    /// Of the files that `deleteOlderVersions()` puts in the Trash.
+    func unusedLargeFilesSize() async -> Int64 {
+        let used = Set(contents.places.values.map { $0.lastPathComponent.lowercased() }), folder = places.largeFiles
+        return await (try? onDisk {
+            // The names that the package gives them. Anything else there is the person's own.
+            let names = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter {
+                $0.wholeMatch(of: /[^\/]* [0-9][A-F][0-9A-F]{4}(\.[^.\/]*)?/) != nil && !used.contains($0.lowercased())
+            }
+            return try names.reduce(0) { try $0 + Int64(folder.appending(path: $1).resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) }
+        }) ?? 0
+    }
+
     enum VersionsProblem: Error {
         case history(VersionedFolder.HistoryProblem)
         case other(String)
