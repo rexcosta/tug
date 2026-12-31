@@ -5,6 +5,9 @@ let MB: UInt64 = 1024 * 1024
 let GB: UInt64 = 1024 * MB
 let english = Locale(identifier: "en_US")
 
+/// Whether a number is there, and the same as the wanted one but for the last digits, which a computer doesn't keep.
+func near(_ value: Double?, _ wanted: Double) -> Bool { value.map { abs($0 - wanted) < 0.000_001 } ?? false }
+
 /// A program of a made-up Mac. One of another user has no memory and no time, whatever is given.
 func program(
     _ pid: Int32, _ path: String, parent: Int32 = 1, own: Bool = true, memory: UInt64 = 10 * MB, time: Double = 0, responsible: Int32? = nil,
@@ -32,14 +35,7 @@ func reading(at: Double = 0, _ programs: [Program], dock: [Int32] = [], machine:
     let byNumber = Dictionary(programs.map { ($0.id.pid, $0) }, uniquingKeysWith: { first, _ in first })
     return Reading(
         at: at, machine: machine, programs: programs,
-        dockApps: dock.compactMap { pid in byNumber[pid].flatMap { folder(in: $0.path) }.map { DockApp(pid: pid, bundle: $0) } },
+        dockApps: dock.compactMap { pid in byNumber[pid].flatMap { appFolder(in: $0.path) }.map { DockApp(pid: pid, bundle: $0) } },
         launches: Dictionary(uniqueKeysWithValues: launches.compactMap { pid, launch in byNumber[pid].map { ($0.id, launch) } })
     )
-}
-
-/// The outermost folder that ends in ".app". Until the module has its own.
-private func folder(in path: String) -> String? {
-    let parts = path.split(separator: "/")
-    guard let index = parts.firstIndex(where: { $0.hasSuffix(".app") }) else { return nil }
-    return "/" + parts[...index].joined(separator: "/")
 }
