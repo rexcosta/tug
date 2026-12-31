@@ -1,6 +1,7 @@
 import ActionsFeature
 import CalendarFeature
 import CleanupFeature
+import ComputerFeature
 import DashboardFeature
 import EmulatorsFeature
 import FirebaseFeature
@@ -26,7 +27,8 @@ struct TugApp: App {
                 }
             }
             // The buttons of all features need this width, also when News and the alarm clock have a number. Otherwise macOS hides some in a menu.
-            .frame(minWidth: 740, minHeight: 400)
+            // 740 was measured for eleven buttons. Computer is the twelfth, and its 60 points are an estimate.
+            .frame(minWidth: 800, minHeight: 400)
         }
         .defaultSize(width: 1180, height: 720)
         .commands {
@@ -45,6 +47,7 @@ struct TugApp: App {
                 JiraCommands(jira: features.jira, actions: features.runner)
                 CalendarCommands(calendar: features.calendar)
                 EmulatorCommands()
+                ComputerCommands()
             }
         }
 
@@ -114,6 +117,12 @@ struct TugApp: App {
 
         Window("Emulators", id: EmulatorsWindow.id) {
             FolderWindow(start: delegate.start) { EmulatorsWindow(emulators: $0.emulators, notes: $0.notes) }
+                .frame(minWidth: 720, minHeight: 440)
+        }
+        .defaultSize(width: 1040, height: 720)
+
+        Window("Computer", id: ComputerWindow.id) {
+            FolderWindow(start: delegate.start) { ComputerWindow(computer: $0.computer) }
                 .frame(minWidth: 720, minHeight: 440)
         }
         .defaultSize(width: 1040, height: 720)

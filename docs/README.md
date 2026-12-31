@@ -4,7 +4,7 @@ Tug is a Mac app that shows the open pull requests of any GitHub user or organiz
 
 ## The windows
 
-The main window is the [dashboard](dashboard.md). Its widgets show at a glance what is new, and its toolbar opens the windows of the features: [**GitHub**](repositories.md#the-github-window), [**News**](news.md), [**Notes**](notes.md), [**Calendar**](calendar.md), [**Cleanup**](cleanup.md), [**Firebase**](firebase.md), [**Jira**](jira.md), [**Emulators**](emulators.md) and [**Actions**](actions.md). The toolbar also has the alarm clock of your [reminders](reminders.md), and **Refresh**.
+The main window is the [dashboard](dashboard.md). Its widgets show at a glance what is new, and its toolbar opens the windows of the features: [**GitHub**](repositories.md#the-github-window), [**News**](news.md), [**Notes**](notes.md), [**Calendar**](calendar.md), [**Cleanup**](cleanup.md), [**Firebase**](firebase.md), [**Jira**](jira.md), [**Emulators**](emulators.md), [**Computer**](computer.md) and [**Actions**](actions.md). The toolbar also has the alarm clock of your [reminders](reminders.md), and **Refresh**.
 
 ## Features
 
@@ -24,6 +24,7 @@ The main window is the [dashboard](dashboard.md). Its widgets show at a glance w
 | [Firebase](firebase.md) | How often your apps crash, for how many people, and where in the code |
 | [Jira](jira.md) | The open work of a person in Jira, and the comments that mention them |
 | [Emulators](emulators.md) | The Android emulators and iOS simulators of your Mac, with screenshots and videos of them |
+| [Computer](computer.md) | How busy your Mac is, what is free, and what uses the memory and the processor |
 | [Actions](actions.md) | Prompts you write once and run with Claude Code |
 | [Refresh](refresh.md) | When Tug reads GitHub again, and what happens when that fails |
 | [Keyboard shortcuts and menus](keyboard-shortcuts.md) | Every shortcut, and the commands in each menu |

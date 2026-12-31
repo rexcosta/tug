@@ -6,7 +6,7 @@ Tug has a few keyboard shortcuts, and adds commands to the menu bar and to right
 
 | Keys | What it does |
 | --- | --- |
-| ⌘R | Refresh the [dashboard](dashboard.md#refresh). When the GitHub window is in front, read [GitHub](refresh.md) again. When the News window is in front, read your [news](news.md#refresh) again. When the Cleanup window is in front, [scan](cleanup.md#scan) again. When the Firebase window is in front, read the [crashes](firebase.md#refresh) again. When the Jira window is in front, read [Jira](jira.md#refresh) again. When the Calendar window is in front, read your [events](calendar.md#refresh) again. When the Emulators window is in front, look at your [devices](emulators.md#refresh) again. |
+| ⌘R | Refresh the [dashboard](dashboard.md#refresh). When the GitHub window is in front, read [GitHub](refresh.md) again. When the News window is in front, read your [news](news.md#refresh) again. When the Cleanup window is in front, [scan](cleanup.md#scan) again. When the Firebase window is in front, read the [crashes](firebase.md#refresh) again. When the Jira window is in front, read [Jira](jira.md#refresh) again. When the Calendar window is in front, read your [events](calendar.md#refresh) again. When the Emulators window is in front, look at your [devices](emulators.md#refresh) again. When the Computer window is in front, read your [Mac](computer.md#refresh) again. |
 | ⌘O | When the GitHub window is in front, open the selected PR in the browser. When the Jira window is in front, open the selected [work item](jira.md#what-you-can-do-with-a-work-item). |
 | ⇧⌘G | Show the [GitHub](repositories.md#the-github-window) window |
 | ⇧⌘A | Show the [Actions](actions.md) window |
@@ -20,6 +20,7 @@ Tug has a few keyboard shortcuts, and adds commands to the menu bar and to right
 | ⇧⌘J | Show the [Jira](jira.md) window |
 | ⇧⌘C | Show the [Calendar](calendar.md) window |
 | ⇧⌘E | Show the [Emulators](emulators.md) window |
+| ⌥⌘C | Show the [Computer](computer.md) window |
 | ⌘S | When the Emulators window is in front, take a [screenshot](emulators.md#screenshots-and-videos) of the selected device |
 | ⇧⌘S | When the Emulators window is in front, start or stop a [video](emulators.md#screenshots-and-videos) of the selected device |
 
@@ -39,10 +40,11 @@ Tug adds these commands to the menu bar. They act on the repository, the PR, the
 | Jira | **Show Jira**, **Mark All as Read**, **Choose Folder for Actions…** |
 | Calendar | **Show Calendar**, **New Event…**, **Go to Today** |
 | Emulators | **Show Emulators**, **Take Screenshot**, **Start Recording** or **Stop Recording**, **Start** or **Stop** with the name of the device, **Show Captures in Finder** |
+| Computer | **Show Computer** |
 
 The commands for a repository or a PR work while the GitHub window is in front.
 
-The **Window** menu brings back the Tug window, the GitHub window, the Actions window, the Notes window, the News window, the Cleanup window, the Firebase window, the Jira window, the Calendar window and the Emulators window when you closed them.
+The **Window** menu brings back the Tug window, the GitHub window, the Actions window, the Notes window, the News window, the Cleanup window, the Firebase window, the Jira window, the Calendar window, the Emulators window and the Computer window when you closed them.
 
 ## Right-click menus
 

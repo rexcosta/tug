@@ -2,6 +2,7 @@ import ActionsFeature
 import AppKit
 import CalendarFeature
 import CleanupFeature
+import ComputerFeature
 import DashboardFeature
 import EmulatorsFeature
 import FirebaseFeature
@@ -32,6 +33,7 @@ final class Features {
     let jira: JiraStore
     let calendar: CalendarStore
     let emulators = EmulatorStore()
+    let computer = ComputerStore()
     let exporter = NoteExporter()
     /// The main window. Last, because its widgets need the stores.
     private(set) lazy var dashboard = DashboardStore(widgets: widgets)
