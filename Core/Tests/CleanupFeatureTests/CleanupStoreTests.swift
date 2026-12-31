@@ -175,6 +175,21 @@ import TestSupport
         #expect(names(store) == [.costly: ["node-modules"]] && !store.isScanning && store.scannedAt != nil)
     }
 
+    /// The open window then starts a new one. While it is closed, nobody does, and Tug must not go on in what the person took away.
+    @Test func aChangeEndsTheScanAtOnce() async {
+        allow(["/Users/me/Projects"], ["xcode"])
+        sweeper.findings = [finding("xcode-derived-data", derived, items: ["A": 1])]
+        let gate = Gate()
+        sweeper.beforeRule = { _ in await gate.pass() }
+        let store = store()
+        let scan = Task { await store.scan() }
+        await gate.waitForArrival()
+        access.set(false, "xcode")
+        await scan.value
+        #expect(!store.isScanning && store.scannedAt == nil && store.scanState == .due)
+        await gate.open()
+    }
+
     @Test func whatIsNoLongerAllowedLeavesAtOnce() async throws {
         allow(["/Users/me/Projects", "/Users/me/Projects-old"], ["xcode"])
         sweeper.findings = [

@@ -97,6 +97,8 @@ public final class CleanupStore {
         guard let options = access.options else { return forgetEverything() }
         let task = Task { await read(options) }
         scanTask = task
+        // What the person takes away counts at once, also while no window is open that would start a new scan.
+        withObservationTracking { _ = access.changes } onChange: { task.cancel() }
         // Closing the window cancels the caller, and that ends the scan.
         await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
         if scanTask == task { scanTask = nil }
