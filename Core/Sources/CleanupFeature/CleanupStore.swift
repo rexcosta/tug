@@ -2,8 +2,8 @@ import DevSweepKit
 import Foundation
 import Observation
 
-/// What Tug found in the allowed places, which of it is ticked, and deleting that. It scans only when the open window asks for
-/// it, and keeps what it finds in memory only.
+/// What Tug found in the allowed places, which of it is ticked, and deleting that. It also knows how much of the disk is free. It scans
+/// only when the open window asks for it, and keeps what it finds in memory only.
 @MainActor @Observable
 public final class CleanupStore {
     let access: CleanupAccess
@@ -19,6 +19,10 @@ public final class CleanupStore {
     private(set) var progress: CleanupProgress?
     /// How the last deletion ended, until the person hides it.
     private(set) var result: CleanupResult?
+    /// Nil until macOS has said it.
+    private(set) var space: DiskSpace?
+    /// Why the last reading of `space` failed. What an earlier one found stays.
+    private(set) var spaceProblem: String?
 
     private var found: [CleanupRow.ID: [CleanupThing]] = [:]
     /// Without the folders of the person: those keep their problem in `access`.
@@ -28,10 +32,12 @@ public final class CleanupStore {
     private var requests = 0
     /// The scan that counts. One that was cancelled can still be busy for a moment.
     private var scanTask: Task<Void, Never>?
+    @ObservationIgnored private var spaceReadings = 0
 
     @ObservationIgnored private let sweeper: any Sweeper
     /// The real path of Tug itself.
     @ObservationIgnored private let app: String
+    @ObservationIgnored private let readSpace: @concurrent @Sendable () async -> DiskSpace?
 
     /// What the person ticked in a row. It stays over new scans, until Tug quits.
     private struct Choice {
@@ -43,13 +49,26 @@ public final class CleanupStore {
 
     /// With dev-sweep itself, and what the person allowed.
     public convenience init() {
-        self.init(access: CleanupAccess(), sweeper: SweepEngine(), app: Bundle.main.bundleURL)
+        self.init(access: CleanupAccess(), sweeper: SweepEngine(), app: Bundle.main.bundleURL, readSpace: { DiskSpace.ofHome() })
     }
 
-    init(access: CleanupAccess, sweeper: any Sweeper, app: URL) {
+    init(access: CleanupAccess, sweeper: any Sweeper, app: URL, readSpace: @escaping @concurrent @Sendable () async -> DiskSpace?) {
         self.access = access
         self.sweeper = sweeper
         self.app = app.resolvingSymlinksInPath().path
+        self.readSpace = readSpace
+    }
+
+    // MARK: The free space
+
+    /// Needs no permission, and is no scan.
+    func refreshSpace() async {
+        spaceReadings += 1
+        let reading = spaceReadings, space = await readSpace()
+        // One from before a deletion can answer last.
+        guard reading == spaceReadings else { return }
+        spaceProblem = space == nil ? "Tug can’t read how much space is free." : nil
+        if let space { self.space = space }
     }
 
     // MARK: What shows
@@ -231,6 +250,7 @@ public final class CleanupStore {
         self.result = result
         progress = nil
         scanAgain()
+        await refreshSpace()
     }
 
     /// Returns why it is still there, or nil when it is gone.

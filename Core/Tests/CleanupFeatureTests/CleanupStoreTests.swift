@@ -10,7 +10,7 @@ import TestSupport
     private let derived = "/Users/me/Library/Developer/Xcode/DerivedData"
 
     private func store(app: String = "/Applications/Tug.app") -> CleanupStore {
-        CleanupStore(access: access, sweeper: sweeper, app: URL(filePath: app))
+        CleanupStore(access: access, sweeper: sweeper, app: URL(filePath: app), readSpace: { nil })
     }
 
     private func allow(_ folders: [String] = ["/Users/me/Projects"], _ tools: [String] = []) {

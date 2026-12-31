@@ -10,7 +10,7 @@ import TestSupport
     private func makeStore() -> CleanupStore {
         let access = CleanupAccess(defaults: MemoryDefaults(), home: URL(filePath: "/Users/me"))
         access.add([URL(filePath: "/Users/me/Projects")])
-        return CleanupStore(access: access, sweeper: sweeper, app: URL(filePath: "/Applications/Tug.app"))
+        return CleanupStore(access: access, sweeper: sweeper, app: URL(filePath: "/Applications/Tug.app"), readSpace: { nil })
     }
 
     /// A store that a view misses shows only when it is drawn, and then it ends Tug.
