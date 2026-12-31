@@ -278,6 +278,16 @@ private final class Shown { var times = 0 }
         #expect(store.quickNote == "Call the" && store.notes.isEmpty)
     }
 
+    /// The Notes window can show the note that was just made, while the person types the next.
+    @Test func deletingANoteLeavesTheNextOneInItsField() throws {
+        let store = makeStore()
+        store.quickNote = "Call the bank"
+        store.saveQuickNote()
+        store.quickNote = "Buy"
+        store.delete([try #require(store.notes.first).id])
+        #expect(store.notes.isEmpty && store.quickNote == "Buy")
+    }
+
     /// `Features.save()` does this until nothing is unsaved, because the person can type while it waits for the disk.
     @Test func quittingMakesANoteOfTheQuickNote() {
         let store = makeStore()

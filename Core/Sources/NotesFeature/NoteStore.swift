@@ -120,7 +120,7 @@ public final class NoteStore: NoteTaking {
         }
     }
 
-    /// Shows a note for its reminder: clears the search, so that the note shows, and selects only it.
+    /// Shows a note, such as that of a reminder: clears the search, so that the note shows, and selects only it.
     /// For a note that is gone, sets `notFound` to the name the reminder knows.
     public func reveal(_ id: Note.ID, name: String) {
         guard note(id) != nil else {

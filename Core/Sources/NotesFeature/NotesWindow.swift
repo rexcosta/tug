@@ -68,7 +68,7 @@ private struct NoteList: View {
 
         List(selection: Binding(get: { notes.selection }, set: { notes.select($0) })) {
             ForEach(notes.shown) { note in
-                NoteRow(note: note, reminders: reminders)
+                NoteRow(note: note, now: .now, reminders: reminders)
             }
         }
         .searchable(text: $notes.search, placement: .sidebar)
@@ -136,15 +136,17 @@ private struct NoteList: View {
     }
 }
 
-private struct NoteRow: View {
+/// A note in the list here, and on the dashboard.
+struct NoteRow: View {
     let note: Note
+    let now: Date
     let reminders: any Reminding
 
     var body: some View {
         HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(note.title).lineLimit(1)
-                Text(ago(note.changedAt, now: .now)).font(.callout).foregroundStyle(.secondary)
+                Text(ago(note.changedAt, now: now)).font(.callout).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
             if !note.attachments.isEmpty {

@@ -4,13 +4,14 @@ import Testing
 import TestSupport
 @testable import NotesFeature
 
-/// No reminders, and nowhere to set one.
-private final class NoReminders: Reminding {
+/// No reminders. It writes down what it is asked for, and what should have one.
+final class NoReminders: Reminding {
     private(set) var asked: Set<ReminderSubject.ID> = []
+    private(set) var wanted: [ReminderSubject] = []
 
     func upcoming(for id: ReminderSubject.ID) -> Reminder? { asked.insert(id); return nil }
     func unread(for id: ReminderSubject.ID) -> Reminder? { asked.insert(id); return nil }
-    func set(_ subject: ReminderSubject, _ preset: ReminderPreset, replacing entry: Reminder.ID?) async {}
+    func set(_ subject: ReminderSubject, _ preset: ReminderPreset, replacing entry: Reminder.ID?) async { wanted.append(subject) }
     func customize(_ subject: ReminderSubject, replacing entry: Reminder.ID?) {}
     func remove(_ id: Reminder.ID) async {}
 }

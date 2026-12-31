@@ -2,6 +2,7 @@ import CleanupFeature
 import EmulatorsFeature
 import GitHubFeature
 import NewsFeature
+import NotesFeature
 import RemindersFeature
 import Shared
 
@@ -13,6 +14,7 @@ extension Features {
             MyPullRequestsWidget(github: github, comments: comments, reminders: reminders, actions: runner),
             // `self` is weak, because it holds the dashboard, and that holds this.
             TodaysRemindersWidget(reminders: reminders, noteTitle: { [notes] in notes.note($0)?.title }, show: { [weak self] in self?.show($0) }),
+            QuickNoteWidget(notes: notes, reminders: reminders),
             UnreadNewsWidget(news: news),
             DevicesWidget(emulators: emulators),
             DiskSpaceWidget(cleanup: cleanup),
