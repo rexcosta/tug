@@ -1,3 +1,4 @@
+import EmulatorsFeature
 import NewsFeature
 import Shared
 
@@ -6,6 +7,7 @@ extension Features {
     var widgets: [any DashboardWidget] {
         [
             UnreadNewsWidget(news: news),
+            DevicesWidget(emulators: emulators),
         ]
     }
 }

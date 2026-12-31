@@ -3,7 +3,7 @@ import Observation
 import Shared
 
 /// The Android emulators and iOS simulators of this Mac, and what was captured of them. It reads them while someone can see the window, and
-/// what the person starts goes on when the window closes.
+/// when the dashboard asks. What the person starts goes on when the window closes.
 @MainActor @Observable
 public final class EmulatorStore {
     /// What the right side shows.
@@ -112,6 +112,8 @@ public final class EmulatorStore {
     private var order: [Device.ID] = []
     private var messages: [Device.ID: Message] = [:]
     private var chosen: Selection?
+    /// The device that was selected last, also before Tug started.
+    private var lastDevice: Device.ID?
     /// How many wait for a reading.
     private var askers = 0
     /// Until the person chooses, it is the outer one.
@@ -134,6 +136,8 @@ public final class EmulatorStore {
 
     /// When the window opens, Tug chooses what it shows, once each of these has answered. The person can be faster. Nil while it is closed.
     @ObservationIgnored private var unansweredBeforeChoice: Set<Device.Platform>?
+    /// The person chose on the dashboard, maybe before the window opened. So Tug doesn't choose until the window has closed.
+    @ObservationIgnored private var isChosenOnDashboard = false
     /// How often the window opened. An answer to a question from before the last time says nothing about now.
     @ObservationIgnored private var openings = 0
     /// One for each platform: `adb` can be stuck for half a minute, and Xcode doesn't have to wait for that.
@@ -179,6 +183,7 @@ public final class EmulatorStore {
         self.wait = wait
         // Known at once, so the window can open on the right screen.
         platforms = tools.mapValues { PlatformState(isInstalled: $0.isInstalled) }
+        lastDevice = defaults.string(forKey: Key.lastDevice).flatMap(Device.ID.init)
         for platform in tools.keys {
             polls[platform] = Poll { await wait(Self.pause) } read: { [weak self] in await self?.read(platform) }
         }
@@ -187,17 +192,20 @@ public final class EmulatorStore {
     // MARK: The list
 
     private var devices: [Device] { Device.Platform.allCases.flatMap { platforms[$0]?.devices ?? [] } }
-    private var found: [Device] { devices.filter { $0.matches(search) } }
+    private var on: [Device] { order.compactMap(device) }
+    private var off: [Device] { devices.filter { state(of: $0.id) == .off } }
 
     /// Those that start, run or stop, in the order in which they came up.
-    var running: [Device] {
-        let found = found
-        return order.compactMap { id in found.first { $0.id == id } }
-    }
+    var running: [Device] { on.filter { $0.matches(search) } }
     /// The others.
-    var groups: [DeviceGroup] { found.filter { state(of: $0.id) == .off }.grouped() }
+    var groups: [DeviceGroup] { off.filter { $0.matches(search) }.grouped() }
     /// Without those that start or stop, and whatever the person searches for.
     var runningCount: Int { order.count { state(of: $0) == .running } }
+
+    /// For the dashboard, whatever the person searches for in the window: those that are on, and then the others, the most likely one first.
+    var byUse: [Device] { on + off.grouped().flatMap(\.devices).sorted { lastUse(of: $0) > lastUse(of: $1) } }
+    /// The one that was selected last comes before all others. The tools of Android don't say when an emulator started.
+    private func lastUse(of device: Device) -> Date { device.id == lastDevice ? .distantFuture : device.startedAt ?? .distantPast }
 
     /// False while there is nothing to show yet.
     var hasRead: Bool { needsSetup || platforms.values.contains { $0.devices != nil || $0.problem != nil } }
@@ -329,16 +337,26 @@ public final class EmulatorStore {
         return device(id)
     }
 
+    /// For a click on the dashboard. The window shows this device, also when it only opens now, and no search hides it in the list.
+    func show(_ id: Device.ID) {
+        search = ""
+        isChosenOnDashboard = true
+        // Not through `selection`: the person may not have seen yet what is wrong with the one from before.
+        select(.device(id))
+    }
+
     private func select(_ selection: Selection?) {
         chosen = selection
-        if case .device(let id) = selection { defaults.set("\(id)", forKey: Key.lastDevice) }
+        guard case .device(let id) = selection else { return }
+        lastDevice = id
+        defaults.set("\(id)", forKey: Key.lastDevice)
     }
 
     /// The device of the last time, or one that runs if that one is off. One with a message stays: nobody has read it yet.
     private func choose() {
-        guard chosen != .captures else { return }
+        guard !isChosenOnDashboard, chosen != .captures else { return }
         if case .device(let id) = chosen, message(of: id) != nil { return }
-        let last = defaults.string(forKey: Key.lastDevice).flatMap(Device.ID.init).flatMap(device)
+        let last = lastDevice.flatMap(device)
         if let last, order.isEmpty || order.contains(last.id) { select(.device(last.id)) } else if let first = order.first { select(.device(first)) }
     }
 
@@ -640,7 +658,7 @@ public final class EmulatorStore {
 
     private func turnReading() { for poll in polls.values + [folderPoll] { poll.isOn = isVisible || isRecording } }
 
-    /// Whether the person waits for an answer. The readings every 5 seconds don't count.
+    /// Whether the person waits for an answer in the window. The readings every 5 seconds don't count, and neither do those of the dashboard.
     var isReading: Bool { askers > 0 }
 
     /// The window opens.
@@ -653,6 +671,7 @@ public final class EmulatorStore {
     func closed() {
         isVisible = false
         unansweredBeforeChoice = nil
+        isChosenOnDashboard = false
         // They would be old when it opens again.
         pictures = [:]
         pictureProblems = [:]
@@ -683,8 +702,13 @@ public final class EmulatorStore {
         askers -= 1
     }
 
-    private func readEverything() async {
+    /// For the dashboard, which shows nothing of the folder. A look into it can make macOS ask the person something.
+    func readDevices() async {
         for reading in tools.keys.map(ask) { await reading.value }
+    }
+
+    private func readEverything() async {
+        await readDevices()
         await folderPoll.now()
     }
 
