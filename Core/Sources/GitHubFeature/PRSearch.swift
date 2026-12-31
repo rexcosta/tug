@@ -1,6 +1,7 @@
 import Foundation
 import GHWrapper
 import Observation
+import Shared
 
 /// The search in all of GitHub that fills the widgets of the dashboard. It is apart from what the window reads: that is one whole account, which
 /// costs much more.
@@ -20,6 +21,13 @@ final class PRSearch {
     init(client: GitHubClient, now: @escaping () -> Date) {
         self.client = client
         self.now = now
+    }
+
+    /// What a widget shows of it. `text` is for when there is nothing.
+    func state(of prs: KeyPath<FoundPRs, [FoundPR]>, orEmpty text: String) -> WidgetState {
+        if needsSetup { return .needsTool("the GitHub CLI") }
+        guard let found else { return .loading }
+        return found[keyPath: prs].isEmpty ? .empty(text) : .ready
     }
 
     /// The dashboard refreshes both widgets at the same moment. So a call during a search waits for that one.

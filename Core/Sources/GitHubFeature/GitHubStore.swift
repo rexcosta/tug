@@ -94,11 +94,16 @@ public final class GitHubStore {
 
     // MARK: What shows
 
-    var owners: [String] {
-        guard let account else { return [] }
+    var owners: [String] { account.map(owners(with:)) ?? [] }
+
+    private func owners(with account: Account) -> [String] {
         let own = [account.viewer] + account.organizations
         return own + addedOwners.filter { added in !own.contains { isSameLogin($0, added) } }
     }
+
+    /// Whether the window has the account of a PR that the search found. Others are, for example, those of open source projects. The search knows
+    /// the login too, because `account` is empty until the window was open.
+    func canShow(_ pr: PullRequest) -> Bool { search.found.map { owners(with: $0.account).contains(pr.owner) } ?? false }
 
     var isRefreshing: Bool { refreshTask != nil }
     var snapshot: Snapshot? { selectedOwner.flatMap { snapshots[$0] } }

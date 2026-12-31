@@ -73,11 +73,21 @@ private struct PRRow: View {
                 .lineLimit(1)
         }
         .padding(.vertical, 4)
-        .contextMenu {
-            Button("Open in Browser") { openURL(pr.url) }
-            RemindMenu(reminders: others.reminders, subject: ReminderSubject(pr))
-            Menu("Run Action") { RunActionItems(target: .branch(pr, comments: comments), actions: others.actions) }
-        }
+        .contextMenu { PRMenuItems(pr: pr, comments: comments, others: others, openURL: openURL) }
+    }
+}
+
+/// For a right-click on a PR, here and in the widgets of the dashboard. The stores go in as values, as in every other menu of the app.
+struct PRMenuItems: View {
+    let pr: PullRequest
+    let comments: CommentsStore
+    let others: OtherFeatures
+    let openURL: OpenURLAction
+
+    var body: some View {
+        Button("Open in Browser") { openURL(pr.url) }
+        RemindMenu(reminders: others.reminders, subject: ReminderSubject(pr))
+        Menu("Run Action") { RunActionItems(target: .branch(pr, comments: comments), actions: others.actions) }
     }
 }
 

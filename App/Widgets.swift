@@ -1,4 +1,5 @@
 import EmulatorsFeature
+import GitHubFeature
 import NewsFeature
 import RemindersFeature
 import Shared
@@ -7,6 +8,8 @@ extension Features {
     /// The widgets of the dashboard, in the order in which they show. A new one needs only its type in the folder of its feature, and a line here.
     var widgets: [any DashboardWidget] {
         [
+            WaitingForReviewWidget(github: github, comments: comments, reminders: reminders, actions: runner),
+            MyPullRequestsWidget(github: github, comments: comments, reminders: reminders, actions: runner),
             // `self` is weak, because it holds the dashboard, and that holds this.
             TodaysRemindersWidget(reminders: reminders, noteTitle: { [notes] in notes.note($0)?.title }, show: { [weak self] in self?.show($0) }),
             UnreadNewsWidget(news: news),

@@ -52,7 +52,7 @@ public struct GitHubWindow: View {
     }
 }
 
-/// What the window gets from other features, for each of its repositories, PRs and comments.
+/// What the window and the widgets get from other features, for each of their repositories, PRs and comments.
 struct OtherFeatures {
     let reminders: any Reminding
     let actions: any ActionRunning
