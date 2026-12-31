@@ -150,7 +150,7 @@ struct DayMarks: Equatable {
     let calendars: [MacCalendarInfo]
     /// Whether an event is on it that is only in Tug.
     let hasOwn: Bool
-    /// How many events and reminders there are.
+    /// How many events there are.
     let count: Int
     var reminders = 0
 }

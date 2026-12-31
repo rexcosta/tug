@@ -31,7 +31,7 @@ Below each day, a dot stands for a calendar with an event on that day, in the co
 
 ### The list
 
-The list starts at the chosen day and covers 60 days. The chosen day always shows, and the others only when they have an event. To see more, choose a later day.
+The list starts at the chosen day and covers 60 days. The chosen day always shows, and the others only when they have an event or a [reminder](#show-reminders-in-the-calendar). To see more, choose a later day.
 
 In each day, events that last all day come first, and the rest by time. A row shows when the event starts, its title, until when it lasts, and its calendar. An alarm clock means that the event [has a reminder](reminders.md#see-your-reminders). An event over several days has a row on each of them.
 
@@ -84,9 +84,9 @@ Its reminders go along with it. For an event of the Calendar app, Tug has to be 
 
 | What happened | What becomes of its reminders |
 | --- | --- |
-| It is at another time | They move with it. One that went off comes again if its new time is still to come. |
+| It is at another time, or in another calendar | They move with it. One that went off comes again if its new time is still to come. |
 | It is sooner, and the new time of a reminder is already over | The reminder comes at once. If the event has started already, it goes to the [history](reminders.md#the-reminders-panel) without a notification, and is unread there. |
-| It is deleted or cancelled, or you decline it, before it starts | They don't come, and say **Not in Calendar anymore**. When the event comes back, they come again. If it isn't back by the time when it should start, Tug deletes them. |
+| It is deleted or cancelled, or you decline it, before it starts | They don't come, and say **Not in Calendar anymore**. When the event comes back, they come again. If it isn't back about an hour after it should have started, Tug deletes them. |
 | It is deleted after it started | They stay, and come. Some accounts delete old events by themselves. |
 | Its whole calendar is gone, or Tug may not see your events anymore | They stay, and come at the time that Tug knew last. |
 

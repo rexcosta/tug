@@ -108,7 +108,7 @@ public final class ReminderStore: EventReminding {
 
     // MARK: Reminders to come
 
-    /// Sets the reminder of a PR or repository, in place of the one that is to come. With an entry
+    /// Sets a reminder in place of the one that is to come. An event keeps its other ones. With an entry
     /// of the history, the reminder also takes the place of that entry.
     func set(_ subject: ReminderSubject, at date: Date, replacing entry: Reminder.ID? = nil) async {
         var reminder = Reminder(subject: subject, dueAt: date.inWholeSeconds)
@@ -187,7 +187,7 @@ public final class ReminderStore: EventReminding {
     }
 
     /// Removes every reminder of these subjects, to come and in the history, and takes back their
-    /// notifications. For a note that was deleted.
+    /// notifications. For a note that was deleted, or an event that was only in Tug.
     public func removeAll(of subjects: Set<ReminderSubject.ID>) async {
         let gone = Set(all.filter { subjects.contains($0.subject.id) }.map(\.id))
         guard !gone.isEmpty else { return }
