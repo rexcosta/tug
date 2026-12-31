@@ -1,5 +1,6 @@
 import ActionsFeature
 import AppKit
+import CalendarFeature
 import CleanupFeature
 import EmulatorsFeature
 import FirebaseFeature
@@ -28,6 +29,7 @@ final class Features {
     let cleanup = CleanupStore()
     let firebase: FirebaseStore
     let jira: JiraStore
+    let calendar: CalendarStore
     let emulators = EmulatorStore()
     let exporter = NoteExporter()
 
@@ -39,6 +41,7 @@ final class Features {
         news = NewsStore(storage: storage)
         firebase = FirebaseStore(storage: storage)
         jira = JiraStore(storage: storage)
+        calendar = CalendarStore(storage: storage)
         let reminders = ReminderStore(storage: storage) { subject in
             if subject.window != .dashboard { windows.open(subject.window.id) }
         }

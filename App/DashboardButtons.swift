@@ -1,4 +1,5 @@
 import ActionsFeature
+import CalendarFeature
 import CleanupFeature
 import EmulatorsFeature
 import FirebaseFeature
@@ -17,6 +18,7 @@ struct DashboardButtons: ToolbarContent {
     var body: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) { NewsButton(news: news) }
         ToolbarItem(placement: .primaryAction) { WindowButton(title: "Notes", symbol: "note.text", key: "N", id: NotesWindow.id) }
+        ToolbarItem(placement: .primaryAction) { WindowButton(title: "Calendar", symbol: "calendar", key: "C", id: CalendarWindow.id) }
         ToolbarItem(placement: .primaryAction) { WindowButton(title: "Cleanup", symbol: "internaldrive", key: "K", id: CleanupWindow.id) }
         ToolbarItem(placement: .primaryAction) { WindowButton(title: "Firebase", symbol: "flame", key: "F", id: FirebaseWindow.id) }
         ToolbarItem(placement: .primaryAction) { WindowButton(title: "Jira", symbol: "checklist", key: "J", id: JiraWindow.id) }

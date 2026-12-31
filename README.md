@@ -13,6 +13,7 @@ Tug reads GitHub through the [GitHub CLI](https://cli.github.com) (`gh`) and its
 - **[Ping reviewers](docs/ping-reviewers.md):** on someone else's PR with no activity for more than 48 hours, post a comment that mentions its reviewers. Tug shows the comment and asks first.
 - **[Reminders](docs/reminders.md):** get a Mac notification to look at a PR or repository later.
 - **[Notes](docs/notes.md):** keep notes with attached files, set reminders on them, and export some or all of them as a zip file.
+- **[Calendar](docs/calendar.md):** see the events of your Mac's Calendar app, next to events that are only in Tug.
 - **[News](docs/news.md):** follow the websites you choose, and see what you haven't read. Set reminders, make notes and run actions on the items.
 - **[Cleanup](docs/cleanup.md):** find the disk space that your dev tools leave behind, and delete what you choose. Tug looks only where you allow it.
 - **[Firebase](docs/firebase.md):** see how often your apps crash, for how many people, and where in the code. The numbers come from Firebase Crashlytics.
@@ -52,6 +53,7 @@ Don't run Tug from a temporary folder such as `/tmp`. macOS refuses its notifica
 - `Core`: a Swift package with a module for each feature:
   - `Shared`: what several features use
   - `ActionsFeature`: the actions that run Claude Code, with their window
+  - `CalendarFeature`: the events of the Calendar app and those that are only in Tug, with their window
   - `CleanupFeature`: the cleanup, with its window and its settings
   - `EmulatorsFeature`: the Android emulators and iOS simulators, with their window
   - `FirebaseFeature`: the crashes from Firebase, with their window

@@ -160,9 +160,11 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_RESOURCE_ACCESS_CALENDARS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Tug;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Tug shows your calendar events next to your own, and never changes them.";
 				INFOPLIST_KEY_NSDesktopFolderUsageDescription = "Tug uses only the folder that you choose for your data, and those that you allow for Cleanup or choose for actions.";
 				INFOPLIST_KEY_NSDocumentsFolderUsageDescription = "Tug keeps your notes, reminders and settings in a folder named Tug, with the screenshots and videos of your emulators. It also uses the folders that you allow for Cleanup or choose for actions.";
 				INFOPLIST_KEY_NSDownloadsFolderUsageDescription = "Tug uses only the folder that you choose for your data, and those that you allow for Cleanup or choose for actions.";
@@ -182,9 +184,11 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_RESOURCE_ACCESS_CALENDARS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Tug;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Tug shows your calendar events next to your own, and never changes them.";
 				INFOPLIST_KEY_NSDesktopFolderUsageDescription = "Tug uses only the folder that you choose for your data, and those that you allow for Cleanup or choose for actions.";
 				INFOPLIST_KEY_NSDocumentsFolderUsageDescription = "Tug keeps your notes, reminders and settings in a folder named Tug, with the screenshots and videos of your emulators. It also uses the folders that you allow for Cleanup or choose for actions.";
 				INFOPLIST_KEY_NSDownloadsFolderUsageDescription = "Tug uses only the folder that you choose for your data, and those that you allow for Cleanup or choose for actions.";

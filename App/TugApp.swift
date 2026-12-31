@@ -1,4 +1,5 @@
 import ActionsFeature
+import CalendarFeature
 import CleanupFeature
 import EmulatorsFeature
 import FirebaseFeature
@@ -49,6 +50,7 @@ struct TugApp: App {
                 CleanupCommands()
                 FirebaseCommands(firebase: features.firebase)
                 JiraCommands(jira: features.jira, actions: features.runner)
+                CalendarCommands(calendar: features.calendar)
                 EmulatorCommands()
             }
         }
@@ -98,6 +100,12 @@ struct TugApp: App {
                     .actionDialogs(features.runner, for: .jira)
             }
             .frame(minWidth: 720, minHeight: 440)
+        }
+        .defaultSize(width: 1040, height: 720)
+
+        Window("Calendar", id: CalendarWindow.id) {
+            FolderWindow(start: delegate.start) { CalendarWindow(calendar: $0.calendar) }
+                .frame(minWidth: 720, minHeight: 440)
         }
         .defaultSize(width: 1040, height: 720)
 

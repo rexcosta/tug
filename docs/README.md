@@ -10,7 +10,7 @@ The window has three columns:
 2. The open [pull requests](pull-requests.md) of the repository you selected.
 3. The details of the PR you selected: its checks and comments, and buttons to open it in the browser, [remind you](reminders.md) of it, [run an action](actions.md) on it or [ping its reviewers](ping-reviewers.md).
 
-The toolbar has **News**, **Notes**, **Cleanup**, **Firebase**, **Jira**, **Emulators**, **Actions**, the alarm clock of your **Reminders**, and **Refresh**.
+The toolbar has **News**, **Notes**, **Calendar**, **Cleanup**, **Firebase**, **Jira**, **Emulators**, **Actions**, the alarm clock of your **Reminders**, and **Refresh**.
 
 ## Features
 
@@ -23,6 +23,7 @@ The toolbar has **News**, **Notes**, **Cleanup**, **Firebase**, **Jira**, **Emul
 | [Ping reviewers](ping-reviewers.md) | A comment that reminds the reviewers of a PR that waits |
 | [Reminders](reminders.md) | Mac notifications to look at a PR or repository later |
 | [Notes](notes.md) | Notes with attachments and reminders, and how to export them |
+| [Calendar](calendar.md) | The events of your Mac's Calendar app, next to events that are only in Tug |
 | [News](news.md) | The latest items of the websites you choose, and what you can do with them |
 | [Cleanup](cleanup.md) | The disk space that your dev tools leave behind, and how to delete it |
 | [Firebase](firebase.md) | How often your apps crash, for how many people, and where in the code |

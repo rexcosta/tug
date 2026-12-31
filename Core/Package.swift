@@ -5,8 +5,8 @@ let package = Package(
     name: "TugCore",
     platforms: [.macOS(.v14)],
     products: [.library(name: "TugCore", targets: [
-        "ActionsFeature", "CleanupFeature", "EmulatorsFeature", "FirebaseFeature", "GitHubFeature", "JiraFeature", "NewsFeature",
-        "NotesFeature", "RemindersFeature", "Shared", "StorageFeature",
+        "ActionsFeature", "CalendarFeature", "CleanupFeature", "EmulatorsFeature", "FirebaseFeature", "GitHubFeature", "JiraFeature",
+        "NewsFeature", "NotesFeature", "RemindersFeature", "Shared", "StorageFeature",
     ])],
     dependencies: [
         .package(url: "https://github.com/rexcosta/gh-wrapper.git", from: "1.0.0"),
@@ -20,6 +20,7 @@ let package = Package(
     targets: [
         .target(name: "Shared"),
         .target(name: "ActionsFeature", dependencies: ["Shared", .product(name: "GHWrapper", package: "gh-wrapper")]),
+        .target(name: "CalendarFeature", dependencies: ["Shared"]),
         .target(name: "CleanupFeature", dependencies: ["Shared", .product(name: "DevSweepKit", package: "dev-sweep")]),
         .target(name: "EmulatorsFeature", dependencies: [
             "Shared",
@@ -40,6 +41,7 @@ let package = Package(
         .testTarget(name: "ActionsFeatureTests", dependencies: [
             "ActionsFeature", "Shared", "StorageFeature", "TestSupport", .product(name: "GHWrapper", package: "gh-wrapper"),
         ]),
+        .testTarget(name: "CalendarFeatureTests", dependencies: ["CalendarFeature", "Shared", "TestSupport"]),
         .testTarget(name: "CleanupFeatureTests", dependencies: [
             "CleanupFeature", "Shared", "TestSupport", .product(name: "DevSweepKit", package: "dev-sweep"),
         ]),
