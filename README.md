@@ -20,7 +20,7 @@ Tug reads GitHub through the [GitHub CLI](https://cli.github.com) (`gh`) and its
 - **[Firebase](docs/firebase.md):** see how often your apps crash, for how many people, and where in the code. The numbers come from Firebase Crashlytics.
 - **[Jira](docs/jira.md):** see the work that is assigned to you, and the comments that mention you. You can switch to someone else.
 - **[Emulators](docs/emulators.md):** see which of your Android emulators and iOS simulators run, start and stop them, take screenshots, and record videos.
-- **[Computer](docs/computer.md):** see how busy your Mac is, how much memory and disk are free, and what uses them. A simulator or an emulator counts as one thing.
+- **[Computer](docs/computer.md):** see how busy your Mac is, how much memory and disk are free, and what uses them. A simulator or an emulator counts as one thing. Docker shows its containers.
 - **[Actions](docs/actions.md):** run Claude Code on a repository, the branch of a PR, a comment, a news item, a work item in Jira or an event, with prompts you write once.
 - **[Refresh](docs/refresh.md):** every 5 minutes, or with ⌘R. If a refresh fails, the last data stays.
 
@@ -34,6 +34,7 @@ Also see [keyboard shortcuts and menus](docs/keyboard-shortcuts.md) and [your da
 - The Firebase CLI (`firebase`), for the Firebase window only: see [Firebase](docs/firebase.md#what-you-need)
 - The Atlassian CLI (`acli`), for the Jira window only: see [Jira](docs/jira.md#what-you-need)
 - Android Studio or Xcode, only for the Emulators window and its widget: see [Emulators](docs/emulators.md#what-you-need)
+- Docker, only for the containers in the Computer window: see [Computer](docs/computer.md#docker)
 - Xcode 27 or later, to build it
 
 ## Build and run
@@ -83,12 +84,12 @@ LIVE_OWNER=cli swift test --filter LiveTests   # reads a real account through yo
 LIVE_FIREBASE_APP=1:1234567890:ios:321abc456def7890 swift test --filter LiveFirebaseTests   # reads the app with this ID through your firebase
 LIVE_JIRA=1 swift test --filter LiveJiraTests   # reads your work in Jira through your acli, and prints only numbers
 LIVE_EMULATORS=1 swift test --filter LiveEmulatorTests   # lists the emulators and simulators of your Mac, and prints only numbers
-LIVE_COMPUTER=1 swift test --filter LiveComputerTests   # reads the programs of your Mac, and prints only numbers
+LIVE_COMPUTER=1 swift test --filter LiveComputerTests   # reads the programs of your Mac and asks Docker, and prints only numbers
 ```
 
 ## Before you share a build
 
-Change the bundle identifier from `com.example.Tug`, and sign and notarize the app with your Apple Developer account. Tug cannot use the App Sandbox, because it runs `gh`, `firebase`, `acli` and the tools of Android Studio and Xcode, and reads the other programs of your Mac, so it cannot go on the Mac App Store.
+Change the bundle identifier from `com.example.Tug`, and sign and notarize the app with your Apple Developer account. Tug cannot use the App Sandbox, because it runs `gh`, `firebase`, `acli`, `docker` and the tools of Android Studio and Xcode, and reads the other programs of your Mac, so it cannot go on the Mac App Store.
 
 If you used an older Tug yourself, start this version once before you change the identifier. It moves your reminders, your actions, and what you chose for GitHub, Firebase, Jira and the news, from the preferences to the [data folder](docs/data-folder.md). With another identifier, Tug cannot find the old preferences.
 
