@@ -75,6 +75,8 @@ enum FolderChoice: Equatable, Sendable {
         return last
     }
 
+    static func isSame(_ one: URL, _ other: URL) -> Bool { path(of: one) == path(of: other) }
+
     /// To compare. Most disks don't tell capitals from small letters. A folder that isn't there yet can be in one that a link leads to.
     private static func path(of url: URL) -> String {
         let url = url.standardizedFileURL

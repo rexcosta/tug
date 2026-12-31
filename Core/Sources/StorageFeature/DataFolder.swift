@@ -24,7 +24,8 @@ public final class DataFolder {
         /// There is data of Tug. `oldStays`: the data that Tug has used on this Mac until now isn't in there.
         case hasData(URL, changed: Date, oldStays: Bool)
         /// Tug can't use the data that it knows, and there is none in this folder.
-        case startsEmpty(URL)
+        /// `canPutBack`: that data is gone, and Tug has older versions of it.
+        case startsEmpty(URL, canPutBack: Bool)
         case taken(URL)
         /// The folder that Tug knows has files, but no `tug.json`. Someone can have emptied it, and Tug saved a file after that.
         case incomplete(URL)
@@ -35,21 +36,29 @@ public final class DataFolder {
         static let key = "folder"
         let place: URL
         let id: UUID
-        /// What the data in `home` was when it was copied to the place, until it is in the Trash.
+        /// What the data in the old place was when it was copied to this one, until it is in the Trash.
         var old: [String: String]?
+        /// Nil for `home`.
+        var oldPlace: URL?
 
-        init(place: URL, id: UUID, old: [String: String]?) { (self.place, self.id, self.old) = (place, id, old) }
+        init(place: URL, id: UUID, old: [String: String]?, oldPlace: URL?) {
+            (self.place, self.id, self.old, self.oldPlace) = (place, id, old, oldPlace)
+        }
 
         init?(in preferences: UserDefaults) {
             guard let saved = preferences.dictionary(forKey: Self.key), let path = saved["path"] as? String,
                 let id = (saved["id"] as? String).flatMap(UUID.init)
             else { return nil }
-            self.init(place: URL(filePath: path, directoryHint: .isDirectory), id: id, old: saved["old"] as? [String: String])
+            self.init(
+                place: URL(filePath: path, directoryHint: .isDirectory), id: id, old: saved["old"] as? [String: String],
+                oldPlace: (saved["oldPath"] as? String).map { URL(filePath: $0, directoryHint: .isDirectory) }
+            )
         }
 
         func save(in preferences: UserDefaults) {
             var saved: [String: Any] = ["path": place.path, "id": id.uuidString]
             saved["old"] = old
+            if old != nil { saved["oldPath"] = oldPlace?.path }
             preferences.set(saved, forKey: Self.key)
         }
     }
@@ -142,7 +151,7 @@ public final class DataFolder {
                 stepProblem = "Tug was stopped while it went back to an older version. You have the data of before again."
                 return
             }
-            guard case .goBack(let version) = plan.step else { return }
+            guard case .goBack(let version) = plan.step else { return }  // The others are over: see `followMove`.
             try await folder.goBack(to: version, ofFolder: id) { [home] before in
                 var plan = plan
                 plan.before = before
@@ -154,6 +163,93 @@ public final class DataFolder {
             let reason = (error as? VersionedFolder.Problem)?.text ?? error.localizedDescription
             stepProblem = "Tug couldn’t go back to the older version, and nothing has changed: \(reason)"
         }
+    }
+
+    /// Moves the data, or uses other data, before the folder opens. Nil when there is nothing to do or it didn't work: then the known folder opens.
+    private func followMove(from known: Remembered) async throws -> FolderStorage? {
+        guard let plan = try? await onDisk({ [home] in try Plan.read(in: home) }), plan.folder == known.id else { return nil }
+        let new: URL
+        switch plan.step {
+        case .goBack: return nil
+        case .move(let place), .use(let place): new = place
+        }
+        do {
+            try await onDisk { [home] in try Plan.delete(in: home) }
+            guard !FolderChoice.isSame(new, known.place) else { return nil }
+            if plan.isStarted == true {
+                // `Data` gets its name last, so the new place has everything. As after a power cut, before Tug could remember that.
+                let data = new.appending(path: "Data", directoryHint: .isDirectory)
+                if try await onDisk({ try Marker.id(in: data) }) == known.id, try await isCopy(new, of: known.place) {
+                    return try await move(from: known.place, to: new, id: known.id)
+                }
+                stepProblem = "Tug was stopped while it moved your data. It is still in \(Self.name(known.place))."
+                try? await onDisk { try FolderMove.removeUnfinished(in: new) }
+                return nil
+            }
+            // The question was about this folder. It can be another one by now.
+            let found = try await onDisk { [home, usual] in try FolderChoice.look(at: new, usual: usual ?? home, home: home) }
+            switch (plan.step, found) {
+            case (.move, .free(let place)) where FolderChoice.isSame(place, new): break
+            case (.move, .hasData(let place, known.id, _)), (.move, .taken(let place)):
+                guard try await isCopy(place, of: known.place) else { throw TakenPlace(place: place) }
+            case (.use, .hasData(let place, let id, _)) where FolderChoice.isSame(place, new):
+                return try await enter(place, id: id, makesIt: false)
+            default: throw Problem.failed("The folder isn’t what it was when you chose it.")
+            }
+            try await onDisk { [home] in
+                var plan = plan
+                plan.isStarted = true
+                try plan.save(in: home)
+            }
+            return try await move(from: known.place, to: new, id: known.id)
+        } catch {
+            isMoving = false
+            try? await onDisk { [home] in try Plan.delete(in: home) }
+            // When Tug knows the new place already, the old one isn't the right one anymore.
+            guard let now = remembered, now.place.path == known.place.path, now.id == known.id else { throw error }
+            let reason = switch error {
+            case let taken as TakenPlace: "\(Self.name(taken.place)) has a folder named “Data” or “Large Files” that isn’t a copy of your data."
+            case Problem.failed(let text): text
+            case Problem.newer: "A newer version of Tug has changed the data there."
+            default: (error as? VersionedFolder.Problem)?.text ?? error.localizedDescription
+            }
+            stepProblem = "Tug couldn’t use \(Self.name(new)), and your data is still in \(Self.name(known.place)): \(reason)"
+            return nil
+        }
+    }
+
+    nonisolated static func name(_ place: URL) -> String { (place.path as NSString).abbreviatingWithTildeInPath }
+
+    /// What **Change…** would do with the folder that the person chose.
+    enum Change: Equatable, Sendable {
+        case move(URL)
+        case use(URL, changed: Date)
+        /// It is the one that Tug uses.
+        case same
+        case taken(URL)
+        case failed(String)
+    }
+
+    /// Not with `-dataFolder`: the launch says which folder it is.
+    var canChange: Bool { usual != nil && openID != nil }
+
+    /// Changes nothing yet. Nil when the folder can't be changed.
+    func change(to chosen: URL) async -> Change? {
+        guard canChange, let usual, let known = remembered else { return nil }
+        do {
+            let found = try await onDisk { [home] in try FolderChoice.look(at: chosen, usual: usual, home: home) }
+            switch found {
+            case .free(let place): return .move(place)
+            case .hasData(let place, let id, let changed):
+                if FolderChoice.isSame(place, known.place) { return .same }
+                if try await onDisk({ try FolderMove.isSame(place.appending(path: "Data"), known.place.appending(path: "Data")) }) { return .same }
+                if id == known.id, try await isCopy(place, of: known.place) { return .move(place) }
+                return .use(place, changed: changed)
+            case .taken(let place): return try await isCopy(place, of: known.place) ? .move(place) : .taken(place)
+            }
+        } catch Problem.failed(let text) { return .failed(text) } catch Problem.newer {
+            return .failed("A newer version of Tug has changed the data in this folder.")
+        } catch { return .failed(error.localizedDescription) }
     }
 
     // MARK: Opening
@@ -210,13 +306,33 @@ public final class DataFolder {
         }) ?? false
     }
 
+    /// Whether the data that Tug knows is gone, and there are older versions of it for another place. When it is there, two folders would have one
+    /// history.
+    private func canPutBackElsewhere() async -> Bool {
+        guard let known = remembered else { return false }
+        let history = history(of: known.id)
+        return await (try? onDisk { [keepsHistory] in
+            try keepsHistory && FolderMove.isFolder(history) && FolderMove.names(in: known.place.appending(path: "Data")).isEmpty
+        }) ?? false
+    }
+
     /// Opens the folder that Tug knows, also without its `tug.json`.
     public func useAsItIs() async -> FolderStorage? { await opening(nil) { try await openKnown(isSure: true) } }
 
     /// Makes the folder anew from its newest version, when it is gone or has no `tug.json`. The large files aren't in there.
-    public func putBack() async -> FolderStorage? {
-        guard let known = remembered else { return nil }
-        return await opening(nil) {
+    /// `other`: an empty folder for it, such as when the disk is lost.
+    public func putBack(in other: URL? = nil) async -> FolderStorage? {
+        guard var known = remembered else { return nil }
+        if let other {
+            return await opening((other, false)) {
+                guard await canPutBackElsewhere() else { throw Problem.failed("The data is there again. Try to open it.") }
+                known = Remembered(place: other, id: known.id, old: nil, oldPlace: nil)
+                try await onDisk { try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true) }
+                try await putBack(known, to: other.appending(path: "Data", directoryHint: .isDirectory))
+                return try await enter(other, id: known.id, makesIt: false)
+            }
+        }
+        return await opening(nil) { [known] in
             let data = known.place.appending(path: "Data", directoryHint: .isDirectory)
             // It can be there again by now.
             if try await onDisk({ try Marker.id(in: data) }) == nil { try await putBack(known, to: data) }
@@ -271,6 +387,7 @@ public final class DataFolder {
             canPutBack = await hasVersions(for: known)
             return nil
         }
+        if usual != nil, let storage = try await followMove(from: known) { return storage }
         return try await enter(known.place, id: known.id, makesIt: false)
     }
 
@@ -281,17 +398,17 @@ public final class DataFolder {
         let old = remembered == nil ? try await oldData() : nil
         switch found {
         case .taken(let place):
-            if let old, try await isCopy(place) { return try await move(to: place, id: old) }
+            if let old, try await isCopy(place, of: home) { return try await move(from: home, to: place, id: old) }
             question = .taken(place)
         case .hasData(let place, let id, let changed):
             // The ID alone proves nothing: the other one can have been in use for weeks, also on another Mac.
-            if id == old, try await isCopy(place) { return try await move(to: place, id: id) }
+            if id == old, try await isCopy(place, of: home) { return try await move(from: home, to: place, id: id) }
             if isSure { return try await enter(place, id: id, makesIt: false) }
             question = .hasData(place, changed: changed, oldStays: old != nil)
         case .free(let place):
-            if let old { return try await move(to: place, id: old) }
+            if let old { return try await move(from: home, to: place, id: old) }
             if isSure || remembered == nil { return try await enter(place, id: nil, makesIt: true) }
-            question = .startsEmpty(place)
+            question = .startsEmpty(place, canPutBack: await canPutBackElsewhere())
         }
         return nil
     }
@@ -305,7 +422,7 @@ public final class DataFolder {
     private var oldPreferences: OldPreferences? { preferences.map(OldPreferences.init) }
 
     /// Whether a move to this place stopped at its end.
-    private func isCopy(_ place: URL) async throws -> Bool { try await onDisk { [mover, home] in try mover.isCopy(place, of: home) } }
+    private func isCopy(_ place: URL, of old: URL) async throws -> Bool { try await onDisk { [mover] in try mover.isCopy(place, of: old) } }
 
     /// The ID of the data in `home`. Nil when there is none.
     private func oldData() async throws -> UUID? {
@@ -326,20 +443,20 @@ public final class DataFolder {
     }
 
     /// The old folders go only when Tug remembers the new place: see `enter`.
-    private func move(to place: URL, id: UUID) async throws -> FolderStorage {
+    private func move(from oldPlace: URL, to place: URL, id: UUID) async throws -> FolderStorage {
         isMoving = true
         // Nobody else may write there meanwhile.
-        let old = try await VersionedFolder.open(home.appending(path: "Data", directoryHint: .isDirectory), settings: settings(for: home, id: nil))
+        let old = try await VersionedFolder.open(oldPlace.appending(path: "Data", directoryHint: .isDirectory), settings: settings(for: oldPlace, id: nil))
         do {
-            let state = try await onDisk { [mover, home] in
-                let state = try mover.state(of: home)
-                try mover.copy(from: home, to: place)
+            let state = try await onDisk { [mover] in
+                let state = try mover.state(of: oldPlace)
+                try mover.copy(from: oldPlace, to: place)
                 return state
             }
             // When the old place only has a link to the new one, both have one lock.
-            let isOne = try await onDisk { [home] in try FolderMove.isSame(home.appending(path: "Data"), place.appending(path: "Data")) }
+            let isOne = try await onDisk { try FolderMove.isSame(oldPlace.appending(path: "Data"), place.appending(path: "Data")) }
             if isOne { await old.close() }
-            let storage = try await enter(place, id: id, makesIt: false, moved: state)
+            let storage = try await enter(place, id: id, makesIt: false, moved: (oldPlace, state))
             await old.close()
             return storage
         } catch is FolderMove.Taken {
@@ -352,8 +469,8 @@ public final class DataFolder {
     }
 
     /// Opens the folder at a place, and moves what is still in the places of an older Tug. `id` counts when the folder has no mark.
-    /// `moved`: what the data in `home` was when it was copied there. Then this Tug has it locked.
-    private func enter(_ place: URL, id: UUID?, makesIt: Bool, moved: [String: String]? = nil) async throws -> FolderStorage {
+    /// `moved`: where the data was, and what it was when it was copied here. Then this Tug has the old folder locked.
+    private func enter(_ place: URL, id: UUID?, makesIt: Bool, moved: (from: URL, state: [String: String])? = nil) async throws -> FolderStorage {
         let data = place.appending(path: "Data", directoryHint: .isDirectory)
         // The ID says which history belongs to the folder. It is needed before the folder can be open.
         let mark = try await onDisk { try Marker.id(in: data) }, id = mark ?? id ?? UUID()
@@ -361,10 +478,15 @@ public final class DataFolder {
         let folder = try await makesIt ? VersionedFolder.create(data, settings: settings) : VersionedFolder.open(data, settings: settings)
         if mark == nil { try await Marker(id: id).write(to: folder) }
         if usual != nil, let preferences {
-            var known = Remembered(place: place, id: id, old: moved ?? (remembered?.place.path == place.path ? remembered?.old : nil))
+            var known = Remembered(place: place, id: id, old: nil, oldPlace: nil)
+            if let moved {
+                (known.old, known.oldPlace) = (moved.state, moved.from == home ? nil : moved.from)
+            } else if let last = remembered, last.place.path == place.path {
+                (known.old, known.oldPlace) = (last.old, last.oldPlace)
+            }
             known.save(in: preferences)
             // When it can't go to the Trash now, the next start tries again.
-            if let old = known.old, await discardOld(old, usedAt: place, isLocked: moved != nil) {
+            if let old = known.old, await discardOld(known.oldPlace ?? home, state: old, usedAt: place, isLocked: moved != nil) {
                 known.old = nil
                 known.save(in: preferences)
             }
@@ -384,15 +506,15 @@ public final class DataFolder {
         return storage
     }
 
-    private func discardOld(_ state: [String: String], usedAt place: URL, isLocked: Bool) async -> Bool {
+    private func discardOld(_ oldPlace: URL, state: [String: String], usedAt place: URL, isLocked: Bool) async -> Bool {
         do {
             var lock: VersionedFolder?
-            let data = home.appending(path: "Data", directoryHint: .isDirectory)
+            let data = oldPlace.appending(path: "Data", directoryHint: .isDirectory)
             // An older Tug can have it open.
             if !isLocked, try await onDisk({ try FolderMove.isThere(data) }) {
-                lock = try await VersionedFolder.open(data, settings: settings(for: home, id: nil))
+                lock = try await VersionedFolder.open(data, settings: settings(for: oldPlace, id: nil))
             }
-            let isDone: Void? = try? await onDisk { [mover, home] in try mover.discard(home, state: state, usedAt: place) }
+            let isDone: Void? = try? await onDisk { [mover] in try mover.discard(oldPlace, state: state, usedAt: place) }
             await lock?.close()
             return isDone != nil
         } catch { return false }

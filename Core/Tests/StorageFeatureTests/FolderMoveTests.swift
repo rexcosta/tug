@@ -305,7 +305,7 @@ import VersionedFolder
         let folder = place.choosing(), other = place.bin.appending(path: "Other")
         #expect(await folder.open() == nil)
         #expect(await folder.use(other) == nil)
-        #expect(folder.question == .startsEmpty(other) && folder.problem == nil && !FileManager.default.fileExists(atPath: other.path))
+        #expect(folder.question == .startsEmpty(other, canPutBack: false) && folder.problem == nil && !FileManager.default.fileExists(atPath: other.path))
         #expect(await folder.use(other, isSure: true) != nil && folder.place?.path == other.path)
     }
 

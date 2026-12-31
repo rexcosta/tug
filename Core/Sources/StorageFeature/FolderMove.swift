@@ -69,6 +69,14 @@ struct FolderMove: Sendable {
         }
     }
 
+    /// What a move left in the new place when Tug was stopped. The folder goes too when nothing else is in it.
+    static func removeUnfinished(in new: URL) throws {
+        for name in names.map(unfinished) where try isThere(new.appending(path: name)) {
+            try FileManager.default.removeItem(at: new.appending(path: name))
+        }
+        if try isEmpty(new) { try removeEmpty(new) }
+    }
+
     // MARK: The original
 
     /// What the original is now, to see later whether someone has changed it: the names, sizes and times of its files.

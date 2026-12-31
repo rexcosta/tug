@@ -3,7 +3,7 @@ import Foundation
 /// What the windows say while Tug's folder isn't open, and what the person can do about it.
 struct FolderScreen: Equatable {
     enum Button: Hashable {
-        case choose, useUsual, useData(URL), startEmpty(URL), useAsItIs, putBack, openSettings, tryAgain
+        case choose, useUsual, useData(URL), startEmpty(URL), useAsItIs, putBack, putBackIn(URL), openSettings, tryAgain
 
         var title: String {
             switch self {
@@ -12,7 +12,7 @@ struct FolderScreen: Equatable {
             case .useData: "Use This Data"
             case .startEmpty: "Start Empty"
             case .useAsItIs: "Use It As It Is"
-            case .putBack: "Put It Back"
+            case .putBack, .putBackIn: "Put It Back"
             case .openSettings: "Open System Settings"
             case .tryAgain: "Try Again"
             }
@@ -71,9 +71,10 @@ struct FolderScreen: Equatable {
             (title, symbol, buttons) = ("This Folder Has Data of Tug", "folder", [.choose, .useData(url)])
             text = "It was last changed on \(changed.formatted(date: .long, time: .shortened)). Tug uses the data in \(name(url)) as it is."
                 + (oldStays ? "\nThe data that Tug used on this Mac until now stays in \(name(home))." : "")
-        case (nil, .startsEmpty(let url)):
-            (title, buttons) = ("Start Without Your Data?", [.choose, .startEmpty(url)])
+        case (nil, .startsEmpty(let url, let canPutBack)):
+            (title, buttons) = ("Start Without Your Data?", [.choose, .startEmpty(url)] + (canPutBack ? [.putBackIn(url)] : []))
             text = "Tug can’t use the data that it had. In \(name(url)), it starts empty. Your data stays where it is."
+                + (canPutBack ? "\n\nWhen that data is lost, such as with its disk, Tug can put the newest version that it kept in this folder. Attachments over 10 MB aren’t in there." : "")
         case (nil, .incomplete(let url)):
             (title, buttons) = ("Your Data May Not Be Complete", (canPutBack ? [.putBack] : []) + [.choose, .useAsItIs])
             text = "In \(name(url)), Tug’s file “tug.json” is missing. Someone may have deleted more."

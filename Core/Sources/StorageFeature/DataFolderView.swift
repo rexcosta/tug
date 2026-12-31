@@ -63,12 +63,13 @@ public struct DataFolderView: View {
         case .useData(let place), .startEmpty(let place): take { await $0.use(place, isSure: true) }
         case .useAsItIs: take { await $0.useAsItIs() }
         case .putBack: take { await $0.putBack() }
+        case .putBackIn(let place): take { await $0.putBack(in: place) }
         case .openSettings: openURL(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders")!)
         case .tryAgain: take { await $0.tryAgain() }
         }
     }
 
-    private static func askForFolder() -> URL? {
+    static func askForFolder() -> URL? {
         let panel = NSOpenPanel()
         (panel.canChooseFiles, panel.canChooseDirectories, panel.canCreateDirectories) = (false, true, true)
         panel.prompt = "Choose"
