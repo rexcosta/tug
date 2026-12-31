@@ -87,6 +87,11 @@ private struct Host: View {
         #expect(press("Today", in: window) && store.chosenDay == day("2027-01-14"))
         #expect(press("Next Month", in: window) && store.chosenDay == day("2027-02-14"))
         #expect(press("Previous Month", in: window) && store.chosenDay == day("2027-01-14"))
+
+        for _ in 1...4 { #expect(press("Next Month", in: window)) }
+        await until { !store.isWaiting }
+        window.layoutIfNeeded()
+        #expect(store.chosenDay == day("2027-05-14") && spoken(in: window).contains("Today, 09:30 – 09:45"))
     }
 
     /// The Mac says when midnight passes, but not on the main thread.

@@ -130,6 +130,37 @@ import TestSupport
         #expect(Set(store.days.flatMap { $0.rows.map(\.event.id) }).count == 3)
     }
 
+    /// Tug reads only the months around the chosen day, and the right side shows an event of another one.
+    @Test func theRightSideStaysWhenTheListIsMonthsAway() async throws {
+        setup.mac.events = [macEvent("Team standup")]
+        let store = await setup.openStore()
+        store.selection = .event(try #require(store.days.first?.rows.first).event.id, on: day("2027-01-14"))
+        for months in [4, 4, -20] {
+            store.move(months: months)
+            await store.read()
+            #expect(store.selected?.title == "Team standup")
+        }
+
+        // Tug sees that it is gone when it reads that day again. Then it stays gone.
+        setup.mac.events = []
+        for chosen in ["2027-01-14", "2027-07-14"] {
+            store.choose(day(chosen))
+            await store.read()
+            #expect(store.selected == nil)
+        }
+    }
+
+    /// Such as one that went away in the moment of the click. The right side showed another event until then.
+    @Test func aRowThatIsGoneSelectsNothing() async throws {
+        setup.mac.events = [macEvent("Team standup")]
+        let store = await setup.openStore()
+        store.selection = .event(try #require(store.days.first?.rows.first).event.id, on: day("2027-01-14"))
+        store.move(months: 6)
+        await store.read()
+        store.selection = .event(.own(UUID()), on: day("2027-07-14"))
+        #expect(store.selected == nil)
+    }
+
     @Test func aGoneEventIsNotSelected() async throws {
         setup.mac.events = [macEvent("Team standup"), macEvent("Design review")]
         let store = await setup.openStore()

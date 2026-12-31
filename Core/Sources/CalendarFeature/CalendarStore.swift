@@ -36,7 +36,9 @@ public final class CalendarStore {
     /// The first day of the list. The small month shows the month that it is in.
     private(set) var chosenDay: Day
     /// What the right side shows.
-    var selection: Selection?
+    var selection: Selection? { didSet { seen = selected } }
+    /// The selected event, as it was when Tug last read its days. By now, the list can be months away from them.
+    private var seen: CalendarEvent?
     /// What the sheet shows, while it is open.
     var editing: EventDraft?
     /// The one that the person is asked about before it goes.
@@ -109,7 +111,10 @@ public final class CalendarStore {
     /// Nil when nothing is selected, or when the event is gone. A hidden one is still there.
     var selected: CalendarEvent? {
         guard case .event(let id, _) = selection else { return nil }
-        return (macEvents + ownEvents.map(CalendarEvent.init)).first { $0.id == id }
+        if let event = (macEvents + ownEvents.map(CalendarEvent.init)).first(where: { $0.id == id }) { return event }
+        // Nobody knows whether it is gone when Tug didn't read its days this time.
+        guard let seen, seen.id == id, let found, !found.days.overlaps(seen.time.days(in: calendar)) else { return nil }
+        return seen
     }
 
     private var macEvents: [CalendarEvent] { found?.events ?? [] }
@@ -166,6 +171,7 @@ public final class CalendarStore {
             events: reading.events.map(CalendarEvent.init).filter { known.insert($0.id).inserted }
         )
         follow(reading.events)
+        seen = selected
     }
 
     /// An event that moves has another start, and so another ID here. It stays selected.

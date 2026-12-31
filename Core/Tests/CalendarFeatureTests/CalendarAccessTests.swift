@@ -59,6 +59,18 @@ import TestSupport
         #expect(!store.isWaiting)
     }
 
+    /// Also when the list is months away from it, and Tug only remembers it.
+    @Test func withoutAccessNoEventOfCalendarIsSelected() async throws {
+        let store = await setup.openStore()
+        store.selection = .event(try #require(store.days.first?.rows.first).event.id, on: day("2027-01-14"))
+        store.move(months: 6)
+        await store.read()
+        #expect(store.selected?.title == "Team standup")
+        setup.mac.access = .refused
+        store.cameToFront()
+        #expect(store.selected == nil)
+    }
+
     /// macOS gives an empty list then, and no error. It must not look like a free day.
     @Test func accessThatGoesDuringAReadingIsNoAnswer() async {
         let store = await setup.openStore(), mac = setup.mac
