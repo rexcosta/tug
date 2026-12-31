@@ -5,7 +5,8 @@ import Testing
 
 /// Reads this Mac, and changes nothing:
 /// LIVE_COMPUTER=1 swift test --filter LiveComputerTests
-/// It prints numbers and no names.
+/// It prints numbers and no names. Three of its tests run small commands of the shell, to try the time limit of a command. Two of them
+/// leave a `sleep` behind, which ends by itself within 30 seconds.
 @Suite(.timeLimit(.minutes(2))) struct LiveComputerTests {
     static let isOn = ProcessInfo.processInfo.environment["LIVE_COMPUTER"] != nil
 
