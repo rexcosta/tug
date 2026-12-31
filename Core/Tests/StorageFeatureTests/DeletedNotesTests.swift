@@ -37,6 +37,22 @@ import VersionedFolder
         #expect(found.notes.first?.files.keys.sorted() == [file(gone, "attachments/a.mov"), file(gone, "attachments/list.json")])
     }
 
+    /// Tug also looks into the version before, and the files of the first one have to outlast that.
+    @Test func anAttachmentThatTheVersionBeforeDoesNotHaveComesBack() async throws {
+        let storage = try await place.open(), list = try temporaryFolder().appending(path: "list.json")
+        try write("[1]", to: list)
+        storage.write(Data("new".utf8), to: file(gone))
+        _ = try await storage.versions()
+        _ = try await storage.copy(list, to: file(gone, "attachments/list.json"))
+        storage.write(Data("gone".utf8), to: file(gone))
+        let version = try #require(try await storage.versions().first).id
+        storage.remove("Notes/\(gone.uuidString)")
+        let found = try await storage.deletedNotes(in: version)
+        #expect(try await storage.bringBack(found.notes).isEmpty)
+        #expect(await storage.finish() == nil)
+        #expect(place.text("Data/" + file(gone)) == "gone" && place.text("Data/" + file(gone, "attachments/list.json")) == "[1]")
+    }
+
     @Test func onlyTheNoteComesBack() async throws {
         let storage = try await storageWithADeletedNote()
         storage.write(Data("2".utf8), to: "reminders.json")

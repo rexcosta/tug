@@ -128,6 +128,33 @@ import VersionedFolder
         #expect(try await start().folder.stepProblem == nil)
     }
 
+    /// Without it, the next start couldn't notice that Tug was stopped in the middle.
+    @Test func nothingChangesWhenTheVersionOfBeforeCanNotBeSaved() async throws {
+        do {
+            let folder = place.choosing(), storage = try #require(await folder.use())
+            storage.write(Data("1".utf8), to: "actions.json")
+            let older = try #require(try await storage.versions().first).id
+            storage.write(Data("2".utf8), to: "actions.json")
+            _ = try await storage.versions()
+            try folder.plan(.goBack(version: older))
+        }
+        // The plan can be taken away, but nothing new can be written there.
+        try chmod("+a", "everyone deny add_file", at: place.home)
+        defer { try? chmod("-N", at: place.home) }
+        let folder = place.choosing(), storage = try #require(await folder.open())
+        #expect(storage.read("actions.json") == Data("2".utf8) && folder.stepProblem != nil)
+        #expect(!contents(of: place.home).contains("next.json"))
+    }
+
+    private func chmod(_ arguments: String..., at item: URL) throws {
+        let chmod = Process()
+        chmod.executableURL = URL(filePath: "/bin/chmod")
+        chmod.arguments = arguments + [item.path]
+        try chmod.run()
+        chmod.waitUntilExit()
+        #expect(chmod.terminationStatus == 0)
+    }
+
     @Test func whileAStepRunsThePlanSaysWhatWasThereBefore() async throws {
         let older = try await run(write("1", "actions.json")), before = try await run(write("2", "actions.json"))
         let id = try #require(place.id.flatMap(UUID.init)), folder = try await VersionedFolder.open(place.file("Data"), settings: settings(id))
