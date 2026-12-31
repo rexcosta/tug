@@ -35,9 +35,9 @@ You can't tick the folder that Tug itself runs from, as when you start Tug from 
 
 ## Scan
 
-Tug scans when you open the window, when you change what it may clean, and after it deleted something. To scan again, click **Refresh**, or press ⌘R while the Cleanup window is in front.
+Tug scans when you open the window. While it is open, Tug also scans when you change what it may clean, and after it deleted something. To scan again, click **Refresh**, or press ⌘R while the Cleanup window is in front.
 
-Closing the window ends a scan. While it is closed, Tug doesn't look at your disk.
+Closing the window ends its scan. While it is closed, Tug scans only when you click **Scan** or **Scan Again** in the widget [Disk Space](dashboard.md#disk-space). When you then change what Tug may clean, that scan ends. For the same widget, Tug also reads how much of your disk is free. That is only a number from macOS, and no look at your files.
 
 ## Delete
 
