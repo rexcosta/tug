@@ -34,6 +34,15 @@ public final class NewsStore {
         var problem: NewsError?
     }
 
+    /// A source that has something unread.
+    struct Unread: Identifiable {
+        let source: NewsSource
+        let count: Int
+        let newest: NewsItem
+
+        var id: NewsSource.ID { source.id }
+    }
+
     private static let timeBetweenRefreshes: Duration = .seconds(30 * 60)
     private static let timeWithoutConnection: Duration = .seconds(60)
     /// An item can leave its feed and come back, as on the front page of Hacker News. It stays read for as long as its ID is among
@@ -81,6 +90,20 @@ public final class NewsStore {
     func unreadCount(in selection: Selection) -> Int { ids(in: selection).reduce(0) { $0 + (contents[$1]?.unread.count ?? 0) } }
 
     func isUnread(_ id: NewsItem.ID) -> Bool { contents[id.feed]?.unread.contains(id.item) == true }
+
+    /// The sources with the fewest unread items come first: a website that writes all day would hide the others.
+    var unreadBySource: [Unread] {
+        sources.compactMap { source in
+            guard let content = contents[source.id], let newest = content.items.first(where: { content.unread.contains($0.id.item) }) else { return nil }
+            return Unread(source: source, count: content.unread.count, newest: newest)
+        }
+        .sorted { ($0.count, $1.newest.date ?? .distantPast) < ($1.count, $0.newest.date ?? .distantPast) }
+    }
+
+    /// Whether all sources have answered since Tug started, and at least one of them with its items. Before that, nobody knows what is unread.
+    var knowsWhatIsUnread: Bool {
+        sources.allSatisfy { contents[$0.id] != nil } && sources.contains { contents[$0.id]?.version != nil }
+    }
 
     private func ids(in selection: Selection) -> [NewsSource.ID] {
         switch selection {
