@@ -17,11 +17,13 @@ struct EventText {
     /// "Today, 16:00 – 16:30"
     func when(_ time: EventTime) -> String {
         let days = time.days(in: calendar), isOneDay = days.lowerBound == days.upperBound
-        let day = name(of: days.lowerBound) ?? header(of: days.lowerBound), first = date(days.lowerBound), last = date(days.upperBound)
+        let day = name(of: days.lowerBound) ?? header(of: days.lowerBound), first = date(days.lowerBound)
         return switch time {
-        case .days: isOneDay ? "\(day), all day" : "\(first) – \(last), all day"
+        case .days: isOneDay ? "\(day), all day" : "\(first) – \(date(days.upperBound)), all day"
         case .moments(let start, let end) where start == end: "\(day), \(clock(start))"
-        case .moments(let start, let end): isOneDay ? "\(day), \(clock(start)) – \(clock(end))" : "\(first) \(clock(start)) – \(last) \(clock(end))"
+        case .moments(let start, let end) where isOneDay: "\(day), \(clock(start)) – \(clock(end))"
+        // 0:00 is on the day after the last one.
+        case .moments(let start, let end): "\(first) \(clock(start)) – \(date(Day(end, in: calendar))) \(clock(end))"
         }
     }
 

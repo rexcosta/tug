@@ -20,6 +20,8 @@ import TestSupport
         (moments("2027-01-14T10:00:00Z", "2027-01-14T10:00:00Z"), "Today, 10:00"),
         (moments("2027-01-14T22:00:00Z", "2027-01-15T00:00:00Z"), "Today, 22:00 – 00:00"),
         (moments("2027-01-14T22:00:00Z", "2027-01-15T02:00:00Z"), "14 January 22:00 – 15 January 02:00"),
+        // It isn't on 16 January, but that is when it ends.
+        (moments("2027-01-14T10:00:00Z", "2027-01-16T00:00:00Z"), "14 January 10:00 – 16 January 00:00"),
         (moments("2027-01-20T09:00:00Z", "2027-01-20T09:30:00Z"), "Wednesday 20 January, 09:00 – 09:30"),
         (days("2027-01-14"), "Today, all day"), (days("2027-01-15"), "Tomorrow, all day"), (days("2027-01-20"), "Wednesday 20 January, all day"),
         (days("2027-01-21", "2027-01-22"), "21 January – 22 January, all day"),
