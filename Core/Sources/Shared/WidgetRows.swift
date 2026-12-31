@@ -65,7 +65,9 @@ public struct WidgetRow<Label: View>: View {
     }
 
     public var body: some View {
-        Button(action: action) {
+        Button {
+            if !isSecondClick { action() }
+        } label: {
             WidgetRowLabel { label }.padding(.horizontal, 6).contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -73,6 +75,13 @@ public struct WidgetRow<Label: View>: View {
         .onHover { isHovered = $0 }
         // The text is in line with the title of the card, and only the background is wider.
         .padding(.horizontal, -6)
+    }
+
+    /// After the first click of a double-click, another row can be under the pointer, because the first one has left.
+    private var isSecondClick: Bool {
+        // Return and VoiceOver press a row too, and their events have no number of clicks.
+        guard let event = NSApplication.shared.currentEvent, event.type == .leftMouseUp else { return false }
+        return event.clickCount > 1
     }
 }
 

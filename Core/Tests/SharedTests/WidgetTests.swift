@@ -41,6 +41,32 @@ import TestSupport
         #expect(press("Row 2.", in: window) && !press("7 more", in: window))
     }
 
+    @MainActor @Observable final class Unread { var ids = Array(1...4) }
+
+    private struct UnreadRows: View {
+        let unread: Unread, clicks: Clicks
+
+        var body: some View {
+            WidgetRows(unread.ids.map(Item.init)) { item in
+                WidgetRow {
+                    clicks.rows.append(item.id)
+                    unread.ids.removeAll { $0 == item.id }
+                } label: { Text("Row \(item.id).").frame(height: 40 - 2 * WidgetRowLabel<Text>.padding) }
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
+        }
+    }
+
+    /// A click can take its row away, such as that of a reminder, which is read then. The second click of a double-click is on the next row.
+    @Test func aDoubleClickIsOneClick() {
+        let window = TestSupport.draw(UnreadRows(unread: Unread(), clicks: clicks), size: NSSize(width: 300, height: 160))
+        let first = NSPoint(x: 150, y: 140)
+        click(at: first, twice: true, in: window)
+        #expect(clicks.rows == [1])
+        click(at: first, in: window)
+        #expect(clicks.rows == [1, 2])
+    }
+
     /// All widgets that need a tool say it in the same words.
     @Test func aWidgetThatNeedsAToolSaysSo() {
         #expect(WidgetState.needsTool("the GitHub CLI") == .needsSetup("Configure the GitHub CLI to use this widget.", button: "Configure…"))
