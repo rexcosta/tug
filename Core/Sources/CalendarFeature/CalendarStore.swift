@@ -230,8 +230,13 @@ public final class CalendarStore {
 
     // MARK: Events that are only in Tug
 
-    /// On the chosen day.
-    func newEvent() { editing = EventDraft(on: chosenDay, now: now(), in: calendar) }
+    /// On the chosen day. An open sheet keeps what is in it.
+    func newEvent() {
+        guard editing == nil else { return }
+        // The menu can call this when the window was closed for days.
+        timeChanged()
+        editing = EventDraft(on: chosenDay, now: now(), in: calendar)
+    }
     func edit(_ event: OwnEvent) { editing = EventDraft(event, in: calendar) }
 
     /// Nil for one of the Calendar app.

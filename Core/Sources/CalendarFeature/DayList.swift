@@ -26,6 +26,7 @@ struct DayList: View {
             }
             ListNote("Until \(text.date(calendar.lastDay)). Choose a later day to see more.")
         }
+        .safeAreaPadding(.top, 6)
         // Another day starts at the top.
         .id(calendar.chosenDay)
     }

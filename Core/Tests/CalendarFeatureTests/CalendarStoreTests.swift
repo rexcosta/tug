@@ -41,6 +41,26 @@ import TestSupport
         #expect(store.chosenDay == day("2027-01-07") && store.selected?.title == "Dentist" && store.list == ["2027-01-07 Dentist"])
     }
 
+    /// From the menu, when the window was closed for days.
+    @Test func aNewEventIsOnTheChosenDay() throws {
+        let store = store()
+        setup.now = at("2027-01-17T09:10:00Z")
+        store.newEvent()
+        #expect(try #require(store.editing).event.time == moments("2027-01-17T10:00:00Z", "2027-01-17T11:00:00Z"))
+        store.editing = nil
+        store.choose(day("2027-01-20"))
+        store.newEvent()
+        #expect(try #require(store.editing).event.time == moments("2027-01-20T10:00:00Z", "2027-01-20T11:00:00Z"))
+    }
+
+    /// The menu is there too while the sheet is open.
+    @Test func anOpenSheetKeepsWhatIsInIt() {
+        let store = store(), dentist = OwnEvent(id: UUID(), title: "Dentist", notes: "", time: days("2027-01-20"))
+        store.edit(dentist)
+        store.newEvent()
+        #expect(store.editing?.id == dentist.id)
+    }
+
     @Test func monthsKeepTheDay() {
         let store = store()
         store.choose(day("2027-01-31"))
