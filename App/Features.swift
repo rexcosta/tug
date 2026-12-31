@@ -94,6 +94,24 @@ final class Features {
             NSApp.activate()
             return false
         }
+        let wasLeft = notes.isLeft
+        guard await save() else {
+            // The Notes window is still open.
+            if !wasLeft { notes.enter() }
+            return false
+        }
+        await storage.makeLastVersion()
+        // The person can type while git works, and that waits for git.
+        guard !notes.hasUnsaved, !storage.isSaving else {
+            let canQuit = await save()
+            if !canQuit, !wasLeft { notes.enter() }
+            return canQuit
+        }
+        return true
+    }
+
+    /// False when something can't be saved, and the person wants to stay.
+    private func save() async -> Bool {
         var problem: String?
         // The person can still type while the disk is busy.
         repeat {

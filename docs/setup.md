@@ -6,10 +6,15 @@ Tug reads GitHub through the [GitHub CLI](https://cli.github.com) (`gh`), with t
 
 - macOS 14 or later
 - `gh`: install it with `brew install gh`, or [another way](https://cli.github.com)
+- git 2.32 or later, only for [older versions](data-folder.md#older-versions) of your data. It comes with Xcode and its Command Line Tools: install them with `xcode-select --install`.
 - [Claude Code](https://code.claude.com/docs/en/setup), only if you use [actions](actions.md)
 - `firebase`, only if you use the [Firebase](firebase.md#what-you-need) window
 - `acli`, only if you use the [Jira](jira.md#what-you-need) window
 - Android Studio or Xcode, only if you use the [Emulators](emulators.md#what-you-need) window
+
+## The first start
+
+Tug asks where to keep your data. Click **Use This Folder** for `~/Documents/Tug`, or choose another folder. See [The data folder](data-folder.md#choose-the-folder).
 
 ## At launch
 

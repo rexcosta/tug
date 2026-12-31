@@ -267,6 +267,31 @@ private final class Shown { var times = 0 }
         #expect(store.notes.isEmpty == isLeft && store.copyFailures[note.id]?.map(\.fileName) == ["gone.mov"])
     }
 
+    /// The file that is on its way isn't there yet when Tug ends.
+    @Test func aNoteThatWaitsForAFileDoesNotListARemovedOneAfterAStart() async throws {
+        let store = NoteStore(storage: storage), note = store.add()
+        await store.addAttachments([try file("a.txt")], to: note.id)
+        let last = try #require(store.note(note.id)?.attachments.first)
+        var isGone = false
+        storage.whileCopying = { [storage] in
+            store.removeAttachment(last.id, from: note.id)
+            isGone = storage.read(NoteStore.file(of: note.id)).flatMap { try? Note.decode($0) }?.isEmpty == true
+        }
+        await store.addAttachments([try file("b.txt")], to: note.id)
+        #expect(isGone && store.note(note.id)?.attachments.map(\.fileName) == ["b.txt"])
+    }
+
+    /// The window keeps its selection when it closes, so that it shows the same note when it opens again.
+    @Test(arguments: [true, false]) func aCopyThatFailsAfterTheWindowClosedTakesTheEmptyNoteAlong(isOpenAgain: Bool) async {
+        let store = NoteStore(storage: storage), note = store.add()
+        storage.whileCopying = {
+            store.leave()
+            if isOpenAgain { store.enter() }
+        }
+        await store.addAttachments([sources.appending(path: "gone.mov")], to: note.id)
+        #expect(store.notes.isEmpty == !isOpenAgain && store.copyFailures[note.id]?.count == 1)
+    }
+
     @Test func aNoteWithOnlyAnAttachmentIsKeptWhenLeft() async throws {
         let store = NoteStore(storage: storage)
         let note = store.add()

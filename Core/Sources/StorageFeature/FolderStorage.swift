@@ -24,7 +24,12 @@ public final class FolderStorage: Storage {
         func changes(_ path: String) -> Bool { path == self.path || data == nil && path.hasPrefix(self.path + "/") }
     }
 
-    @ObservationIgnored private let folder: VersionedFolder
+    @ObservationIgnored private var folder: VersionedFolder
+    /// Opens the folder once more. Fails when another one is in its place.
+    @ObservationIgnored private let reopen: @MainActor () async throws -> VersionedFolder
+    /// Whether the folder was gone, such as with its disk. An open one doesn't work again when it is back.
+    @ObservationIgnored private var isLost = false
+    @ObservationIgnored private var search: Task<VersionedFolder, any Error>?
     @ObservationIgnored package var retryDelay: Duration = .seconds(30)
     @ObservationIgnored private var contents: Contents
     /// What the disk doesn't have yet, the oldest first.
@@ -34,9 +39,8 @@ public final class FolderStorage: Storage {
     @ObservationIgnored private var saving: Task<Void, Never>?
     @ObservationIgnored private var retry: Task<Void, Never>?
 
-    init(_ folder: VersionedFolder, _ contents: Contents) {
-        self.folder = folder
-        self.contents = contents
+    init(_ folder: VersionedFolder, _ contents: Contents, reopen: @escaping @MainActor () async throws -> VersionedFolder) {
+        (self.folder, self.contents, self.reopen) = (folder, contents, reopen)
     }
 
     // MARK: Storage
@@ -80,11 +84,12 @@ public final class FolderStorage: Storage {
         await settle()
         if let problem, isHeldUp(path) { throw StorageError(errorDescription: problem) }
         do {
+            try await findAgain()
             let size = try await folder.copy(file, to: path, largeOver: Self.large)
             contents.files.insert(path)
             contents.places[path] = try? await folder.url(of: path)
             return size
-        } catch { throw StorageError(errorDescription: error.text) }
+        } catch { throw StorageError(errorDescription: reason(error)) }
     }
 
     public func url(of path: String) -> URL { contents.places[path] ?? folder.url.appending(path: path, directoryHint: .notDirectory) }
@@ -127,21 +132,70 @@ public final class FolderStorage: Storage {
         while let saving { await saving.value }
     }
 
-    /// For when Tug quits: why something can't be saved, and nil when the disk has everything.
-    public func finish() async -> String? {
-        await settle()
-        // Once more, because the reason may be gone by now.
-        if !failed.isEmpty { save() }
-        await settle()
-        return problem
+    /// Whether the disk doesn't have everything yet, and Tug is on it.
+    public var isSaving: Bool { saving != nil }
+
+    /// For when Tug quits: why something can't be saved, and nil when the disk has everything. While git makes a version, a change waits for it,
+    /// and git can hang.
+    public func finish(within limit: Duration = .seconds(30)) async -> String? {
+        let ends = await ends(within: limit) { [self] in
+            await settle()
+            // Once more, because the reason may be gone by now.
+            if !failed.isEmpty { save() }
+            await settle()
+        }
+        return ends ? problem : problem ?? "The disk or git needs longer than usual."
+    }
+
+    /// For when Tug quits, after `finish()`: makes a version of what git doesn't have yet. When git needs longer, Tug can quit all the same: the
+    /// files are safe, and the next start makes the version.
+    public func makeLastVersion(within limit: Duration = .seconds(10)) async {
+        _ = await ends(within: limit) { [folder] in await folder.makeVersion() }
+    }
+
+    /// False when the time is up. The work goes on.
+    private func ends(within limit: Duration, _ work: @escaping @MainActor () async -> Void) async -> Bool {
+        let (ends, end) = AsyncStream.makeStream(of: Bool.self)
+        Task {
+            await work()
+            end.yield(true)
+        }
+        let clock = Task {
+            try? await Task.sleep(for: limit)
+            end.yield(false)
+        }
+        defer { clock.cancel() }
+        for await isDone in ends { return isDone }
+        return false
     }
 
     /// Nil when it worked. Otherwise the reason.
     private func perform(_ step: Step) async -> String? {
-        do throws(VersionedFolder.Problem) {
+        do {
+            try await findAgain()
             if let data = step.data { try await folder.write(data, to: step.path) } else { try await folder.remove(step.path) }
             return nil
-        } catch { return error.text }
+        } catch { return reason(error) }
+    }
+
+    private func findAgain() async throws {
+        guard isLost else { return }
+        // A copy and a change can both need it at the same time.
+        let search = search ?? Task { [folder, reopen] in
+            // The old one still holds the lock of the older versions.
+            await folder.close()
+            return try await reopen()
+        }
+        self.search = search
+        defer { self.search = nil }
+        folder = try await search.value
+        isLost = false
+    }
+
+    private func reason(_ error: any Error) -> String {
+        guard let problem = error as? VersionedFolder.Problem else { return error.localizedDescription }
+        if problem == .notFound { isLost = true }
+        return problem.text
     }
 
     private func saveLater() {
@@ -191,7 +245,10 @@ extension VersionedFolder.Problem {
         case .inUse: "Another Tug uses its folder."
         case .closed: "Its folder is closed."
         case .badPath(let path): "A file here can’t have the name “\(URL(filePath: path).lastPathComponent)”."
-        case .history: "The older versions can’t be used."
+        case .history(.inUse): "Another Tug uses the older versions."
+        case .history(.gitMissing): "git isn’t installed."
+        case .history(.gitTooOld(let version)): "git \(version) is too old for the older versions. They need 2.32 or later."
+        case .history(.failed(let text)): "The older versions can’t be used: \(text)"
         case .failed(let text): text
         }
     }

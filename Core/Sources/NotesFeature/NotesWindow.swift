@@ -23,6 +23,7 @@ public struct NotesWindow: View {
         } detail: {
             NoteDetail(reminders: reminders)
         }
+        .onAppear { notes.enter() }
         .onDisappear { notes.leave() }
         .noteNotFoundAlert(notes)
         .alert("Can’t export the notes", isPresented: Binding(get: { exporter.failure != nil }, set: { if !$0 { exporter.failure = nil } })) {
@@ -116,8 +117,8 @@ private struct NoteList: View {
         } message: {
             Text(
                 deleting.count == 1
-                    ? "It goes to the Trash with its attachments. Its reminder is deleted."
-                    : "They go to the Trash with their attachments. Their reminders are deleted."
+                    ? "It goes, with its attachments, to the older versions of your data, or to the Trash if there are none. Its reminder is deleted."
+                    : "They go, with their attachments, to the older versions of your data, or to the Trash if there are none. Their reminders are deleted."
             )
         }
     }

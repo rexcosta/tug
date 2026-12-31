@@ -1,10 +1,10 @@
 # Your data
 
-Tug has no server and no account of its own. What it keeps stays on your Mac, and what it sends goes only to GitHub, to the websites of your [news](news.md) sources, to Google when you use the [Firebase](firebase.md) window, and to Atlassian when you use the [Jira](jira.md) window.
+Tug has no server and no account of its own. What it keeps is in a folder on your Mac, and what it sends goes only to GitHub, to the websites of your [news](news.md) sources, to Google when you use the [Firebase](firebase.md) window, and to Atlassian when you use the [Jira](jira.md) window.
 
 ## What Tug keeps on your Mac
 
-Your data is in the folder `~/Library/Application Support/Tug/Data`, on your Mac only:
+Your data is in the folder `Data` of the [folder that you chose](data-folder.md), which is `~/Documents/Tug` unless you chose another one:
 
 - `Notes`: your [notes](notes.md) and their attachments. An attachment over 10 MB is in `Large Files` next to `Data`, and a small text file in the note says which one.
 - `actions.json`: your [actions](actions.md), and the folders for them
@@ -14,10 +14,13 @@ Your data is in the folder `~/Library/Application Support/Tug/Data`, on your Mac
 - `news.json` and `news-read.json`: your [news](news.md) sources, and which of their items you have read
 - `reminders.json`: your [reminders](reminders.md), and their history of the last 90 days
 
-Only one Tug at a time can use this folder. You can read the files with any app, but change them only while Tug is closed: with its next save, Tug replaces a file that you changed, and yours goes to the Trash. When Tug can't understand one of the `.json` files in this list, it starts without it, tells you, and keeps the file under another name, such as `actions (unreadable 2026-12-30 180203).json`.
+With git on your Mac, Tug keeps [older versions](data-folder.md#older-versions) of these files in `~/Library/Application Support/Tug/History`.
+
+Only one Tug at a time can use this folder. You can read the files with any app, but change them only while Tug is closed: with its next save, Tug replaces a file that you changed. Yours is in the older versions then, or in the Trash if there are none. When Tug can't understand one of the `.json` files in this list, it starts without it, tells you, and keeps the file under another name, such as `actions (unreadable 2026-12-30 180203).json`.
 
 Tug keeps these in its preferences:
 
+- which folder has your data
 - the project folders and tools that Tug may [clean](cleanup.md)
 - the device that you selected last in [Emulators](emulators.md), and that Tug made the folder for your captures
 - which sections of the sidebar are open
@@ -28,13 +31,13 @@ The screenshots and videos that you take in [Emulators](emulators.md#captures) a
 
 The data of PRs, comments and news stays in memory, and is gone when you quit Tug. So are the crashes from Firebase, the work items and comments from Jira, what a scan of [Cleanup](cleanup.md) finds, what you tick there, and the picture of a device that [Emulators](emulators.md#a-device) shows. `gh` keeps the login of GitHub, `firebase` the one of Google and `acli` the one of Jira: Tug never sees your passwords or tokens. While `firebase` runs, its log is in a temporary folder that only you can read. Tug deletes this folder right after. If you quit Tug in the middle, macOS does it later. A video that Tug records, and each picture of a simulator, is in a temporary folder too, until it is complete.
 
-Tug sends nothing to iCloud, and has no analytics. But if iCloud Drive syncs your Documents folder, your screenshots and videos go there too.
+Tug sends nothing to iCloud itself, and has no analytics. But if iCloud Drive syncs your Documents folder, everything in `~/Documents/Tug` goes there too: your notes with their attachments, your reminders, your other data with the names and email addresses in it, and your screenshots and videos. If you don't want that, [choose a folder](data-folder.md#choose-the-folder) somewhere else for your data.
 
 ## What Tug deletes
 
 Tug deletes files of other tools only in [Cleanup](cleanup.md#delete): what you ticked, after you click **Delete**, and only where you allowed it. They are gone for good, and don't go to the Trash.
 
-A [note](notes.md) that you delete goes to the Trash with its attachments, and so does an attachment that you remove. They are gone for good when you empty the Trash.
+A [note](notes.md) that you delete goes, with its attachments, to the [older versions](data-folder.md#older-versions) of your data, or to the Trash if there are none. So does an attachment that you remove. Tug never deletes older versions.
 
 Your screenshots and videos go to the Trash when you choose **Move to Trash** in [Emulators](emulators.md#captures), and only then.
 
