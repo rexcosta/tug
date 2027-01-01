@@ -2,11 +2,21 @@ import AppKit
 import SwiftUI
 
 /// Draws a view in a window that doesn't show. What the view reads and starts when it appears, it does here too.
-@MainActor public func draw(_ view: some View, size: NSSize = NSSize(width: 860, height: 560)) -> NSWindow {
-    let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+///
+/// A test needs `isSeen` when it waits for something that the view reads only while someone can see it. Else the window says after a second that
+/// nobody can, as `WindowWatcher` asks it then, and on a busy Mac a test still waits at that moment.
+@MainActor public func draw(_ view: some View, size: NSSize = NSSize(width: 860, height: 560), isSeen: Bool = false) -> NSWindow {
+    let controller = NSHostingController(rootView: view)
+    let window = isSeen ? SeenWindow(contentViewController: controller) : NSWindow(contentViewController: controller)
     window.setContentSize(size)
     window.layoutIfNeeded()
     return window
+}
+
+/// A window that says that someone can see it, though it never shows.
+public final class SeenWindow: NSWindow {
+    public var isSeen = true
+    public override var occlusionState: NSWindow.OcclusionState { isSeen ? .visible : [] }
 }
 
 /// How the window looks, to compare with another picture of it.

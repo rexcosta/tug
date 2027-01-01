@@ -11,7 +11,7 @@ private final class NoNotes: NoteTaking { func makeNote(text: String, files: [UR
     private let setup = EmulatorSetup()
 
     private func draw(_ store: EmulatorStore) -> NSWindow {
-        TestSupport.draw(EmulatorsWindow(emulators: store, notes: NoNotes()), size: NSSize(width: 1040, height: 720))
+        TestSupport.draw(EmulatorsWindow(emulators: store, notes: NoNotes()), size: NSSize(width: 1040, height: 720), isSeen: true)
     }
 
     /// A store that a view misses shows only when it is drawn, and then it ends Tug.
@@ -50,6 +50,17 @@ private final class NoNotes: NoteTaking { func makeNote(text: String, files: [UR
         (setup.android.isInstalled, setup.apple.isInstalled) = (false, false)
         let store = setup.makeStore()
         #expect(store.needsSetup && draw(store).subtitle == "")
+        store.closed()
+    }
+
+    /// The window of a test says that someone can see it, until the test says something else.
+    @Test func itTellsTheStoreWhetherSomeoneCanSeeIt() throws {
+        let store = setup.makeStore(), window = try #require(draw(store) as? SeenWindow)
+        for isSeen in [true, false, true] {
+            window.isSeen = isSeen
+            NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: window)
+            #expect(store.isVisible == isSeen)
+        }
         store.closed()
     }
 

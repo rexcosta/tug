@@ -16,12 +16,6 @@ private struct FakeButtons: ToolbarContent {
     }
 }
 
-/// A window says that someone can see it, though it never shows.
-private final class SeenWindow: NSWindow {
-    var isSeen = true
-    override var occlusionState: NSWindow.OcclusionState { isSeen ? .visible : [] }
-}
-
 @MainActor @Suite(.timeLimit(.minutes(1))) struct DashboardWindowTests {
     private final class Opened { var windows: [String] = [] }
     private let opened = Opened(), toolbar = Toolbar(), feature = FakeFeature()

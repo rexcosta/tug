@@ -20,12 +20,9 @@ private func look(_ number: Int) -> Reading {
     ])
 }
 
-/// The window of a test is never on the screen. About a second after it is drawn, the window says so, and Tug rightly stops reading. So
-/// what a test needs the store to read is there before the window is drawn, or is read right after, and the slow looks at the texts
-/// come last.
 @MainActor @Suite struct ComputerWindowTests {
     private func draw(_ store: ComputerStore) -> NSWindow {
-        TestSupport.draw(ComputerWindow(computer: store), size: NSSize(width: 1040, height: 720))
+        TestSupport.draw(ComputerWindow(computer: store), size: NSSize(width: 1040, height: 720), isSeen: true)
     }
 
     /// Whether the window shows this text, once SwiftUI has drawn again. Numbers are left out of these texts: this Mac may write them with
@@ -96,7 +93,7 @@ private func look(_ number: Int) -> Reading {
         let store = await setup.openStore(readings: 2)
         let window = draw(store)
         window.layoutIfNeeded()
-        // The window opens on This Mac, so System is selected after it is drawn, and `ps` answers while the window still counts as seen.
+        // The window opens on This Mac, so System is selected after it is drawn.
         store.selection = .row(.system)
         await until { store.systemParts != nil }
         window.layoutIfNeeded()
@@ -163,6 +160,17 @@ private func look(_ number: Int) -> Reading {
         #expect(store.numbers == nil && window.subtitle == "")
         for text in ["–", "This Mac"] { #expect(await shows(text, in: window), "\(text)") }
         await gate.open()
+        store.closed()
+    }
+
+    /// The window of a test says that someone can see it, until the test says something else.
+    @Test func itTellsTheStoreWhetherSomeoneCanSeeIt() throws {
+        let store = ComputerSetup([look(0)]).makeStore(), window = try #require(draw(store) as? SeenWindow)
+        for isSeen in [true, false, true] {
+            window.isSeen = isSeen
+            NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: window)
+            #expect(store.isVisible == isSeen)
+        }
         store.closed()
     }
 
