@@ -269,15 +269,15 @@ public final class FirebaseStore {
 
     private func readProjects() async {
         if setupProblem == nil, let projectList, !isOld(projectList.readAt, projectList.round) { return }
-        let (readAt, round) = (now(), round)
+        let (readAt, round, hadProblem) = (now(), round, setupProblem != nil)
         projectsProblem = nil
         let result = await attempt { [projectsClient] () async throws(Firebase.Error) in try await projectsClient.list() }
         guard !Task.isCancelled else { return }
 
         switch result {
         case .success(let projects):
-            // It may be another account now, which doesn't see the same.
-            if setupProblem != nil { forgetEverything() }
+            // It may be another account now, which doesn't see the same. A problem that came up meanwhile is newer than this answer, and stays.
+            if hadProblem { forgetEverything() }
             projectList = List(items: projects.sorted(by: \.title, \.id), readAt: readAt, round: round)
             if !projects.contains(where: { $0.id == selectedProjectID }) { selectedProjectID = nil }
         case .failure(let error):
