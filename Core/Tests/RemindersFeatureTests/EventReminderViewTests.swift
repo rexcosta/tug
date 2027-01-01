@@ -56,6 +56,29 @@ private let weekBefore = ReminderRule(1, .weeks, .before), monthAfter = Reminder
         #expect(store.all.isEmpty)
     }
 
+    /// VoiceOver goes from button to button. An event can have several reminders, and the history can have several of anything.
+    @Test func eachButtonSaysWhichReminderItIsFor() async throws {
+        await store.add([minutesBefore, monthAfter], to: .event())
+        await store.set(.pr(1), at: at("2027-01-14T15:00:00Z"))
+        clock.now = at("2027-01-14T15:51:00Z")
+        await store.sync()
+        await store.snooze(try #require(store.history.first).id)
+        await store.set(.pr(1), .in3Hours)
+
+        let offRule = reminderTime(at("2027-01-14T16:51:00Z")), upcoming = ["Dentist, \(offRule)", "app-ios #1", "Dentist, 1 month after 14 January"]
+        let window = panel()
+        #expect(menuNames(in: window) == upcoming.map { "Change the reminder for \($0)" })
+        #expect(spoken(in: window).filter { $0.hasPrefix("Delete") } == upcoming.map { "Delete the reminder for \($0)" })
+        #expect(press("Delete the reminder for Dentist, 1 month after", in: window))
+        await until { store.upcoming.count == 2 }
+        #expect(store.upcoming.map(\.dueAt) == [at("2027-01-14T16:51:00Z"), at("2027-01-14T18:51:00Z")])
+
+        clock.now = at("2027-01-14T19:00:00Z")
+        await store.sync()
+        let times = ["18:51", "16:51", "15:00"].map { reminderTime(at("2027-01-14T\($0):00Z")) }
+        #expect(menuNames(in: panel(.history)) == zip(["app-ios #1", "Dentist", "app-ios #1"], times).map { "Remind again about \($0), \($1)" })
+    }
+
     // MARK: The times
 
     /// As in the menu of Change.

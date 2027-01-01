@@ -128,15 +128,20 @@ extension NSMenu {
     described { first(in: window) { $0.accessibilityRole?() == role } != nil }
 }
 
-/// How many menus VoiceOver finds there. Until the window is on the screen, they don't say their names.
-@MainActor public func menuCount(in window: NSWindow) -> Int {
+/// What VoiceOver says for each menu there. SwiftUI gives it as a title with attributes, which the method for titles can't return.
+@MainActor public func menuNames(in window: NSWindow) -> [String] {
     described {
-        func count(in element: AnyObject) -> Int {
-            (element.accessibilityChildren?() ?? []).reduce(element.accessibilityRole?() == .menuButton ? 1 : 0) { $0 + count(in: $1 as AnyObject) }
+        func names(in element: AnyObject) -> [String] {
+            let title = element.accessibilityRole?() == .menuButton ? element.perform(NSSelectorFromString("accessibilityTitle")) : nil
+            let own = title.map { [($0.takeUnretainedValue() as? NSAttributedString)?.string ?? ""] } ?? []
+            return own + (element.accessibilityChildren?() ?? []).flatMap { names(in: $0 as AnyObject) }
         }
-        return count(in: window)
+        return names(in: window)
     }
 }
+
+/// How many menus VoiceOver finds there.
+@MainActor public func menuCount(in window: NSWindow) -> Int { menuNames(in: window).count }
 
 /// SwiftUI describes its views only while something such as VoiceOver wants that, and only this old method can say so.
 @MainActor private func described<Value>(_ look: () -> Value) -> Value {
