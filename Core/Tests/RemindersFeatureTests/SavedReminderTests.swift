@@ -126,6 +126,48 @@ import TestSupport
         #expect(makeStore(storage).upcoming == [lunch, dentist])
     }
 
+    /// A newer Tug can remind you of something else, or at other times, and people can change the file.
+    nonisolated private static let unreadable = [
+        #"{"dueAt":"2026-10-24T13:00:00Z","isRead":false,"subject":{"owner":"","pipeline":{"id":4711,"name":"Nightly"},"repo":"","title":"Nightly"}}"#,
+        #"{"dueAt":"2026-10-24T13:00:00Z","isRead":false,"subject":{"event":{"end":"2026-10-25T10:00:00Z","shared":"A7","start":"2026-10-25T09:00:00Z"},"owner":"","repo":"","title":"Stand-up"}}"#,
+        #"{"dueAt":"2026-10-24T13:00:00Z","isRead":false,"rule":{"amount":1,"side":"before","unit":"years"},"subject":{"owner":"your-org","repo":"app-ios"}}"#,
+        #"{"dueAt":"tomorrow","isRead":false,"subject":{"owner":"your-org","repo":"app-ios"}}"#,
+        #""app-ios #12""#, "null",
+    ]
+    private func file(_ reminders: [String]) -> MemoryStorage {
+        MemoryStorage(["reminders.json": Data(#"{"reminders":[\#(reminders.joined(separator: ","))]}"#.utf8)])
+    }
+    private func pr(_ number: Int, _ dueAt: String) -> String {
+        #"{"dueAt":"\#(dueAt)","isRead":false,"subject":{"number":\#(number),"owner":"your-org","repo":"app-ios","title":"PR \#(number)"}}"#
+    }
+    /// The entries of the file, whatever their order and their spaces.
+    private func entries(of storage: MemoryStorage) throws -> Set<String> {
+        let file = try JSONSerialization.jsonObject(with: try #require(storage.files["reminders.json"])) as? [String: [Any]]
+        return Set(try #require(file?["reminders"]).map {
+            String(decoding: try JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys, .withoutEscapingSlashes, .fragmentsAllowed]), as: UTF8.self)
+        })
+    }
+
+    @Test(arguments: unreadable) func oneThatCanNotBeReadHidesNoOther(_ unreadable: String) {
+        let storage = file([pr(1, "2026-10-23T13:00:00Z"), unreadable, pr(2, "2026-10-23T14:00:00Z")]), store = makeStore(storage)
+        #expect(store.upcoming.map(\.subject.number) == [1, 2] && store.unreadableCount == 1 && storage.setAside.isEmpty)
+    }
+
+    /// So a newer Tug has all of them again.
+    @Test func whatCanNotBeReadStaysInTheFile() async throws {
+        let one = pr(1, "2026-10-23T13:00:00Z"), storage = file([one] + Self.unreadable), store = makeStore(storage)
+        await store.set(.repository, at: at("2026-10-23T15:00:00Z"))
+        await store.remove(try #require(store.upcoming.last).id)
+        #expect(try entries(of: storage) == Set([one] + Self.unreadable))
+        #expect(makeStore(storage).unreadableCount == Self.unreadable.count)
+    }
+
+    /// People can change the file, and an older Tug puts what it can't read at the end.
+    @Test func theOrderInTheFileDoesNotMatter() {
+        let store = makeStore(file([pr(4, "2026-10-23T15:00:00Z"), pr(2, "2026-10-23T11:00:00Z"), pr(3, "2026-10-23T14:00:00Z"), pr(1, "2026-10-23T10:00:00Z")]))
+        #expect(store.upcoming.map(\.subject.number) == [3, 4] && store.history.map(\.subject.number) == [2, 1])
+    }
+
     @Test func aFileThatCanNotBeUnderstoodIsSetAside() {
         let storage = MemoryStorage(["reminders.json": Data("{ not json".utf8)])
         #expect(makeStore(storage).upcoming.isEmpty && storage.setAside == ["reminders.json"])

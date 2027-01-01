@@ -18,7 +18,7 @@ Your data is in the folder `Data` of the [folder that you chose](data-folder.md)
 
 With git on your Mac, Tug keeps [older versions](data-folder.md#older-versions) of these files in `~/Library/Application Support/Tug/History`.
 
-Only one Tug at a time can use this folder. You can read the files with any app, but change them only while Tug is closed: with its next save, Tug replaces a file that you changed. Yours is in the older versions then, or in the Trash if there are none. When Tug can't understand one of the `.json` files in this list, it starts without it, tells you, and keeps the file under another name, such as `actions (unreadable 2026-12-30 180203).json`.
+Only one Tug at a time can use this folder. You can read the files with any app, but change them only while Tug is closed: with its next save, Tug replaces a file that you changed. Yours is in the older versions then, or in the Trash if there are none. When Tug can't understand one of the `.json` files in this list, it starts without it, tells you, and keeps the file under another name, such as `actions (unreadable 2026-12-30 180203).json`. Of `reminders.json`, it reads each reminder by itself: one that it can't read [stays in the file](reminders.md#the-reminders-panel), and the others show as usual.
 
 Tug keeps these in its preferences:
 

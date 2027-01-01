@@ -84,6 +84,36 @@ import TestSupport
         }
     }
 
+    /// And only where the history is.
+    @Test func theHistoryCanBeClearedWhenThereIsOne() async {
+        func clear(in tab: RemindersPanel.Tab) -> Bool {
+            press("Clear History", in: draw(RemindersPanel(reminders: store, tab: tab, noteTitle: { _ in nil }, show: { _ in }, close: {})))
+        }
+        await store.set(.pr(1), .in1Hour)
+        #expect(!clear(in: .upcoming) && !clear(in: .history))
+        await goOff()
+        await store.set(.pr(2), .in1Hour)
+        #expect(!clear(in: .upcoming) && clear(in: .history))
+        await until { store.history.isEmpty }
+        #expect(store.history.isEmpty && store.upcoming.map(\.subject.number) == [2])
+    }
+
+    /// The person would miss one otherwise, and not know it.
+    @Test(arguments: [RemindersPanel.Tab.upcoming, .history], [(0, nil), (1, "1 reminder can’t be read"), (2, "2 reminders can’t be read")])
+    func thePanelSaysWhatTugCanNotRead(tab: RemindersPanel.Tab, unreadable: (count: Int, text: String?)) async {
+        let file = #"{"reminders":[\#(Array(repeating: "{}", count: unreadable.count).joined(separator: ","))]}"#
+        let store = ReminderStore(scheduler: scheduler, storage: MemoryStorage(["reminders.json": Data(file.utf8)]), now: { [clock] in clock.now })
+        func said() -> String? {
+            let window = draw(RemindersPanel(reminders: store, tab: tab, noteTitle: { _ in nil }, show: { _ in }, close: {}))
+            return spoken(in: window).first { $0.hasSuffix("can’t be read") }
+        }
+        #expect(said() == unreadable.text)
+        await store.set(.pr(1), .in1Hour)
+        clock.now += 2 * 3600
+        await store.sync()
+        #expect(said() == unreadable.text)
+    }
+
     @Test func theButtonNeedsOnlyWhatItIsGiven() async {
         await store.set(.pr(1), .in1Hour)
         await goOff()

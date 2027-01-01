@@ -59,6 +59,15 @@ public struct ReminderSubject: Codable, Hashable, Identifiable, Sendable {
         return number == nil ? .repository : .pullRequest
     }
 
+    /// Whether this Tug knows what it is about. A newer one can have more kinds, and they would look like a repository without a name.
+    fileprivate var isKnown: Bool {
+        switch kind {
+        case .repository, .pullRequest: !repo.isEmpty
+        case .event(let event): event.own != nil || event.mac != nil
+        case .note, .news, .jira: true
+        }
+    }
+
     public var id: String {
         switch kind {
         case .repository, .pullRequest: number.map { "\(owner)/\(repo)#\($0)" } ?? "\(owner)/\(repo)"
@@ -153,6 +162,9 @@ public struct Reminder: Codable, Hashable, Identifiable, Sendable {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         subject = try container.decode(ReminderSubject.self, forKey: .subject)
+        guard subject.isKnown else {
+            throw DecodingError.dataCorruptedError(forKey: .subject, in: container, debugDescription: "This Tug doesn't know what it is about.")
+        }
         dueAt = try container.decode(Date.self, forKey: .dueAt)
         isRead = try container.decodeIfPresent(Bool.self, forKey: .isRead) ?? false
         rule = try container.decodeIfPresent(ReminderRule.self, forKey: .rule)
