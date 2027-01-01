@@ -33,9 +33,9 @@ public final class CalendarStore {
     }
 
     /// What `events.json` holds.
-    private struct EventFile: Codable { var events: [OwnEvent] }
+    private struct EventFile: Codable { var events: SavedList<OwnEvent> }
 
-    private static let eventPath = "events.json"
+    static let eventPath = "events.json"
     private static let choicePath = "calendar.json"
     /// How many days the list covers.
     static let length = 60
@@ -61,7 +61,13 @@ public final class CalendarStore {
     /// Goes up when the Calendar app should be read again.
     private var round = 0
     /// In the order in which the person made them.
-    private var ownEvents: [OwnEvent]
+    private var ownEvents: [OwnEvent] {
+        get { savedEvents.readable }
+        set { savedEvents.readable = newValue }
+    }
+    /// How many of the saved ones this Tug can't read. They don't show, and stay in the file for a newer Tug.
+    var unreadableCount: Int { savedEvents.unreadableCount }
+    private var savedEvents: SavedList<OwnEvent>
     private var choices: CalendarChoices {
         didSet { if choices != oldValue { storage.save(choices, to: Self.choicePath) } }
     }
@@ -88,7 +94,7 @@ public final class CalendarStore {
         today = Day(now(), in: calendar)
         chosenDay = Day(now(), in: calendar)
         access = mac.access
-        ownEvents = storage.load(EventFile.self, from: Self.eventPath)?.events ?? []
+        savedEvents = storage.load(EventFile.self, from: Self.eventPath)?.events ?? SavedList()
         choices = storage.load(CalendarChoices.self, from: Self.choicePath) ?? CalendarChoices()
     }
 
@@ -438,5 +444,5 @@ public final class CalendarStore {
         if case .event(.own(id), _) = selection { selection = nil }
     }
 
-    private func saveEvents() { storage.save(EventFile(events: ownEvents), to: Self.eventPath) }
+    private func saveEvents() { storage.save(EventFile(events: savedEvents), to: Self.eventPath) }
 }
