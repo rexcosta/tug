@@ -28,6 +28,8 @@ Select an action to change it on the right:
 
 Tug saves each change as you type.
 
+If Tug [can't read](your-data.md#what-tug-cant-read) one of your actions, the window says so below the list.
+
 ## Starter actions
 
 The first time, Tug gives you three actions to start from. Change them or delete them: they don't come back.

@@ -135,17 +135,12 @@ import TestSupport
         #""app-ios #12""#, "null",
     ]
     private func file(_ reminders: [String]) -> MemoryStorage {
-        MemoryStorage(["reminders.json": Data(#"{"reminders":[\#(reminders.joined(separator: ","))]}"#.utf8)])
+        let storage = MemoryStorage()
+        storage.write(reminders, as: "reminders", to: "reminders.json")
+        return storage
     }
     private func pr(_ number: Int, _ dueAt: String) -> String {
         #"{"dueAt":"\#(dueAt)","isRead":false,"subject":{"number":\#(number),"owner":"your-org","repo":"app-ios","title":"PR \#(number)"}}"#
-    }
-    /// The entries of the file, whatever their order and their spaces.
-    private func entries(of storage: MemoryStorage) throws -> Set<String> {
-        let file = try JSONSerialization.jsonObject(with: try #require(storage.files["reminders.json"])) as? [String: [Any]]
-        return Set(try #require(file?["reminders"]).map {
-            String(decoding: try JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys, .withoutEscapingSlashes, .fragmentsAllowed]), as: UTF8.self)
-        })
     }
 
     @Test(arguments: unreadable) func oneThatCanNotBeReadHidesNoOther(_ unreadable: String) {
@@ -158,7 +153,7 @@ import TestSupport
         let one = pr(1, "2026-10-23T13:00:00Z"), storage = file([one] + Self.unreadable), store = makeStore(storage)
         await store.set(.repository, at: at("2026-10-23T15:00:00Z"))
         await store.remove(try #require(store.upcoming.last).id)
-        #expect(try entries(of: storage) == Set([one] + Self.unreadable))
+        #expect(storage.entries(of: "reminders", in: "reminders.json") == [one] + Self.unreadable)
         #expect(makeStore(storage).unreadableCount == Self.unreadable.count)
     }
 

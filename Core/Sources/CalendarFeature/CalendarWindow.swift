@@ -27,9 +27,15 @@ public struct CalendarWindow: View {
             VStack(spacing: 0) {
                 MonthView(reminders: reminders)
                 Divider()
-                // Before the list, which can be of any height. With a fixed one, the text would make the window higher than the screen.
+                // Before the list, which can be of any height. With a fixed one, a text would make the window higher than the screen.
                 if let line = AccessLine(calendar.access) { AccessView(line: line).layoutPriority(1) }
                 DayList(others: others)
+                if calendar.unreadableCount > 0 {
+                    Divider()
+                    UnreadableLine(calendar.unreadableCount, "event", in: CalendarStore.eventPath)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(10)
+                }
             }
             .navigationSplitViewColumnWidth(min: 300, ideal: 340, max: 520)
         } detail: {

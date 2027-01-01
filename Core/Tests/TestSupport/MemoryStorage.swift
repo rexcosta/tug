@@ -61,3 +61,19 @@ extension Storage {
     /// Most tests don't care where a file goes.
     public func copy(_ file: URL, to path: String) async throws -> Int64 { try await copy(file, to: path, as: .bySize(over: 10_000_000)) }
 }
+
+extension MemoryStorage {
+    /// Writes a file with a list, as a newer Tug or a person can. Each entry is JSON.
+    public func write(_ entries: [String], as list: String, to path: String) {
+        write(Data(#"{"\#(list)":[\#(entries.joined(separator: ","))]}"#.utf8), to: path)
+    }
+
+    /// The entries of a list in a file, each without spaces, and with its keys from A to Z.
+    public func entries(of list: String, in path: String) -> [String] {
+        let file = files[path].flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+        return (file?[list] as? [Any] ?? []).compactMap { entry in
+            let json = try? JSONSerialization.data(withJSONObject: entry, options: [.sortedKeys, .withoutEscapingSlashes, .fragmentsAllowed])
+            return json.map { String(decoding: $0, as: UTF8.self) }
+        }
+    }
+}

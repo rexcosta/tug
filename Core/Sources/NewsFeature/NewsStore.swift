@@ -12,7 +12,7 @@ public final class NewsStore {
     enum Added: Equatable, Sendable { case source, choices([FoundFeed]), failed(String) }
 
     /// What `news.json` holds.
-    private struct SourcesFile: Codable { var sources: [NewsSource] }
+    private struct SourcesFile: Codable { var sources: SavedList<NewsSource> }
 
     /// What `news-read.json` holds. It changes much more often.
     private struct ReadFile: Codable {
@@ -20,7 +20,7 @@ public final class NewsStore {
         var read: [String: [String]]
     }
 
-    private static let sourcesPath = "news.json"
+    static let sourcesPath = "news.json"
     private static let readPath = "news-read.json"
 
     /// What Tug knows of a source since it started.
@@ -50,7 +50,13 @@ public final class NewsStore {
     private static let mostIDsThatLeft = 500
 
     /// From A to Z.
-    private(set) var sources: [NewsSource]
+    private(set) var sources: [NewsSource] {
+        get { savedSources.readable }
+        set { savedSources.readable = newValue }
+    }
+    /// How many of the saved ones this Tug can't read. They don't show, and stay in the file for a newer Tug.
+    var unreadableCount: Int { savedSources.unreadableCount }
+    private var savedSources: SavedList<NewsSource>
     var selection = Selection.all
     /// Whether the sheet that adds a source is open. The menu bar opens it too.
     var isAdding = false
@@ -68,8 +74,10 @@ public final class NewsStore {
     init(client: NewsClient, storage: any Storage) {
         self.client = client
         self.storage = storage
-        sources = storage.load(SourcesFile.self, from: Self.sourcesPath)?.sources ?? []
+        savedSources = storage.load(SourcesFile.self, from: Self.sourcesPath)?.sources ?? SavedList()
         read = storage.load(ReadFile.self, from: Self.readPath)?.read ?? [:]
+        // People can change the file, and an older Tug puts those that it can't read at the end.
+        sources = Self.inOrder(sources)
     }
 
     // MARK: What shows
@@ -187,11 +195,15 @@ public final class NewsStore {
     }
 
     private func saveSources() {
-        sources.sort { a, b in
+        sources = Self.inOrder(sources)
+        storage.save(SourcesFile(sources: savedSources), to: Self.sourcesPath)
+    }
+
+    private static func inOrder(_ sources: [NewsSource]) -> [NewsSource] {
+        sources.sorted { a, b in
             let order = a.name.localizedStandardCompare(b.name)
             return order == .orderedSame ? a.feed.absoluteString < b.feed.absoluteString : order == .orderedAscending
         }
-        storage.save(SourcesFile(sources: sources), to: Self.sourcesPath)
     }
 
     // MARK: Refresh

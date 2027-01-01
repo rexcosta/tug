@@ -52,6 +52,7 @@ private struct Host: View {
     @Test(arguments: [CalendarAccess.notAsked, .refused, .restricted, .full]) func itFitsInASmallWindow(access: CalendarAccess) async {
         setup.mac.access = access
         setup.mac.events = [standup]
+        setup.storage.write(["{}"], as: "events", to: "events.json")
         // Six weeks, the most that a month has.
         let store = setup.makeStore(), size = NSSize(width: 720, height: 440)
         store.choose(day("2027-05-14"))
@@ -59,6 +60,14 @@ private struct Host: View {
         await until { !store.isWaiting }
         window.layoutIfNeeded()
         #expect(window.contentRect(forFrameRect: window.frame).size == size)
+    }
+
+    /// The person would miss one otherwise, and not know it.
+    @Test func itSaysHowManyEventsTugCanNotRead() {
+        func said() -> String? { spoken(in: draw(setup.makeStore())).first { $0.hasSuffix("can’t be read") } }
+        #expect(said() == nil)
+        setup.storage.write(["{}"], as: "events", to: "events.json")
+        #expect(said() == "1 event in events.json can’t be read")
     }
 
     /// Nobody knows yet whether the day is free.

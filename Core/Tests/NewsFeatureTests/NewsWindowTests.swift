@@ -24,7 +24,7 @@ private final class FakeApp: Reminding, NoteTaking, ActionRunning {
 @MainActor @Suite struct NewsWindowTests {
     private let web = FakeWeb(), app = FakeApp()
 
-    private func makeStore() -> NewsStore { NewsStore(client: NewsClient(web: web), storage: MemoryStorage()) }
+    private func makeStore(_ storage: MemoryStorage = MemoryStorage()) -> NewsStore { NewsStore(client: NewsClient(web: web), storage: storage) }
     private func draw(_ news: NewsStore) -> NSWindow {
         TestSupport.draw(NewsWindow(news: news, reminders: app, notes: app, actions: app))
     }
@@ -44,6 +44,15 @@ private final class FakeApp: Reminding, NoteTaking, ActionRunning {
         // Pressing + would open the sheet, maybe on the screen of whoever runs the tests.
         _ = draw(makeStore())
         #expect(app.marks.isEmpty)
+    }
+
+    /// The person would miss one otherwise, and not know it.
+    @Test func itSaysHowManySourcesTugCanNotRead() {
+        let storage = MemoryStorage()
+        func said() -> String? { spoken(in: draw(makeStore(storage))).first { $0.hasSuffix("can’t be read") } }
+        #expect(said() == nil)
+        storage.write(["{}"], as: "sources", to: "news.json")
+        #expect(said() == "1 source in news.json can’t be read")
     }
 
     @Test func aNoteStartsWithTheTitleAndTheLink() {

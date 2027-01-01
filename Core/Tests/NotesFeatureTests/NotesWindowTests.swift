@@ -31,6 +31,18 @@ final class NoReminders: Reminding {
         withExtendedLifetime(window) {}
     }
 
+    /// The person would miss one otherwise, and not know it.
+    @Test func itSaysHowManyNotesTugCanNotRead() {
+        let storage = MemoryStorage()
+        func said() -> String? {
+            let window = draw(NotesWindow(notes: NoteStore(storage: storage), exporter: NoteExporter(), reminders: NoReminders()))
+            return spoken(in: window).first { $0.hasSuffix("can’t be read") }
+        }
+        #expect(said() == nil)
+        storage.write(Data("{}".utf8), to: "Notes/\(UUID().uuidString)/note.json")
+        #expect(said() == "1 note can’t be read")
+    }
+
     /// macOS saves the size and the place of a window under its ID.
     @Test func itsIDStays() { #expect(NotesWindow.id == "notes") }
 }

@@ -1,14 +1,15 @@
 import Foundation
 
 /// A list in a file, with its items read one by one. What this Tug can't read stays in the file as it is, because a newer Tug can have written it.
-struct SavedList<Item: Codable>: Codable {
-    var readable: [Item] = []
+public struct SavedList<Item: Codable>: Codable {
+    public var readable: [Item]
     private var unreadable: [JSON] = []
-    var unreadableCount: Int { unreadable.count }
+    public var unreadableCount: Int { unreadable.count }
 
-    init() {}
+    public init(_ readable: [Item] = []) { self.readable = readable }
 
-    init(from decoder: any Decoder) throws {
+    public init(from decoder: any Decoder) throws {
+        self.init()
         for entry in try [Entry](from: decoder) {
             switch entry {
             case .readable(let item): readable.append(item)
@@ -17,7 +18,7 @@ struct SavedList<Item: Codable>: Codable {
         }
     }
 
-    func encode(to encoder: any Encoder) throws {
+    public func encode(to encoder: any Encoder) throws {
         try (readable.map(Entry.readable) + unreadable.map(Entry.unreadable)).encode(to: encoder)
     }
 

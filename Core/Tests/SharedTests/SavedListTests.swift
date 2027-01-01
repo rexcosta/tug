@@ -2,7 +2,6 @@ import Foundation
 import Shared
 import Testing
 import TestSupport
-@testable import RemindersFeature
 
 /// A file with a list, such as `reminders.json`.
 @MainActor @Suite struct SavedListTests {

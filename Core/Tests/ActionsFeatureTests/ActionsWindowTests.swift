@@ -29,6 +29,18 @@ import TestSupport
         #expect(press("Check Again", in: window) && !press("Close", in: window))
     }
 
+    /// The person would miss one otherwise, and not know it.
+    @Test func itSaysHowManyActionsTugCanNotRead() async {
+        let storage = MemoryStorage(), claude = makeClaude(isInstalled: true)
+        await claude.check()
+        func said() -> String? {
+            spoken(in: draw(ActionsWindow(actions: ActionStore(storage: storage), claude: claude))).first { $0.hasSuffix("can’t be read") }
+        }
+        #expect(said() == nil)
+        storage.write(["{}"], as: "actions", to: "actions.json")
+        #expect(said() == "1 action can’t be read")
+    }
+
     /// macOS saves the size and the place of a window under its ID.
     @Test func itsIDStays() { #expect(ActionsWindow.id == "actions") }
 }

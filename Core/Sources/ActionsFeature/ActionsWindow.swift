@@ -71,27 +71,30 @@ private struct ActionList: View {
             .onMove { actions.move(from: $0, to: $1) }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            HStack(spacing: 4) {
-                Menu {
-                    ForEach(Action.Kind.allCases, id: \.self) { kind in
-                        Button("\(kind.title) Action") { actions.add(kind) }
+            VStack(alignment: .leading, spacing: 6) {
+                UnreadableLine(actions.unreadableCount, "action")
+                HStack(spacing: 4) {
+                    Menu {
+                        ForEach(Action.Kind.allCases, id: \.self) { kind in
+                            Button("\(kind.title) Action") { actions.add(kind) }
+                        }
+                    } label: {
+                        Image(systemName: "plus")
                     }
-                } label: {
-                    Image(systemName: "plus")
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help("New action")
+                    .accessibilityLabel("New Action")
+                    Button { deleting = selected } label: {
+                        Image(systemName: "minus")
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(selected == nil)
+                    .help("Delete the selected action")
+                    .accessibilityLabel("Delete Action")
+                    Spacer()
                 }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .help("New action")
-                .accessibilityLabel("New Action")
-                Button { deleting = selected } label: {
-                    Image(systemName: "minus")
-                }
-                .buttonStyle(.borderless)
-                .disabled(selected == nil)
-                .help("Delete the selected action")
-                .accessibilityLabel("Delete Action")
-                Spacer()
             }
             .padding(8)
         }

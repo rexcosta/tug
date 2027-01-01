@@ -17,7 +17,7 @@ import TestSupport
     }
 
     @Test func theStarterActionsAreSavedAtOnce() {
-        #expect(ActionStore(storage: storage).actions == ActionsFile.load(from: storage).actions)
+        #expect(ActionStore(storage: storage).actions == ActionsFile.load(from: storage).actions?.readable)
     }
 
     @Test func theStarterActionsComeOnlyOnce() {

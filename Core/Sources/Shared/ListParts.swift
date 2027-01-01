@@ -42,3 +42,27 @@ public struct ListNote: View {
         .selectionDisabled()
     }
 }
+
+/// Says how many entries of a file Tug can't read. Nothing shows when it can read all.
+public struct UnreadableLine: View {
+    let count: Int
+    let name: String
+    let file: String?
+
+    /// `name`: what one of them is, such as "reminder". `file`: where the name alone could also mean something else.
+    public init(_ count: Int, _ name: String, in file: String? = nil) {
+        self.count = count
+        self.name = name
+        self.file = file
+    }
+
+    public var body: some View {
+        if count > 0 {
+            let names = count == 1 ? name : "\(name)s", place = file.map { " in \($0)" } ?? ""
+            Label("\(count) \(names)\(place) can’t be read", systemImage: "exclamationmark.triangle")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .help("Tug leaves \(count == 1 ? "it" : "them") unchanged in its folder.")
+        }
+    }
+}
