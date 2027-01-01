@@ -222,6 +222,7 @@ public final class CalendarStore {
         reading.calendars.sort { $0.comesBefore($1) }
         reading.events.removeAll { !known.insert($0.eventID).inserted }
         found = Found(days: days, reading: reading, events: reading.events.map(CalendarEvent.init))
+        choices.follow(reading.calendars)
         findSought()
         keepSelection(among: reading.events)
         seen = selected
@@ -382,7 +383,7 @@ public final class CalendarStore {
     /// Whether an event that is there doesn't show.
     var hidesSomething: Bool { hidesOwn || calendars.contains(where: isHidden) }
 
-    func isHidden(_ calendar: MacCalendarInfo) -> Bool { choices.hides(calendar, among: calendars) }
+    func isHidden(_ calendar: MacCalendarInfo) -> Bool { choices.hides(calendar) }
     func hide(_ isHidden: Bool, _ calendar: MacCalendarInfo) { choices.hide(isHidden, calendar, among: calendars) }
 
     // MARK: Events that are only in Tug
