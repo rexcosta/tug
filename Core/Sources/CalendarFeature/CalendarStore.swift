@@ -215,13 +215,16 @@ public final class CalendarStore {
     func read() async {
         let days = daysToRead, range = days.lowerBound.start(in: calendar)..<days.upperBound.adding(1).start(in: calendar)
         guard look() else { return }
-        let reading = await mac.read(range)
-        guard !Task.isCancelled, look(), var reading else { return }
+        var answer = await mac.read(range)
+        // The access went away meanwhile, and is back. Once more, and not until it works: that could go on without end.
+        if answer == nil, look() { answer = await mac.read(range) }
+        guard !Task.isCancelled, look(), var reading = answer else { return }
 
         var known: Set<CalendarEvent.ID> = []
         reading.calendars.sort { $0.comesBefore($1) }
         reading.events.removeAll { !known.insert($0.eventID).inserted }
         found = Found(days: days, reading: reading, events: reading.events.map(CalendarEvent.init))
+        choices.follow(reading.calendars)
         findSought()
         keepSelection(among: reading.events)
         seen = selected
@@ -270,6 +273,15 @@ public final class CalendarStore {
         case .own(let id): ReminderSubject(event: .init(own: id, time: event.time), title: event.title)
         case .mac(let mac): ReminderSubject(mac, among: found?.reading.events ?? [], in: calendar)
         case .reminder(let subject): subject
+        }
+    }
+
+    /// Its ID. Each row of the list asks for it, and it needs no look at the other events.
+    func subjectID(of event: CalendarEvent) -> ReminderSubject.ID {
+        switch event.source {
+        case .own(let id): ReminderSubject.id(ofEvent: id)
+        case .mac(let mac): ReminderSubject(mac, among: [], in: calendar).id
+        case .reminder(let subject): subject.id
         }
     }
 
@@ -373,7 +385,7 @@ public final class CalendarStore {
     /// Whether an event that is there doesn't show.
     var hidesSomething: Bool { hidesOwn || calendars.contains(where: isHidden) }
 
-    func isHidden(_ calendar: MacCalendarInfo) -> Bool { choices.hides(calendar, among: calendars) }
+    func isHidden(_ calendar: MacCalendarInfo) -> Bool { choices.hides(calendar) }
     func hide(_ isHidden: Bool, _ calendar: MacCalendarInfo) { choices.hide(isHidden, calendar, among: calendars) }
 
     // MARK: Events that are only in Tug
@@ -384,7 +396,7 @@ public final class CalendarStore {
         lookAtTheDay()
         editing = EventDraft(on: chosenDay, now: now(), in: calendar)
     }
-    func edit(_ event: OwnEvent) { editing = EventDraft(event, in: calendar) }
+    func edit(_ event: OwnEvent) { editing = EventDraft(event, now: now(), in: calendar) }
 
     /// Those in the sheet, as they are once the event is saved.
     func reminders(of draft: EventDraft, in reminders: any EventReminding) -> [EventDraft.ReminderRow] { draft.reminders(reminders.all, now: now()) }
@@ -396,9 +408,9 @@ public final class CalendarStore {
     func save(_ draft: EventDraft, telling reminders: any EventReminding) async {
         let event = draft.event
         save(event)
-        // The sheet has said which ones are over.
-        let rules = draft.rules.filter { reminders.date(of: $0, for: event.time) != nil }
-        await reminders.save(ReminderSubject(event), adding: rules, deleting: draft.gone)
+        // What was over when the sheet opened, its list has said all the time. What has passed since then can't be set, and the reminders say so.
+        let rules = draft.rules.filter { $0.date(for: event.time, in: calendar) > draft.openedAt }
+        await reminders.save(ReminderSubject(event), adding: rules, deleting: draft.gone, openedAt: draft.openedAt)
     }
 
     /// With all of its reminders.

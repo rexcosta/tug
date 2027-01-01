@@ -6,7 +6,7 @@ import TestSupport
 
 @Suite struct EventDraftTests {
     private func draft(_ time: EventTime, title: String = "Dentist") -> EventDraft {
-        EventDraft(OwnEvent(id: UUID(), title: title, notes: "", time: time), in: calendar())
+        EventDraft(OwnEvent(id: UUID(), title: title, notes: "", time: time), now: at("2027-01-14T14:20:00Z"), in: calendar())
     }
 
     @Test(arguments: [

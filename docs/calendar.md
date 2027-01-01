@@ -74,7 +74,7 @@ An event has no reminder until you add one. It can have as many as you like, bef
 
 An event that lasts all day counts as if it started and ended at 9:00. It has **On the Day** in place of the minutes and hours, or **On the First Day** when it lasts several days.
 
-You can't choose a time that is already over. When an event repeats, a reminder is only for the day that you selected.
+You can't choose a time that is already over. If it passes before you save, Tug says that it can't set the reminder. When an event repeats, a reminder is only for the day that you selected.
 
 When the reminder comes, macOS shows a [notification](reminders.md#when-a-reminder-goes-off). The [panel](reminders.md#the-reminders-panel) with all your reminders has those of events too. There you can also change them.
 
@@ -101,7 +101,7 @@ Click **Run Action** on the right, or right-click an event and choose **Run Acti
 These never show in the Calendar app, so not on your iPhone either.
 
 - To make one, click **+**, or choose **Calendar > New Event…**. It is on the chosen day and takes an hour, until you change that. With **All day**, it lasts one or more whole days. Without a title, its name is "New Event". It can also be in the past, for example to be reminded of it a month later.
-- To change one, select it and click **Edit…**, or right-click its row. When you move it, its [reminders](#reminders-of-an-event) move too: the list says when each one comes. One that is **already over** goes to the history when you save.
+- To change one, select it and click **Edit…**, or right-click its row. When you move it, its [reminders](#reminders-of-an-event) move too: the list says when each one comes. One that is **already over** goes to the history when you save, and is unread there if its time passed while you made the change.
 - To delete one, select it and click **Delete…**, or right-click its row. Tug asks first. Its reminders go too.
 
 After you make or change an event, the window goes to it. When you hid the events that are only in Tug, they show again.

@@ -94,6 +94,24 @@ private struct Host: View {
         #expect(store.chosenDay == day("2027-05-14") && spoken(in: window).contains("Today, 09:30 – 09:45"))
     }
 
+    /// With thousands of events, that would be half of the time of a click. The list asks for all reminders each time.
+    @Test func aSelectionDoesNotWorkOutTheListAgain() async throws {
+        setup.mac.events = [standup, macEvent("Design review", moments("2027-01-14T15:00:00Z", "2027-01-14T16:00:00Z"))]
+        let store = await setup.openStore(), reminders = FakeReminders()
+        let window = TestSupport.draw(DayList(others: OtherFeatures(reminders: reminders)).environment(store)), looks = reminders.looks
+        let table = try #require(views(NSTableView.self, in: window.contentView).first)
+        // The first row says which day it is.
+        for (index, row) in store.days[0].rows.enumerated() {
+            store.selection = .event(row.event.id, on: day("2027-01-14"))
+            window.layoutIfNeeded()
+            #expect(table.selectedRow == index + 1)
+        }
+        #expect(looks > 0 && reminders.looks == looks)
+        store.choose(day("2027-01-15"))
+        window.layoutIfNeeded()
+        #expect(reminders.looks > looks)
+    }
+
     /// When the Mac wakes up, the window can be there before macOS says that a new day began.
     @Test func itStartsWithTodayEachTime() async {
         let store = setup.makeStore(), isOn = Switch()
@@ -137,7 +155,7 @@ private struct Host: View {
         store.save(dentist)
         let page = TestSupport.draw(EventPage(others: OtherFeatures()).environment(store))
         #expect(press("Delete…", in: page) && store.deleting == dentist && store.list == ["2027-01-14 Dentist"])
-        #expect(press("Edit…", in: page) && store.editing == EventDraft(dentist, in: calendar()))
+        #expect(press("Edit…", in: page) && store.editing == EventDraft(dentist, now: setup.now, in: calendar()))
     }
 
     /// Tug never changes those.
@@ -159,7 +177,7 @@ private struct Host: View {
         await until { store.selected != nil }
         #expect(store.list == ["2027-01-20 New Event"] && store.selected?.title == "New Event")
 
-        var draft = EventDraft(try #require(store.selected.flatMap(store.own)), in: calendar())
+        var draft = EventDraft(try #require(store.selected.flatMap(store.own)), now: setup.now, in: calendar())
         draft.title = "Dentist"
         let changing = TestSupport.draw(EventSheet(draft: draft, reminders: FakeReminders()).environment(store))
         #expect(!press("Create", in: changing) && press("Save", in: changing))

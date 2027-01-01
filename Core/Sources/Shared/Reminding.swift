@@ -35,8 +35,9 @@ public enum EventFate: Equatable, Sendable {
     func customizeRule(for event: ReminderSubject, replacing entry: Reminder.ID?)
     /// The reminders of these events follow what became of them.
     func apply(_ fates: [ReminderSubject.ID: EventFate]) async
-    /// The person changed an event that is only in Tug, and has seen in the sheet what that does to its reminders.
-    func save(_ event: ReminderSubject, adding rules: [ReminderRule], deleting gone: Set<Reminder.ID>) async
+    /// The person changed an event that is only in Tug, and has seen in the sheet what that does to its reminders. They may have missed what has
+    /// passed since it opened: a reminder that moved is unread then, and a new one can't be set anymore.
+    func save(_ event: ReminderSubject, adding rules: [ReminderRule], deleting gone: Set<Reminder.ID>, openedAt: Date) async
     /// To come and in the history, also in macOS.
     func removeAll(of subjects: Set<ReminderSubject.ID>) async
 }

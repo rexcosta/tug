@@ -178,17 +178,17 @@ private let weekBefore = ReminderRule(1, .weeks, .before), monthAfter = Reminder
 
     @Test func aNewTitleInTheSheetChangesNothingElse() {
         let named = ReminderSubject.macEvent(title: "Dentist, new address")
-        #expect(all.map { $0.saved(with: named, at: now, in: calendar()).dueAt } == all.map(\.dueAt))
-        #expect(all.map { $0.saved(with: named, at: now, in: calendar()) } == all.map { after(.found(named), $0) })
+        #expect(all.map { $0.saved(with: named, openedAt: now, in: calendar()).dueAt } == all.map(\.dueAt))
+        #expect(all.map { $0.saved(with: named, openedAt: now, in: calendar()) } == all.map { after(.found(named), $0) })
     }
 
     /// The sheet has said when each of them comes, or that it is over.
     @Test func theSheetDecidesWhenEachComes() {
         let later = event(20), closer = event(10, 18)
         let again = Reminder(subject: later, dueAt: at("2027-01-13T16:00:00Z"), rule: weekBefore)
-        #expect([wentOff, putOff].map { $0.saved(with: later, at: now, in: calendar()) } == [again, again])
+        #expect([wentOff, putOff].map { $0.saved(with: later, openedAt: now, in: calendar()) } == [again, again])
         let over = Reminder(subject: closer, dueAt: at("2027-01-09T18:00:00Z"), isRead: true, rule: dayBefore)
-        #expect(toCome.saved(with: closer, at: now, in: calendar()) == over)
+        #expect(toCome.saved(with: closer, openedAt: now, in: calendar()) == over)
     }
 }
 
@@ -223,6 +223,22 @@ private let weekBefore = ReminderRule(1, .weeks, .before), monthAfter = Reminder
         await store.apply([event.id: .found(.macEvent(.moments(start, to: start.addingTimeInterval(1800))))])
         #expect(store.history.map(\.dueAt) == [at("2027-01-10T12:00:00Z"), at("2027-01-10T11:59:59Z")] && store.unreadCount == 2)
         #expect(store.upcoming.isEmpty && scheduler.ids.isEmpty)
+    }
+
+    /// In January these are two days, and from April to May only one. The second one is a second late then, and otherwise as its rule says.
+    @Test func twoForOneMomentKeepTheirWords() async {
+        let store = makeStore(), april = ReminderSubject.macEvent(moments("2027-04-14T16:00:00Z", "2027-04-14T16:30:00Z"))
+        await store.add([monthAfter, ReminderRule(30, .days, .after)], to: event)
+        await store.apply([event.id: .found(april)])
+        let both = store.all, words = scheduler.texts.values.map(\.body).sorted()
+        #expect(both.map(\.dueAt) == [at("2027-05-14T08:00:00Z"), at("2027-05-14T08:00:01Z")])
+        #expect(words == ["You did this 30 days ago, on 14 April", "You did this a month ago, on 14 April"])
+        for time in both.map(\.dueAt) {
+            clock.now = time
+            await store.sync()
+            #expect(store.all == both && scheduler.texts.values.map(\.body).sorted() == words)
+        }
+        #expect(store.unread.count == 2)
     }
 
     /// The one that went off must not ring again.
@@ -270,6 +286,49 @@ private let weekBefore = ReminderRule(1, .weeks, .before), monthAfter = Reminder
         #expect(!store.upcoming.contains { $0.stoppedAt != nil } && scheduler.ids.count == 3 && isInSync(store))
     }
 
+    /// The event was cancelled after its reminder came, and then the person wants to be reminded again. Whether that reminder comes can't depend
+    /// on when Tug looks next: before the event would have started, or after that.
+    @Test(arguments: ["2027-01-14T15:55:00Z", "2027-01-14T16:05:00Z"]) func whatIsPutOffWaitsForItsEventToo(look: String) async throws {
+        let store = makeStore()
+        await store.add([hourBefore], to: event)
+        clock.now = at("2027-01-14T15:10:00Z")
+        await store.apply([event.id: .missing])
+        clock.now = at("2027-01-14T15:20:00Z")
+        await store.apply([event.id: .missing])
+        await store.snooze(try #require(store.history.first).id)
+        #expect(store.all.map(\.dueAt) == [at("2027-01-14T16:20:00Z")] && store.all.map(\.stoppedAt) == [at("2027-01-14T15:10:00Z")])
+        clock.now = at(look)
+        await store.apply([event.id: .missing])
+        #expect(store.all.count == 1 && store.all.first?.stoppedAt != nil && scheduler.ids.isEmpty)
+
+        // The event is back, and then it is gone again.
+        await store.apply([event.id: .found(event)])
+        #expect(store.all.map(\.dueAt) == [at("2027-01-14T16:20:00Z")] && store.all.first?.stoppedAt == nil && isInSync(store))
+        await store.add([monthAfter], to: event)
+        #expect(store.all.last?.stoppedAt == nil && isInSync(store))
+    }
+
+    /// So nobody knows about the event.
+    @Test func whatIsPutOffWithoutItsCalendarComes() async throws {
+        let store = makeStore()
+        await store.add([hourBefore], to: event)
+        clock.now = at("2027-01-14T15:10:00Z")
+        await store.apply([event.id: .unknown])
+        await store.snooze(try #require(store.history.first).id)
+        #expect(store.all.map(\.dueAt) == [at("2027-01-14T16:10:00Z")] && store.all.first?.stoppedAt == nil && isInSync(store))
+    }
+
+    /// The event took place, and its account dropped it later.
+    @Test func whatIsPutOffAfterTheEventComes() async throws {
+        let store = makeStore()
+        await store.add([monthAfter], to: event)
+        clock.now = at("2027-02-14T09:10:00Z")
+        await store.apply([event.id: .missing])
+        await store.snooze(try #require(store.history.first).id)
+        #expect(store.all.map(\.dueAt) == [at("2027-02-14T10:10:00Z")] && store.all.first?.stoppedAt == nil && isInSync(store))
+        #expect(scheduler.texts.values.map(\.body) == ["You did this on 14 January"])
+    }
+
     /// Tug looks after each change in the Calendar app, and mostly there is nothing to do.
     @Test func withoutAChangeNothingIsWritten() async {
         let store = makeStore()
@@ -303,11 +362,22 @@ private let weekBefore = ReminderRule(1, .weeks, .before), monthAfter = Reminder
         await store.add([dayBefore, minutesBefore], to: own)
         await store.add([dayBefore], to: event)
         let gone = try #require(store.all.first { $0.rule == dayBefore && $0.subject == own })
-        await store.save(moved, adding: [monthAfter], deleting: [gone.id])
+        await store.save(moved, adding: [monthAfter], deleting: [gone.id], openedAt: clock.now)
         #expect(store.all.filter { $0.subject == moved }.map(\.dueAt) == [at("2027-01-20T15:50:00Z"), at("2027-02-20T09:00:00Z")])
         #expect(store.all.count == 3 && isInSync(store) && store.problem == nil)
-        await store.save(own, adding: [], deleting: [])
+        await store.save(own, adding: [], deleting: [], openedAt: clock.now)
         #expect(store.upcoming.map(\.dueAt) == [at("2027-01-13T16:00:00Z"), at("2027-01-14T15:50:00Z"), at("2027-02-14T09:00:00Z")] && isInSync(store))
+    }
+
+    /// The sheet may not have said so. One that moved is unread, and a new one can't be set anymore.
+    @Test func whatPassesWhileTheSheetIsOpenIsNotLost() async {
+        let store = makeStore(), openedAt = clock.now, soon = ReminderSubject.event(moments("2027-01-10T13:00:00Z", "2027-01-10T13:30:00Z"))
+        await store.add([hourBefore, minutesBefore], to: .event())
+        clock.now = at("2027-01-10T12:55:20Z")
+        await store.save(soon, adding: [ReminderRule(8, .minutes, .before), start], deleting: [], openedAt: openedAt)
+        // An hour before is when the sheet opened.
+        #expect(store.history.map(\.rule) == [minutesBefore, hourBefore] && store.unread.map(\.rule) == [minutesBefore])
+        #expect(store.upcoming.map(\.rule) == [start] && isInSync(store) && store.problem == .failed("That time has already passed"))
     }
 
     /// The person may have switched the notifications off since then. What is there already moves all the same.
@@ -315,7 +385,7 @@ private let weekBefore = ReminderRule(1, .weeks, .before), monthAfter = Reminder
         let store = makeStore(), moved = ReminderSubject.event(moments("2027-01-20T16:00:00Z", "2027-01-20T16:30:00Z"))
         await store.add([dayBefore], to: .event())
         scheduler.isAllowed = false
-        await store.save(moved, adding: [monthAfter], deleting: [])
+        await store.save(moved, adding: [monthAfter], deleting: [], openedAt: clock.now)
         #expect(store.all.map(\.dueAt) == [at("2027-01-19T16:00:00Z")] && store.problem == .notAllowed && isInSync(store))
     }
 

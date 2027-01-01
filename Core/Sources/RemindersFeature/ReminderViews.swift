@@ -225,6 +225,12 @@ private struct UpcomingRow: View {
     let show: (ReminderSubject) -> Void
     let close: () -> Void
 
+    /// What VoiceOver says for the buttons. Only an event can have several that are to come: their rule tells them apart, or else their time.
+    private var name: String {
+        let name = reminder.subject.name, isOnRule = reminder.rule != nil && !reminder.isOffRule
+        return reminder.subject.event == nil ? name : "\(name), \(isOnRule ? reminder.detail(in: .current) : reminderTime(reminder.dueAt))"
+    }
+
     var body: some View {
         HStack(spacing: 8) {
             ReminderSummary(reminder: reminder, noteTitle: noteTitle, show: show, close: close)
@@ -232,10 +238,10 @@ private struct UpcomingRow: View {
             if reminder.stoppedAt == nil {
                 Menu("Change") { OtherTimes(reminders: reminders, reminder: reminder, willCustomize: close) }
                     .fixedSize()
-                    .accessibilityLabel("Change the reminder for \(reminder.subject.name)")
+                    .accessibilityLabel("Change the reminder for \(name)")
             }
             Button("Delete") { Task { await reminders.remove(reminder.id) } }
-                .accessibilityLabel("Delete the reminder for \(reminder.subject.name)")
+                .accessibilityLabel("Delete the reminder for \(name)")
         }
         .controlSize(.small)
         .frame(height: 71)
@@ -280,7 +286,8 @@ private struct HistoryRow: View {
                 ReminderTimes(reminders: reminders, subject: reminder.subject, replacing: reminder.id, willCustomize: close)
             }
             .fixedSize()
-            .accessibilityLabel("Remind again about \(reminder.subject.name)")
+            // The history can have several about one thing.
+            .accessibilityLabel("Remind again about \(reminder.subject.name), \(reminderTime(reminder.dueAt))")
         }
         .controlSize(.small)
         .frame(height: 71)

@@ -25,9 +25,11 @@ extension Reminder {
         // In another time zone, a whole day hasn't moved, but its reminders have.
         let due = rule.date(for: time, in: calendar), hasMoved = time != subject.event?.time
         let hasGoneOff = isDue(at: now), isPutOff = isOffRule && dueAt > now
+        // Two for one moment are a second apart. So the time of its rule can be over while it is still to come. Time zones are further apart.
+        let isNext = dueAt > now && dueAt < due + 60
         if due > now, hasMoved || !hasGoneOff && !isPutOff {
             (new.dueAt, new.isRead, new.isOffRule) = (due, false, false)
-        } else if !hasGoneOff, !isPutOff {
+        } else if !hasGoneOff, !isPutOff, !isNext {
             // After the start it is too late for a sound: it goes to the history, and is unread there.
             let isTooLate = hasMoved && time.hasStarted(at: now, in: calendar)
             (new.dueAt, new.isRead, new.isOffRule) = (isTooLate ? now : now + Self.atOnce, false, true)

@@ -11,6 +11,8 @@ import TestSupport
         var event: ReminderSubject
         var rules: [ReminderRule] = []
         var gone: Set<Reminder.ID> = []
+        /// When the sheet opened.
+        var openedAt = at("2027-01-14T14:20:00Z")
     }
 
     private var kept: [Reminder] = []
@@ -47,8 +49,8 @@ import TestSupport
         kept = kept.filter { $0.id != entry } + rules.map { Reminder(subject: event, dueAt: $0.date(for: event.event!.time, in: calendar()), rule: $0) }
     }
 
-    func save(_ event: ReminderSubject, adding rules: [ReminderRule], deleting gone: Set<Reminder.ID>) async {
-        saves.append(Saved(event: event, rules: rules, gone: gone))
+    func save(_ event: ReminderSubject, adding rules: [ReminderRule], deleting gone: Set<Reminder.ID>, openedAt: Date) async {
+        saves.append(Saved(event: event, rules: rules, gone: gone, openedAt: openedAt))
     }
 
     func apply(_ fates: [ReminderSubject.ID: EventFate]) async {
