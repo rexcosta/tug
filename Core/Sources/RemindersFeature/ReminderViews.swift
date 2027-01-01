@@ -227,7 +227,7 @@ private struct UpcomingRow: View {
 
     /// What VoiceOver says for the buttons. Only an event can have several that are to come: their rule tells them apart, or else their time.
     private var name: String {
-        let name = reminder.subject.name, isOnRule = reminder.rule != nil && !reminder.isOffRule
+        let name = reminder.subject.name(noteTitle: noteTitle), isOnRule = reminder.rule != nil && !reminder.isOffRule
         return reminder.subject.event == nil ? name : "\(name), \(isOnRule ? reminder.detail(in: .current) : reminderTime(reminder.dueAt))"
     }
 
@@ -287,7 +287,7 @@ private struct HistoryRow: View {
             }
             .fixedSize()
             // The history can have several about one thing.
-            .accessibilityLabel("Remind again about \(reminder.subject.name), \(reminderTime(reminder.dueAt))")
+            .accessibilityLabel("Remind again about \(reminder.subject.name(noteTitle: noteTitle)), \(reminderTime(reminder.dueAt))")
         }
         .controlSize(.small)
         .frame(height: 71)
