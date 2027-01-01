@@ -60,6 +60,8 @@ public final class ReminderStore: EventReminding {
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let calendar: () -> Calendar
     @ObservationIgnored private let showWindow: (ReminderSubject) -> Void
+    /// Since when the events are missing that the last look at the Calendar app didn't find.
+    @ObservationIgnored private var missing: [ReminderSubject.ID: Date] = [:]
     /// Those that wait in macOS with an old text.
     @ObservationIgnored private var outdated: Set<Reminder.ID> = []
     /// The time zone of those texts. Nil until Tug has looked: the Mac may have been in another one the last time.
@@ -134,7 +136,8 @@ public final class ReminderStore: EventReminding {
         problemSubject = subject
         defer { if problem != nil { showWindow(subject) } }
 
-        let time = now(), new = Dictionary(reminders.filter { !$0.isDue(at: time) }.map { ($0.id, $0) }) { $1 }
+        let time = now()
+        var new = Dictionary(reminders.filter { !$0.isDue(at: time) }.map { ($0.id, $0) }) { $1 }
         if reminders.contains(where: { $0.isDue(at: time) }) { problem = .failed("That time has already passed") }
         guard !new.isEmpty else { return }
         guard await scheduler.requestPermission() else {
@@ -142,6 +145,8 @@ public final class ReminderStore: EventReminding {
             return
         }
 
+        // When its event is missing already, it waits for it, as those that were there before.
+        if let since = missing[subject.id] { new = new.compactMapValues { $0.after(.missing, at: since, in: calendar()) } }
         check()
         let next = subject.event == nil ? upcoming(for: subject.id)?.id : nil
         let replaced = all.filter { $0.id == entry || $0.id == next || new[$0.id] != nil }
@@ -199,7 +204,8 @@ public final class ReminderStore: EventReminding {
     // MARK: Reminders whose event changes
 
     public func apply(_ fates: [ReminderSubject.ID: EventFate]) async {
-        let calendar = calendar()
+        let calendar = calendar(), time = now()
+        missing = Dictionary(uniqueKeysWithValues: fates.filter { $0.value == .missing }.map { ($0.key, missing[$0.key] ?? time) })
         let hasChanged = await change { reminder, now in
             guard let fate = fates[reminder.subject.id] else { return reminder }
             return reminder.after(fate, at: now, in: calendar)

@@ -286,6 +286,38 @@ private let weekBefore = ReminderRule(1, .weeks, .before), monthAfter = Reminder
         #expect(!store.upcoming.contains { $0.stoppedAt != nil } && scheduler.ids.count == 3 && isInSync(store))
     }
 
+    /// The event was cancelled after its reminder came, and then the person wants to be reminded again. Whether that reminder comes can't depend
+    /// on when Tug looks next: before the event would have started, or after that.
+    @Test(arguments: ["2027-01-14T15:55:00Z", "2027-01-14T16:05:00Z"]) func whatIsPutOffWaitsForItsEventToo(look: String) async throws {
+        let store = makeStore()
+        await store.add([hourBefore], to: event)
+        clock.now = at("2027-01-14T15:10:00Z")
+        await store.apply([event.id: .missing])
+        clock.now = at("2027-01-14T15:20:00Z")
+        await store.snooze(try #require(store.history.first).id)
+        #expect(store.all.map(\.dueAt) == [at("2027-01-14T16:20:00Z")] && store.all.map(\.stoppedAt) == [at("2027-01-14T15:10:00Z")])
+        clock.now = at(look)
+        await store.apply([event.id: .missing])
+        #expect(store.all.count == 1 && store.all.first?.stoppedAt != nil && scheduler.ids.isEmpty)
+
+        // The event is back, and then it is gone again.
+        await store.apply([event.id: .found(event)])
+        #expect(store.all.map(\.dueAt) == [at("2027-01-14T16:20:00Z")] && store.all.first?.stoppedAt == nil && isInSync(store))
+        await store.add([monthAfter], to: event)
+        #expect(store.all.last?.stoppedAt == nil && isInSync(store))
+    }
+
+    /// The event took place, and its account dropped it later.
+    @Test func whatIsPutOffAfterTheEventComes() async throws {
+        let store = makeStore()
+        await store.add([monthAfter], to: event)
+        clock.now = at("2027-02-14T09:10:00Z")
+        await store.apply([event.id: .missing])
+        await store.snooze(try #require(store.history.first).id)
+        #expect(store.all.map(\.dueAt) == [at("2027-02-14T10:10:00Z")] && store.all.first?.stoppedAt == nil && isInSync(store))
+        #expect(scheduler.texts.values.map(\.body) == ["You did this on 14 January"])
+    }
+
     /// Tug looks after each change in the Calendar app, and mostly there is nothing to do.
     @Test func withoutAChangeNothingIsWritten() async {
         let store = makeStore()
