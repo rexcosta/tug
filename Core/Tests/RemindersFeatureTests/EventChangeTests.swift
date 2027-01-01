@@ -225,6 +225,22 @@ private let weekBefore = ReminderRule(1, .weeks, .before), monthAfter = Reminder
         #expect(store.upcoming.isEmpty && scheduler.ids.isEmpty)
     }
 
+    /// In January these are two days, and from April to May only one. The second one is a second late then, and otherwise as its rule says.
+    @Test func twoForOneMomentKeepTheirWords() async {
+        let store = makeStore(), april = ReminderSubject.macEvent(moments("2027-04-14T16:00:00Z", "2027-04-14T16:30:00Z"))
+        await store.add([monthAfter, ReminderRule(30, .days, .after)], to: event)
+        await store.apply([event.id: .found(april)])
+        let both = store.all, words = scheduler.texts.values.map(\.body).sorted()
+        #expect(both.map(\.dueAt) == [at("2027-05-14T08:00:00Z"), at("2027-05-14T08:00:01Z")])
+        #expect(words == ["You did this 30 days ago, on 14 April", "You did this a month ago, on 14 April"])
+        for time in both.map(\.dueAt) {
+            clock.now = time
+            await store.sync()
+            #expect(store.all == both && scheduler.texts.values.map(\.body).sorted() == words)
+        }
+        #expect(store.unread.count == 2)
+    }
+
     /// The one that went off must not ring again.
     @Test func aNewTitleRingsNothingAgain() async throws {
         let store = makeStore()
