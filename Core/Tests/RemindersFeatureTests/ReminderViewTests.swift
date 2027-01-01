@@ -68,6 +68,22 @@ import TestSupport
         #expect(name("Release 2.0") == "Release 2.0" && name(nil) == "Release checklist")
     }
 
+    /// For VoiceOver, as the row next to them. Also when the title changes while the panel is open, or the note is gone.
+    @Test(arguments: [RemindersPanel.Tab.upcoming, .history])
+    func theButtonsOfANoteSayTheTitleItHasNow(tab: RemindersPanel.Tab) async throws {
+        await store.set(.aNote, .in1Hour)
+        if tab == .history { await goOff() }
+        let time = reminderTime(try #require(store.all.first).dueAt), title = Title()
+        let window = draw(RemindersPanel(reminders: store, tab: tab, noteTitle: { _ in title.tell() }, show: { _ in }, close: {}))
+        for (now, name) in [("Release 2.0", "Release 2.0"), ("Release 3.0", "Release 3.0"), (nil, "Release checklist")] {
+            title.now = now
+            window.layoutIfNeeded()
+            let buttons = menuNames(in: window) + spoken(in: window).filter { $0.hasPrefix("Delete") }
+            let upcoming = ["Change", "Delete"].map { "\($0) the reminder for \(name)" }
+            #expect(buttons == (tab == .upcoming ? upcoming : ["Remind again about \(name), \(time)"]))
+        }
+    }
+
     @Test func theButtonNeedsOnlyWhatItIsGiven() async {
         await store.set(.pr(1), .in1Hour)
         await goOff()
