@@ -3,7 +3,7 @@ import Testing
 import TestSupport
 @testable import StorageFeature
 
-@MainActor @Suite struct DataFolderTests {
+@MainActor @Suite(.oneAtATime) struct DataFolderTests {
     private let place = try! Place()
 
     @Test func itAsksUnlessALaunchArgumentSaysWhere() async {

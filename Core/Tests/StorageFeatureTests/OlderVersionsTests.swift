@@ -7,7 +7,7 @@ import VersionedFolder
 @testable import StorageFeature
 
 /// With the real git.
-@MainActor @Suite struct OlderVersionsTests {
+@MainActor @Suite(.oneAtATime) struct OlderVersionsTests {
     private let place = try! Place(keepsHistory: true)
 
     @Test func theFirstRowIsWhatIsThereNow() async throws {

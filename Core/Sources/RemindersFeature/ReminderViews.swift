@@ -174,19 +174,29 @@ struct RemindersPanel: View {
                 ReminderList(reminders: reminders.history, emptyTitle: "No history", emptyText: "Reminders that went off stay here for 90 days.") {
                     HistoryRow(reminder: $0, isNew: new.contains($0.id), noteTitle: noteTitle, show: show, close: close)
                 }
-                if !reminders.history.isEmpty {
-                    Divider()
-                    HStack {
-                        Spacer()
-                        Button("Clear History") { Task { await reminders.clearHistory() } }.controlSize(.small)
-                    }
-                    .padding(10)
+            }
+            let canClear = tab == .history && !reminders.history.isEmpty
+            if canClear || reminders.unreadableCount > 0 {
+                Divider()
+                HStack {
+                    if reminders.unreadableCount > 0 { unreadable }
+                    Spacer()
+                    if canClear { Button("Clear History") { Task { await reminders.clearHistory() } }.controlSize(.small) }
                 }
+                .padding(10)
             }
         }
         .frame(width: 400)
         .task(id: tab) { new = tab == .history ? await reminders.enterHistory() : [] }
         .environment(reminders)
+    }
+
+    private var unreadable: some View {
+        let count = reminders.unreadableCount
+        return Label(count == 1 ? "1 reminder can’t be read" : "\(count) reminders can’t be read", systemImage: "exclamationmark.triangle")
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .help("Tug leaves them unchanged in its folder.")
     }
 
     private func title(_ name: String, _ count: Int) -> String { count > 0 ? "\(name) (\(count))" : name }

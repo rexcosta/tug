@@ -4,7 +4,7 @@ import TestSupport
 @testable import StorageFeature
 
 /// What moves for each feature, and that the feature finds it, is in the tests of the features.
-@MainActor @Suite struct OldPreferencesTests {
+@MainActor @Suite(.oneAtATime) struct OldPreferencesTests {
     private let place = try! Place()
     private var preferences: MemoryDefaults { place.preferences }
 

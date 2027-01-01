@@ -66,6 +66,8 @@ Click the alarm clock in the toolbar of the dashboard. The panel has two tabs.
 
 The reminders you have read also leave Notification Center.
 
+If Tug can't read a reminder in its [file](your-data.md), the panel says so at the bottom. That can happen when a newer Tug made the reminder, or when someone changed the file. Such a reminder doesn't come, but Tug leaves it as it is in the file, so a newer Tug can still use it.
+
 ## How many reminders
 
 You can have as many reminders as you like, but macOS lets an app have only 64 notifications waiting at once. Tug gives macOS the next 64, and adds more while it is open. So if you have more than 64 reminders, open Tug now and then.

@@ -7,7 +7,7 @@ import VersionedFolder
 @testable import StorageFeature
 
 /// With the real git.
-@MainActor @Suite struct DeletedNotesTests {
+@MainActor @Suite(.oneAtATime) struct DeletedNotesTests {
     private let place = try! Place(keepsHistory: true)
     private let gone = UUID(), stays = UUID()
     private func file(_ id: UUID, _ name: String = "note.json") -> String { "Notes/\(id.uuidString)/\(name)" }

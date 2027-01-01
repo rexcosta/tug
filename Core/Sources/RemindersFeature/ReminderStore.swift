@@ -38,7 +38,7 @@ public final class ReminderStore: EventReminding {
     }
 
     /// What `reminders.json` holds.
-    private struct File: Codable { var reminders: [Reminder] }
+    private struct File: Codable { var reminders: SavedList<Reminder> }
     private static let path = "reminders.json"
     /// Apple lets an app have this many at once. macOS drops the rest without an error.
     private static let mostAtOnce = 64
@@ -51,7 +51,10 @@ public final class ReminderStore: EventReminding {
     var customizing: Customizing?
 
     /// The earliest first.
-    public private(set) var all: [Reminder]
+    public var all: [Reminder] { saved.readable }
+    /// How many of the saved ones this Tug can't read. They don't come, and stay in the file for a newer Tug.
+    var unreadableCount: Int { saved.unreadableCount }
+    private var saved: SavedList<Reminder>
     /// The time that `upcoming` and `history` are right for.
     private var checkedAt: Date
 
@@ -85,7 +88,9 @@ public final class ReminderStore: EventReminding {
         self.calendar = calendar
         self.showWindow = showWindow
         checkedAt = now()
-        all = storage.load(File.self, from: Self.path)?.reminders ?? []
+        saved = storage.load(File.self, from: Self.path)?.reminders ?? SavedList()
+        // People can change the file, and an older Tug puts those that it can't read at the end.
+        saved.readable = Self.inOrder(saved.readable)
         dropOldHistory()
     }
 
@@ -311,9 +316,11 @@ public final class ReminderStore: EventReminding {
     }
 
     private func save(_ reminders: [Reminder]) {
-        all = reminders.sorted { ($0.dueAt, $0.id) < ($1.dueAt, $1.id) }
-        storage.save(File(reminders: all), to: Self.path)
+        saved.readable = Self.inOrder(reminders)
+        storage.save(File(reminders: saved), to: Self.path)
     }
+
+    private static func inOrder(_ reminders: [Reminder]) -> [Reminder] { reminders.sorted { ($0.dueAt, $0.id) < ($1.dueAt, $1.id) } }
 
     // MARK: Time
 

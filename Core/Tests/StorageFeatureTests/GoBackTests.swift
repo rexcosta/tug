@@ -7,7 +7,7 @@ import VersionedFolder
 @testable import StorageFeature
 
 /// With the real git. Each `start()` is a new start of Tug.
-@MainActor @Suite struct GoBackTests {
+@MainActor @Suite(.oneAtATime) struct GoBackTests {
     private let place = try! Place(keepsHistory: true)
     private static let note = "Notes/A/note.json"
 

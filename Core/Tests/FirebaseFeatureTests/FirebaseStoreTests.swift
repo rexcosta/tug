@@ -224,6 +224,19 @@ import TestSupport
         #expect(store.loginState == .idle && store.loginError == nil)
     }
 
+    /// Both are asked for at the same time. So the projects can still come after another answer has said that nobody is logged in anymore.
+    @Test func projectsThatComeLaterDoNotHideThatTheLoginIsGone() async {
+        let store = await setup.openStore(), gate = Gate()
+        firebase.failures = ["appSummary": .loggedOut]
+        firebase.beforeAnswer = { if $0 == "projects" { await gate.pass() } }
+        store.refresh()
+        let reading = Task { await store.read() }
+        await until { store.setupProblem != nil }
+        await gate.open()
+        await reading.value
+        #expect(store.setupProblem == .loggedOut)
+    }
+
     /// The new login can be another account, which may not see the same.
     @Test func anotherLoginForgetsWhatTheOneBeforeSaw() async {
         let store = await setup.openStore()

@@ -6,7 +6,7 @@ import TestSupport
 import VersionedFolder
 @testable import StorageFeature
 
-@MainActor @Suite struct FolderMoveTests {
+@MainActor @Suite(.oneAtATime) struct FolderMoveTests {
     private let place: Place
     private let note = "Notes/6F9619FF-8B86-D011-B42D-00C04FC964FF"
 
