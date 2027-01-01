@@ -66,13 +66,14 @@ import TestSupport
             }
         }
         await until { setup.mac.isFollowed }
+        setup.mac.change()
+        await gate.waitForArrival()
         for number in 1...50 {
             setup.mac.events = [macEvent("Call \(number)")]
             setup.mac.change()
         }
-        await gate.waitForArrival()
         await gate.open()
-        // The one that Tug waits for, and one for all that came meanwhile.
+        // One for the first change, and one for all that came while Tug waited after that.
         await until { triggers.count == 3 && store.readTrigger != triggers[2] }
         #expect(triggers.count == 3 && Set(triggers + [store.readTrigger]).count == 3)
         following.cancel()

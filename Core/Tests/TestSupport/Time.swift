@@ -19,10 +19,18 @@ public func days(_ first: String, _ last: String? = nil) -> EventTime { .days(da
 
 public func moments(_ start: String, _ end: String) -> EventTime { .moments(at(start), to: at(end)) }
 
-/// Waits until the main actor has done its part, for `patience` at most.
-@MainActor public func until(_ isDone: () -> Bool) async {
-    let deadline = ContinuousClock.now + patience
-    while !isDone(), ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(1)) }
+/// Waits until the main actor has done its part, for `limit` at most. Most tests share the main actor. When others keep it for long between two
+/// looks, that hardly counts, because the work had no turn then either.
+nonisolated(nonsending) public func until(within limit: Duration = patience, _ isDone: () -> Bool) async {
+    var left = limit, last = ContinuousClock.now
+    while !isDone(), left > .zero {
+        try? await Task.sleep(for: .milliseconds(1))
+        // A `Gate` has an actor of its own, and would not notice otherwise.
+        await MainActor.run {}
+        let now = ContinuousClock.now
+        left -= min(now - last, .milliseconds(50))
+        last = now
+    }
 }
 
 /// How long a test waits for something before it fails. Most tests share the main actor. So on a busy Mac, one can wait for seconds until

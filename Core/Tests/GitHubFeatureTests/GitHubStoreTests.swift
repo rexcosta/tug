@@ -142,11 +142,6 @@ private var mine: JSON { ["author": ["__typename": "User", "login": "octocat"]] 
 
     // MARK: Setup
 
-    private func wait(until isDone: () -> Bool) async {
-        let deadline = ContinuousClock.now + patience
-        while !isDone(), ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(1)) }
-    }
-
     private let code = LoginCode(code: "AB12-CD34", url: URL(string: "https://github.com/login/device")!)
 
     /// A store that shows its login code and waits for the person to type it on GitHub.
@@ -158,7 +153,7 @@ private var mine: JSON { ["author": ["__typename": "User", "login": "octocat"]] 
         }
         let store = await loadedStore()
         let login = Task { await store.logIn() }
-        await wait { store.loginState == .waiting(code) }
+        await until { store.loginState == .waiting(code) }
         #expect(store.loginState == .waiting(code))
         return (store, login)
     }
