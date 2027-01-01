@@ -215,8 +215,10 @@ public final class CalendarStore {
     func read() async {
         let days = daysToRead, range = days.lowerBound.start(in: calendar)..<days.upperBound.adding(1).start(in: calendar)
         guard look() else { return }
-        let reading = await mac.read(range)
-        guard !Task.isCancelled, look(), var reading else { return }
+        var answer = await mac.read(range)
+        // The access went away meanwhile, and is back. Once more, and not until it works: that could go on without end.
+        if answer == nil, !Task.isCancelled, look() { answer = await mac.read(range) }
+        guard !Task.isCancelled, look(), var reading = answer else { return }
 
         var known: Set<CalendarEvent.ID> = []
         reading.calendars.sort { $0.comesBefore($1) }

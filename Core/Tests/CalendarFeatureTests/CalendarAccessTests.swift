@@ -71,13 +71,21 @@ import TestSupport
         #expect(store.selected == nil)
     }
 
+    /// The access went away during the first reading, and is back. Else the window would say that it reads, until something changes.
+    @Test func whatIsInterruptedIsReadAgain() async {
+        let mac = setup.mac
+        mac.beforeAnswer = { mac.isInterrupted = mac.reads.count == 1 }
+        let store = await setup.openStore()
+        #expect(!store.isWaiting && store.list == ["2027-01-14 Team standup"] && mac.reads.count == 2)
+    }
+
     /// macOS gives an empty list then, and no error. It must not look like a free day.
     @Test func accessThatGoesDuringAReadingIsNoAnswer() async {
         let store = await setup.openStore(), mac = setup.mac
         mac.isInterrupted = true
         store.cameToFront()
         await store.read()
-        #expect(store.access == .full && store.list == ["2027-01-14 Team standup"])
+        #expect(store.access == .full && store.list == ["2027-01-14 Team standup"] && mac.reads.count == 3)
 
         mac.isInterrupted = false
         mac.beforeAnswer = { mac.access = .refused }
