@@ -71,4 +71,59 @@ import TestSupport
         let weekly = EKRecurrenceRule(recurrenceWith: .weekly, interval: 1, end: nil)
         #expect(try event("2027-01-14T11:00:00Z", "2027-01-14T11:45:00Z") { $0.recurrenceRules = [weekly] }.repeats)
     }
+
+    // MARK: What macOS says
+
+    /// Instead of that of this Mac, where the real Calendar app could say something. It counts who listens.
+    private final class Center: NotificationCenter, @unchecked Sendable {
+        private let lock = NSLock()
+        private var count = 0
+        var listeners: Int { lock.withLock { count } }
+
+        override func addObserver(
+            forName name: NSNotification.Name?, object: Any?, queue: OperationQueue?, using block: @escaping @Sendable (Notification) -> Void
+        ) -> any NSObjectProtocol {
+            lock.withLock { count += 1 }
+            return super.addObserver(forName: name, object: object, queue: queue, using: block)
+        }
+
+        override func removeObserver(_ observer: Any) {
+            lock.withLock { count -= 1 }
+            super.removeObserver(observer)
+        }
+
+        func sayThatSomethingChanged() { post(name: .EKEventStoreChanged, object: nil) }
+    }
+
+    /// An account that syncs changes many events in a row, and Tug reads once for all of them. The first ones come before anybody takes them.
+    @Test func manyChangesInARowAreOne() async {
+        let center = Center(), changes = EventKitCalendar(center: center).changes()
+        for _ in 1...50 { center.sayThatSomethingChanged() }
+        // A cancelled task takes what is there, and doesn't wait for more.
+        let taking = Task { await changes.reduce(0) { count, _ in count + 1 } }
+        taking.cancel()
+        let count = await taking.value
+        #expect(count == 1)
+    }
+
+    @Test @MainActor func eachLaterChangeCountsToo() async throws {
+        let center = Center(), changes = EventKitCalendar(center: center).changes()
+        var count = 0
+        let taking = Task { for await _ in changes { count += 1 } }
+        for expected in 1...3 {
+            center.sayThatSomethingChanged()
+            await until { count == expected }
+            try #require(count == expected)
+        }
+        taking.cancel()
+    }
+
+    @Test func nobodyListensAfterTheEnd() async {
+        let center = Center(), changes = EventKitCalendar(center: center).changes()
+        #expect(center.listeners == 1)
+        let taking = Task { for await _ in changes {} }
+        taking.cancel()
+        await taking.value
+        #expect(center.listeners == 0)
+    }
 }
