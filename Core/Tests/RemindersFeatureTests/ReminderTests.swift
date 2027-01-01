@@ -415,6 +415,66 @@ private let firstSoon = "your-org/app-ios#1@1792760400", firstLater = "your-org/
         #expect(scheduler.ids == [firstLater] && scheduler.shown.isEmpty)
     }
 
+    /// As for an event with another title. The one that went off must not ring again.
+    @Test func aNewTitleGoesToTheRemindersOfTheNote() async throws {
+        let store = makeStore(), id = try #require(note.note), other = ReminderSubject(note: UUID(), title: "Shopping")
+        await store.set(note, at: soon)
+        let old = try #require(store.all.first).id
+        clock.now = soon.addingTimeInterval(60)
+        scheduler.goOff([old])
+        await store.sync()
+        for subject in [note, other, first] { await store.set(subject, at: later) }
+        let scheduled = scheduler.scheduled
+
+        await store.rename { $0 == id ? "Release 2.0" : nil }
+        #expect(store.history.map(\.subject.name) == ["Release 2.0"])
+        #expect(Set(store.upcoming.map(\.subject.name)) == ["Release 2.0", "Shopping", "app-ios #1"])
+        #expect(scheduler.texts.values.map(\.title).sorted() == ["Look at Release 2.0", "Look at Shopping", "Look at app-ios #1"])
+        #expect(scheduler.scheduled == scheduled + 1 && scheduler.shown == [old] && makeStore().all == store.all)
+        // And one that is put off after that.
+        await store.snooze(old)
+        let again = try #require(store.upcoming(for: note.id))
+        #expect(again.subject.name == "Release 2.0" && again.dueAt == clock.now.addingTimeInterval(3600))
+    }
+
+    /// A note is saved after each pause while the person types, and mostly its title stays.
+    @Test func aNoteWithTheSameTitleChangesNothing() async throws {
+        let store = makeStore(), id = try #require(note.note)
+        await store.set(note, at: later)
+        let untouched = Data("untouched".utf8), scheduled = scheduler.scheduled, asked = scheduler.asked
+        storage.write(untouched, to: "reminders.json")
+        clock.now += 1
+        await confirmation("what shows reminders is drawn again", expectedCount: 0) { changed in
+            withObservationTracking { _ = (store.upcoming, store.history) } onChange: { changed() }
+            await store.rename { $0 == id ? "Release checklist" : nil }
+        }
+        #expect(storage.files["reminders.json"] == untouched && scheduler.scheduled == scheduled && scheduler.asked == asked)
+    }
+
+    /// Tug can quit before macOS has the new title.
+    @Test func aStartGivesMacOSTheTitleAgain() async {
+        let store = makeStore()
+        await store.set(note, at: later)
+        scheduler.refuses = { _ in true }
+        await store.rename { _ in "Release 2.0" }
+        #expect(makeStore().upcoming.map(\.subject.name) == ["Release 2.0"])
+        #expect(scheduler.texts.values.map(\.title) == ["Look at Release checklist"])
+        scheduler.refuses = { _ in false }
+        await makeStore().sync()
+        #expect(scheduler.texts.values.map(\.title) == ["Look at Release 2.0"])
+    }
+
+    /// An older Tug didn't do that at each save, and people can change the files while Tug is closed. After that only a save counts: a note is called
+    /// "New Note" while it has no text.
+    @Test func aStartFollowsTheTitlesOfNotes() async {
+        await makeStore().set(note, at: later)
+        let next = makeStore(), asked = scheduler.asked
+        let following = Task { await next.keepSynced(every: .milliseconds(1)) { _ in scheduler.scheduled > 1 ? "New Note" : "Release 2.0" } }
+        await until { scheduler.asked > asked + 5 }
+        following.cancel()
+        #expect(scheduler.texts.values.map(\.title) == ["Look at Release 2.0"] && makeStore().upcoming.map(\.subject.name) == ["Release 2.0"])
+    }
+
     @Test func aProblemNamesItsSubject() async {
         scheduler.isAllowed = false
         let store = makeStore()

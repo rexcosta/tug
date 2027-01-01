@@ -54,16 +54,18 @@ final class Features {
             actions: actions, claude: claude, storage: storage, showWindow: { windows.open(ActionsWindow.id) },
             showMessage: { windows.open($0.window.id) }
         )
-        // A deleted note takes its reminders with it.
+        // A deleted note takes its reminders with it, and one with another title gives it to them.
         notes = NoteStore(storage: storage, onDelete: { ids in
             Task { await reminders.removeAll(of: Set(ids.map(ReminderSubject.id(ofNote:)))) }
+        }, onSave: { note in
+            Task { await reminders.rename { $0 == note.id ? note.title : nil } }
         }, showWindow: { windows.open(NotesWindow.id) })
     }
 
     /// What Tug follows also while no window is open. Until the task is cancelled.
     func follow() async {
         async let news: Void = news.keepFresh()
-        async let synced: Void = reminders.keepSynced()
+        async let synced: Void = reminders.keepSynced { [notes] in notes.note($0)?.title }
         async let calendar: Void = calendar.follow(reminders)
         // In another time zone, a reminder for 9:00 comes at another moment.
         for await _ in NotificationCenter.default.notifications(named: .NSSystemTimeZoneDidChange).map({ _ in () }) { await reminders.sync() }

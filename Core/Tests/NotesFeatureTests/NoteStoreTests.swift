@@ -7,6 +7,7 @@ import TestSupport
 private final class Clock { var now = at("2026-12-17T10:00:00Z") }
 private final class Deleted { var ids: Set<Note.ID> = [] }
 private final class Shown { var times = 0 }
+private final class Saved { var notes: [Note] = [] }
 
 @MainActor @Suite struct NoteStoreTests {
     private let storage = MemoryStorage()
@@ -53,6 +54,29 @@ private final class Shown { var times = 0 }
         let note = store.add(text: "Item 7\nhttps://example.com/7")
         #expect(store.search == "" && store.shown.map(\.id) == [note.id] && store.selection == [note.id])
         #expect(try saved(note.id)?.text == "Item 7\nhttps://example.com/7")
+    }
+
+    /// For its reminders. With neither text nor files, a note keeps its last title there, as it keeps its last text on the disk.
+    @Test func theAppHearsOfEachNoteThatIsSaved() {
+        let saved = Saved(), store = NoteStore(storage: storage, saveDelay: .seconds(60), onSave: { saved.notes.append($0) })
+        let note = store.add(text: "Release 1.9\n- [ ] Tag the build"), other = store.add(text: "Shopping")
+        store.setText("Release 2.0\n- [ ] Tag the build", of: note.id)
+        #expect(saved.notes.map(\.title) == ["Release 1.9", "Shopping"])
+        store.flush()
+        store.setText("", of: note.id)
+        store.flush()
+        #expect(saved.notes.map(\.title) == ["Release 1.9", "Shopping", "Release 2.0"] && saved.notes.map(\.id) == [note.id, other.id, note.id])
+    }
+
+    /// In the list, it has the same name.
+    @Test func aNoteWithOnlyAFileIsSavedAsNewNote() throws {
+        let saved = Saved(), picture = NoteAttachment(fileName: "crash.png", size: 3, addedAt: clock.now)
+        let note = Note(text: "Crash at the start", createdAt: clock.now, attachments: [picture])
+        storage.write(try note.encoded(), to: "Notes/\(note.id.uuidString)/note.json")
+        let store = NoteStore(storage: storage, saveDelay: .seconds(60), onSave: { saved.notes.append($0) })
+        store.setText("", of: note.id)
+        store.flush()
+        #expect(saved.notes.map(\.title) == ["New Note"] && saved.notes.map(\.id) == [note.id])
     }
 
     // MARK: The question about large files

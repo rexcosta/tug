@@ -44,6 +44,7 @@ public final class NoteStore: NoteTaking {
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let saveDelay: Duration
     @ObservationIgnored private let onDelete: (Set<Note.ID>) -> Void
+    @ObservationIgnored private let onSave: (Note) -> Void
     @ObservationIgnored private let showWindow: () -> Void
     /// The notes with changes that wait for the timer.
     @ObservationIgnored private var unsaved: Set<Note.ID> = []
@@ -53,15 +54,17 @@ public final class NoteStore: NoteTaking {
     /// The names that copies still running hold, for each note, so that two drops never pick one name.
     @ObservationIgnored private var reserved: [Note.ID: Set<String>] = [:]
 
-    /// `onDelete` gets the IDs of deleted notes, so that the app can take back their reminders. `showWindow` opens the Notes window.
+    /// `onDelete` gets the IDs of deleted notes, so that the app can take back their reminders. `onSave` gets each note that was saved, because its
+    /// reminders need its title. `showWindow` opens the Notes window.
     public init(
         storage: any Storage, now: @escaping () -> Date = Date.init, saveDelay: Duration = .seconds(1),
-        onDelete: @escaping (Set<Note.ID>) -> Void = { _ in }, showWindow: @escaping () -> Void = {}
+        onDelete: @escaping (Set<Note.ID>) -> Void = { _ in }, onSave: @escaping (Note) -> Void = { _ in }, showWindow: @escaping () -> Void = {}
     ) {
         self.storage = storage
         self.now = now
         self.saveDelay = saveDelay
         self.onDelete = onDelete
+        self.onSave = onSave
         self.showWindow = showWindow
         load()
     }
@@ -281,6 +284,7 @@ public final class NoteStore: NoteTaking {
     private func write(_ note: Note) {
         guard !note.isEmpty, let data = try? note.encoded() else { return }
         storage.write(data, to: Self.file(of: note.id))
+        onSave(note)
     }
 
     private func load() {
