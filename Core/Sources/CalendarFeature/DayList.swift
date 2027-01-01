@@ -6,6 +6,15 @@ struct DayList: View {
     @Environment(CalendarStore.self) private var calendar
     let others: OtherFeatures
 
+    /// The selection is in a view of its own. Here, each click would work out the days again.
+    var body: some View { DayRowList(days: calendar.days(with: others.reminders.all), others: others) }
+}
+
+private struct DayRowList: View {
+    @Environment(CalendarStore.self) private var calendar
+    let days: [DayRows]
+    let others: OtherFeatures
+
     var body: some View {
         let text = calendar.text
 
@@ -16,7 +25,7 @@ struct DayList: View {
                     ListNote("Reading your calendar…")
                 }
             }
-            ForEach(calendar.days(with: others.reminders.all)) { day in
+            ForEach(days) { day in
                 Section(text.header(of: day.day)) {
                     if day.items.isEmpty, !calendar.isWaiting { ListNote("No events") }
                     ForEach(day.items) { item in
