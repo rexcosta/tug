@@ -5,7 +5,7 @@ import Testing
 import TestSupport
 @testable import StorageFeature
 
-@MainActor @Suite struct DataFolderViewTests {
+@MainActor @Suite(.oneAtATime) struct DataFolderViewTests {
     private let place = try! Place()
 
     /// The screen of a folder, with a folder panel that gives `chosen`. What the buttons do happens at once.

@@ -4,7 +4,7 @@ import Testing
 import TestSupport
 @testable import StorageFeature
 
-@MainActor @Suite struct FolderStorageTests {
+@MainActor @Suite(.oneAtATime) struct FolderStorageTests {
     private let place = try! Place()
     private let sources = try! temporaryFolder()
 

@@ -7,7 +7,7 @@ import VersionedFolder
 @testable import StorageFeature
 
 /// Moving from a folder that the person chose to another one. `FolderMoveTests` has the first move, out of Application Support.
-@MainActor @Suite struct ChangeFolderTests {
+@MainActor @Suite(.oneAtATime) struct ChangeFolderTests {
     private let place: Place
     private let other: URL
     private static let id = "11111111-8B86-D011-B42D-00C04FC964FF"

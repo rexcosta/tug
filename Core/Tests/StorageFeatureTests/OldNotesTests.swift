@@ -3,7 +3,7 @@ import Testing
 import TestSupport
 @testable import StorageFeature
 
-@MainActor @Suite struct OldNotesTests {
+@MainActor @Suite(.oneAtATime) struct OldNotesTests {
     private let place = try! Place()
     private let a = "6F9619FF-8B86-D011-B42D-00C04FC964FF", b = "7F9619FF-8B86-D011-B42D-00C04FC964FF"
 

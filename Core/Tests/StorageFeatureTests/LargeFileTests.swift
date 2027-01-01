@@ -6,7 +6,7 @@ import VersionedFolder
 @testable import StorageFeature
 
 /// Where a large attachment goes. With the real git.
-@MainActor @Suite struct LargeFileTests {
+@MainActor @Suite(.oneAtATime) struct LargeFileTests {
     private let place = try! Place(keepsHistory: true)
     private let path = "Notes/A/attachments/a.mov"
 

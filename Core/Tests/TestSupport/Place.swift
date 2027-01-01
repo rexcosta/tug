@@ -17,8 +17,12 @@ import StorageFeature
     public var beforeEachStep: @Sendable () throws -> Void = {}
     /// What happens to a copy before Tug looks at it.
     public var afterCopy: @Sendable (URL) throws -> Void = { _ in }
+    /// How long nothing may change before git makes a version by itself. Most tests say when they want one: on a busy Mac, another one would come
+    /// in between.
+    public var quiet: Duration = .seconds(3600)
     private let homeFolder: URL
     private let keepsHistory: Bool
+    private let hasStepWaiting = OSAllocatedUnfairLock(initialState: false)
 
     /// Most tests need no git, and are much faster without it.
     public init(keepsHistory: Bool = false) throws {
@@ -45,7 +49,7 @@ import StorageFeature
             try FileManager.default.moveItem(at: item, to: bin.appending(path: uniqueFileName(item.lastPathComponent, taken: Set(contents(of: bin)))))
         }
         return DataFolder(
-            home: home, usual: usual, preferences: preferences, keepsHistory: keepsHistory, trash: trash,
+            home: home, usual: usual, preferences: preferences, keepsHistory: keepsHistory, quiet: quiet, trash: trash,
             copyItem: { [beforeEachStep, afterCopy] in
                 try beforeEachStep()
                 try FileManager.default.copyItem(at: $0, to: $1)
@@ -56,11 +60,18 @@ import StorageFeature
     }
 
     /// Keeps Tug waiting before its next step on the disk, until the test calls what this gives. It counts for the folders that come after it.
+    /// After `patience` it goes on, so that code which waits when it should not fails its test instead of hanging.
     public func holdSteps() -> () -> Void {
         let isHeld = OSAllocatedUnfairLock(initialState: true)
-        beforeEachStep = { while isHeld.withLock(\.self) { usleep(1000) } }
+        beforeEachStep = { [hasStepWaiting] in
+            hasStepWaiting.withLock { $0 = true }
+            let deadline = ContinuousClock.now + patience
+            while isHeld.withLock(\.self), ContinuousClock.now < deadline { usleep(1000) }
+        }
         return { isHeld.withLock { $0 = false } }
     }
+    /// Whether Tug has come to a step that `holdSteps` holds.
+    public var isHolding: Bool { hasStepWaiting.withLock(\.self) }
 
     /// The files of a new start.
     public func open(retryDelay: Duration = .seconds(60)) async throws -> FolderStorage {
@@ -95,8 +106,6 @@ import StorageFeature
         guard git.terminationStatus == 0 else { throw CocoaError(.executableNotLoadable) }
         return String(decoding: data, as: UTF8.self)
     }
-
-    public var isWithoutVersions: Bool { (try? git("rev-parse", "HEAD")) == nil }
 }
 
 /// The names in a folder, sorted. None when it isn't there.

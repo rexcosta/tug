@@ -87,6 +87,7 @@ public final class DataFolder {
     @ObservationIgnored let usual: URL?
     @ObservationIgnored private let preferences: UserDefaults?
     @ObservationIgnored private let keepsHistory: Bool
+    @ObservationIgnored private let quiet: Duration
     @ObservationIgnored private let mover: FolderMove
     @ObservationIgnored private let isOtherTugOpen: @MainActor () -> Bool
 
@@ -104,14 +105,14 @@ public final class DataFolder {
         }
     }
 
-    /// `preferences` has the place, and what an older Tug kept there.
+    /// `preferences` has the place, and what an older Tug kept there. After `quiet` without a change, git makes a version.
     package init(
-        home: URL, usual: URL?, preferences: UserDefaults?, keepsHistory: Bool = true,
+        home: URL, usual: URL?, preferences: UserDefaults?, keepsHistory: Bool = true, quiet: Duration = .seconds(10),
         trash: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) },
         copyItem: @escaping @Sendable (URL, URL) throws -> Void = { try FileManager.default.copyItem(at: $0, to: $1) },
         isOtherTugOpen: @escaping @MainActor () -> Bool = DataFolder.isOtherTugOpen
     ) {
-        (self.home, self.usual, self.preferences, self.keepsHistory) = (home, usual, preferences, keepsHistory)
+        (self.home, self.usual, self.preferences, self.keepsHistory, self.quiet) = (home, usual, preferences, keepsHistory, quiet)
         (mover, self.isOtherTugOpen) = (FolderMove(trash: trash, copyItem: copyItem), isOtherTugOpen)
     }
 
@@ -547,6 +548,7 @@ public final class DataFolder {
         var settings = VersionedFolder.Settings(history: keepsHistory ? id.map(history) : nil, author: "Tug") { VersionTitle.text($0, $1) }
         settings.largeFiles = place.appending(path: "Large Files", directoryHint: .isDirectory)
         settings.trash = mover.trash
+        settings.quiet = quiet
         return settings
     }
 
