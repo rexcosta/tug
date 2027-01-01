@@ -131,6 +131,22 @@ private let dayBefore = ReminderRule(1, .days, .before), tenMinutes = ReminderRu
         withExtendedLifetime(window) {}
     }
 
+    /// Each row asks for it, and there can be thousands of events. So it is the same ID, but found without a look at the others.
+    @Test func aRowNeedsOnlyItsOwnEvent() async {
+        let holiday = macEvent("Holiday", days("2027-01-14", "2027-01-16"), planned: "2027-01-13T00:00:00Z", repeats: true)
+        let moved = standup(moments("2027-01-14T16:00:00Z", "2027-01-14T16:15:00Z"), planned: "2027-01-13T09:30:00Z"), review = macEvent("Review")
+        setup.mac.events = [holiday, moved, review]
+        let store = await setup.openStore(), gone = ReminderSubject(macEvent("Gone", repeats: true), among: [], in: calendar())
+        store.save(dentist)
+        let events = [CalendarEvent(holiday), CalendarEvent(moved), CalendarEvent(review), CalendarEvent(dentist)] + [CalendarEvent(gone, in: calendar())].compactMap(\.self)
+        #expect(events.map(store.subjectID) == events.map { store.subject(of: $0).id } && Set(events.map(store.subjectID)).count == 5)
+
+        await confirmation("It looked at what was read", expectedCount: 0) { looked in
+            withObservationTracking { _ = events.map(store.subjectID) } onChange: { looked() }
+            await store.read()
+        }
+    }
+
     private func standup(_ time: EventTime, planned: String) -> MacEvent {
         macEvent("Team standup", time, id: "standup-1", planned: planned, repeats: true)
     }

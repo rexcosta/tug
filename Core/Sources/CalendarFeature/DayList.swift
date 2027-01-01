@@ -64,7 +64,7 @@ private struct EventRow: View {
         ) {
             EventMark(calendar: row.event.calendar, size: 9)
         } extra: {
-            ReminderMark(reminders: reminders, id: calendar.subject(of: row.event).id)
+            ReminderMark(reminders: reminders, id: calendar.subjectID(of: row.event))
         }
     }
 }

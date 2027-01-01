@@ -273,6 +273,15 @@ public final class CalendarStore {
         }
     }
 
+    /// Its ID. Each row of the list asks for it, and it needs no look at the other events.
+    func subjectID(of event: CalendarEvent) -> ReminderSubject.ID {
+        switch event.source {
+        case .own(let id): ReminderSubject.id(ofEvent: id)
+        case .mac(let mac): ReminderSubject(mac, among: [], in: calendar).id
+        case .reminder(let subject): subject.id
+        }
+    }
+
     /// Goes to its day, and selects it. The window can still be closed.
     public func show(_ subject: ReminderSubject) {
         guard let event = subject.event else { return }
