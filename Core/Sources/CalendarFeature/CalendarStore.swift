@@ -217,7 +217,7 @@ public final class CalendarStore {
         guard look() else { return }
         var answer = await mac.read(range)
         // The access went away meanwhile, and is back. Once more, and not until it works: that could go on without end.
-        if answer == nil, !Task.isCancelled, look() { answer = await mac.read(range) }
+        if answer == nil, look() { answer = await mac.read(range) }
         guard !Task.isCancelled, look(), var reading = answer else { return }
 
         var known: Set<CalendarEvent.ID> = []
@@ -408,7 +408,7 @@ public final class CalendarStore {
     func save(_ draft: EventDraft, telling reminders: any EventReminding) async {
         let event = draft.event
         save(event)
-        // The sheet has always said that these are over. Of one that has passed since it opened, the reminders say so.
+        // What was over when the sheet opened, its list has said all the time. What has passed since then can't be set, and the reminders say so.
         let rules = draft.rules.filter { $0.date(for: event.time, in: calendar) > draft.openedAt }
         await reminders.save(ReminderSubject(event), adding: rules, deleting: draft.gone, openedAt: draft.openedAt)
     }

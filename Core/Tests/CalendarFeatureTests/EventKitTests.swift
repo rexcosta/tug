@@ -48,7 +48,10 @@ import TestSupport
     }
 
     /// The ID of its server is the same on each Mac, but a server can leave it empty. All events without one would be the same event.
-    @Test func anEmptyIDOfTheServerIsNone() throws {
+    @Test func itHasTheIDOfItsServerUnlessThatIsEmpty() throws {
+        final class WithID: EKEvent { override var calendarItemExternalIdentifier: String! { "server-1" } }
+        #expect(try event("2027-01-14T11:00:00Z", "2027-01-14T11:45:00Z", as: WithID.self).id == "server-1")
+
         final class WithoutID: EKEvent { override var calendarItemExternalIdentifier: String! { "" } }
         let first = try event("2027-01-14T11:00:00Z", "2027-01-14T11:45:00Z", as: WithoutID.self)
         let second = try event("2027-01-14T11:00:00Z", "2027-01-14T11:45:00Z", as: WithoutID.self)
@@ -91,19 +94,19 @@ import TestSupport
             lock.withLock { count -= 1 }
             super.removeObserver(observer)
         }
-
-        func sayThatSomethingChanged() { post(name: .EKEventStoreChanged, object: nil) }
     }
 
     /// An account that syncs changes many events in a row, and Tug reads once for all of them. The first ones come before anybody takes them.
-    @Test func manyChangesInARowAreOne() async {
+    /// Other notices of macOS are no change.
+    @Test(arguments: [(Notification.Name.EKEventStoreChanged, 1), (.NSCalendarDayChanged, 0)])
+    func manyChangesInARowAreOne(notice: Notification.Name, changed: Int) async {
         let center = Center(), changes = EventKitCalendar(center: center).changes()
-        for _ in 1...50 { center.sayThatSomethingChanged() }
+        for _ in 1...50 { center.post(name: notice, object: nil) }
         // A cancelled task takes what is there, and doesn't wait for more.
         let taking = Task { await changes.reduce(0) { count, _ in count + 1 } }
         taking.cancel()
         let count = await taking.value
-        #expect(count == 1)
+        #expect(count == changed)
     }
 
     @Test @MainActor func eachLaterChangeCountsToo() async throws {
@@ -111,7 +114,7 @@ import TestSupport
         var count = 0
         let taking = Task { for await _ in changes { count += 1 } }
         for expected in 1...3 {
-            center.sayThatSomethingChanged()
+            center.post(name: .EKEventStoreChanged, object: nil)
             await until { count == expected }
             try #require(count == expected)
         }

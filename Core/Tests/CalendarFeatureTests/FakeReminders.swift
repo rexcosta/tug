@@ -11,7 +11,7 @@ import TestSupport
         var event: ReminderSubject
         var rules: [ReminderRule] = []
         var gone: Set<Reminder.ID> = []
-        /// The sheet.
+        /// When the sheet opened.
         var openedAt = at("2027-01-14T14:20:00Z")
     }
 

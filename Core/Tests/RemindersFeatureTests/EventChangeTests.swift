@@ -294,6 +294,7 @@ private let weekBefore = ReminderRule(1, .weeks, .before), monthAfter = Reminder
         clock.now = at("2027-01-14T15:10:00Z")
         await store.apply([event.id: .missing])
         clock.now = at("2027-01-14T15:20:00Z")
+        await store.apply([event.id: .missing])
         await store.snooze(try #require(store.history.first).id)
         #expect(store.all.map(\.dueAt) == [at("2027-01-14T16:20:00Z")] && store.all.map(\.stoppedAt) == [at("2027-01-14T15:10:00Z")])
         clock.now = at(look)
@@ -305,6 +306,16 @@ private let weekBefore = ReminderRule(1, .weeks, .before), monthAfter = Reminder
         #expect(store.all.map(\.dueAt) == [at("2027-01-14T16:20:00Z")] && store.all.first?.stoppedAt == nil && isInSync(store))
         await store.add([monthAfter], to: event)
         #expect(store.all.last?.stoppedAt == nil && isInSync(store))
+    }
+
+    /// So nobody knows about the event.
+    @Test func whatIsPutOffWithoutItsCalendarComes() async throws {
+        let store = makeStore()
+        await store.add([hourBefore], to: event)
+        clock.now = at("2027-01-14T15:10:00Z")
+        await store.apply([event.id: .unknown])
+        await store.snooze(try #require(store.history.first).id)
+        #expect(store.all.map(\.dueAt) == [at("2027-01-14T16:10:00Z")] && store.all.first?.stoppedAt == nil && isInSync(store))
     }
 
     /// The event took place, and its account dropped it later.
@@ -360,11 +371,12 @@ private let weekBefore = ReminderRule(1, .weeks, .before), monthAfter = Reminder
 
     /// The sheet may not have said so. One that moved is unread, and a new one can't be set anymore.
     @Test func whatPassesWhileTheSheetIsOpenIsNotLost() async {
-        let store = makeStore(), openedAt = clock.now, soon = ReminderSubject.event(moments("2027-01-10T12:12:00Z", "2027-01-10T12:42:00Z"))
-        await store.add([dayBefore, minutesBefore], to: .event())
-        clock.now = at("2027-01-10T12:05:20Z")
+        let store = makeStore(), openedAt = clock.now, soon = ReminderSubject.event(moments("2027-01-10T13:00:00Z", "2027-01-10T13:30:00Z"))
+        await store.add([hourBefore, minutesBefore], to: .event())
+        clock.now = at("2027-01-10T12:55:20Z")
         await store.save(soon, adding: [ReminderRule(8, .minutes, .before), start], deleting: [], openedAt: openedAt)
-        #expect(store.history.map(\.rule) == [minutesBefore, dayBefore] && store.unread.map(\.rule) == [minutesBefore])
+        // An hour before is when the sheet opened.
+        #expect(store.history.map(\.rule) == [minutesBefore, hourBefore] && store.unread.map(\.rule) == [minutesBefore])
         #expect(store.upcoming.map(\.rule) == [start] && isInSync(store) && store.problem == .failed("That time has already passed"))
     }
 

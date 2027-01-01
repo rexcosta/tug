@@ -90,6 +90,6 @@ import TestSupport
         mac.isInterrupted = false
         mac.beforeAnswer = { mac.access = .refused }
         await store.read()
-        #expect(store.access == .refused && store.list == ["2027-01-14"] && !store.isWaiting)
+        #expect(store.access == .refused && store.list == ["2027-01-14"] && !store.isWaiting && mac.refusals == 0)
     }
 }

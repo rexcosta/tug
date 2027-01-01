@@ -39,8 +39,8 @@ private let dayBefore = ReminderRule(1, .days, .before), tenMinutes = ReminderRu
 
     /// An event of last week. The sheet has said so.
     @Test func whatIsOverIsNotSet() async {
-        let store = setup.makeStore()
-        var draft = EventDraft(OwnEvent(id: UUID(), title: "Dentist", notes: "", time: moments("2027-01-07T16:00:00Z", "2027-01-07T16:30:00Z")), now: setup.now, in: calendar())
+        let store = setup.makeStore(), lastWeek = moments("2027-01-07T16:00:00Z", "2027-01-07T16:30:00Z")
+        var draft = EventDraft(OwnEvent(id: UUID(), title: "Dentist", notes: "", time: lastWeek), now: setup.now, in: calendar())
         draft.add(dayBefore)
         draft.add(monthAfter)
         await store.save(draft, telling: reminders)
@@ -53,12 +53,14 @@ private let dayBefore = ReminderRule(1, .days, .before), tenMinutes = ReminderRu
         store.save(dentist)
         if isNew { store.newEvent() } else { store.edit(dentist) }
         var draft = try #require(store.editing)
-        // This one is over from the beginning.
-        draft.add(ReminderRule(2, .hours, .before))
+        // At 14:20, so this one is over from the beginning.
+        draft.add(ReminderRule(isNew ? 40 : 100, .minutes, .before))
         draft.add(tenMinutes)
+        #expect(store.reminders(of: draft, in: reminders).map(\.isOver) == [true, false])
         (setup.now, reminders.now) = (at("2027-01-14T15:50:20Z"), at("2027-01-14T15:50:20Z"))
+        #expect(store.reminders(of: draft, in: reminders).map(\.isOver) == [true, true])
         await store.save(draft, telling: reminders)
-        #expect(reminders.saves.map(\.rules) == [[tenMinutes]])
+        #expect(reminders.saves.map(\.rules) == [[tenMinutes]] && reminders.saves.map(\.openedAt) == [at("2027-01-14T14:20:00Z")])
     }
 
     @Test func deletingSaysHowManyGo() async {
@@ -152,7 +154,7 @@ private let dayBefore = ReminderRule(1, .days, .before), tenMinutes = ReminderRu
         setup.mac.events = [holiday, moved, review]
         let store = await setup.openStore(), gone = ReminderSubject(macEvent("Gone", repeats: true), among: [], in: calendar())
         store.save(dentist)
-        let events = [CalendarEvent(holiday), CalendarEvent(moved), CalendarEvent(review), CalendarEvent(dentist)] + [CalendarEvent(gone, in: calendar())].compactMap(\.self)
+        let events = [holiday, moved, review].map(CalendarEvent.init) + [CalendarEvent(dentist), CalendarEvent(gone, in: calendar())].compactMap(\.self)
         #expect(events.map(store.subjectID) == events.map { store.subject(of: $0).id } && Set(events.map(store.subjectID)).count == 5)
 
         await confirmation("It looked at what was read", expectedCount: 0) { looked in

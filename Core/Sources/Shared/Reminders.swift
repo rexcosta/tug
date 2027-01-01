@@ -173,8 +173,8 @@ public struct Reminder: Codable, Hashable, Identifiable, Sendable {
     /// Never while it has stopped.
     public func isDue(at now: Date) -> Bool { stoppedAt == nil && dueAt <= now }
 
-    /// When the person has changed its event in the sheet, which says when each reminder comes, or that its time is over. They may have missed that
-    /// when it has passed since the sheet opened.
+    /// When the person has changed its event in the sheet, which says when each reminder comes, or that its time is over. One that has passed since
+    /// the sheet opened is unread: they may have missed that.
     public func saved(with event: ReminderSubject, openedAt: Date, in calendar: Calendar) -> Reminder {
         var new = self
         new.subject = event
