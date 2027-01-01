@@ -213,11 +213,11 @@ public final class ReminderStore: EventReminding {
         if hasChanged { _ = await arrange() }
     }
 
-    public func save(_ event: ReminderSubject, adding rules: [ReminderRule], deleting gone: Set<Reminder.ID>) async {
+    public func save(_ event: ReminderSubject, adding rules: [ReminderRule], deleting gone: Set<Reminder.ID>, openedAt: Date) async {
         let calendar = calendar()
-        let hasChanged = await change { reminder, now in
+        let hasChanged = await change { reminder, _ in
             if gone.contains(reminder.id) { return nil }
-            return reminder.subject.id == event.id ? reminder.saved(with: event, at: now, in: calendar) : reminder
+            return reminder.subject.id == event.id ? reminder.saved(with: event, openedAt: openedAt, in: calendar) : reminder
         }
         if hasChanged { _ = await arrange() }
         await add(rules, to: event)

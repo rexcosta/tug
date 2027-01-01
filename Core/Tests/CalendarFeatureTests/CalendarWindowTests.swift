@@ -155,7 +155,7 @@ private struct Host: View {
         store.save(dentist)
         let page = TestSupport.draw(EventPage(others: OtherFeatures()).environment(store))
         #expect(press("Delete…", in: page) && store.deleting == dentist && store.list == ["2027-01-14 Dentist"])
-        #expect(press("Edit…", in: page) && store.editing == EventDraft(dentist, in: calendar()))
+        #expect(press("Edit…", in: page) && store.editing == EventDraft(dentist, now: setup.now, in: calendar()))
     }
 
     /// Tug never changes those.
@@ -177,7 +177,7 @@ private struct Host: View {
         await until { store.selected != nil }
         #expect(store.list == ["2027-01-20 New Event"] && store.selected?.title == "New Event")
 
-        var draft = EventDraft(try #require(store.selected.flatMap(store.own)), in: calendar())
+        var draft = EventDraft(try #require(store.selected.flatMap(store.own)), now: setup.now, in: calendar())
         draft.title = "Dentist"
         let changing = TestSupport.draw(EventSheet(draft: draft, reminders: FakeReminders()).environment(store))
         #expect(!press("Create", in: changing) && press("Save", in: changing))

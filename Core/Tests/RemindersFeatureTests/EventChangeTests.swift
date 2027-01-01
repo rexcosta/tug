@@ -178,17 +178,17 @@ private let weekBefore = ReminderRule(1, .weeks, .before), monthAfter = Reminder
 
     @Test func aNewTitleInTheSheetChangesNothingElse() {
         let named = ReminderSubject.macEvent(title: "Dentist, new address")
-        #expect(all.map { $0.saved(with: named, at: now, in: calendar()).dueAt } == all.map(\.dueAt))
-        #expect(all.map { $0.saved(with: named, at: now, in: calendar()) } == all.map { after(.found(named), $0) })
+        #expect(all.map { $0.saved(with: named, openedAt: now, in: calendar()).dueAt } == all.map(\.dueAt))
+        #expect(all.map { $0.saved(with: named, openedAt: now, in: calendar()) } == all.map { after(.found(named), $0) })
     }
 
     /// The sheet has said when each of them comes, or that it is over.
     @Test func theSheetDecidesWhenEachComes() {
         let later = event(20), closer = event(10, 18)
         let again = Reminder(subject: later, dueAt: at("2027-01-13T16:00:00Z"), rule: weekBefore)
-        #expect([wentOff, putOff].map { $0.saved(with: later, at: now, in: calendar()) } == [again, again])
+        #expect([wentOff, putOff].map { $0.saved(with: later, openedAt: now, in: calendar()) } == [again, again])
         let over = Reminder(subject: closer, dueAt: at("2027-01-09T18:00:00Z"), isRead: true, rule: dayBefore)
-        #expect(toCome.saved(with: closer, at: now, in: calendar()) == over)
+        #expect(toCome.saved(with: closer, openedAt: now, in: calendar()) == over)
     }
 }
 
@@ -351,11 +351,21 @@ private let weekBefore = ReminderRule(1, .weeks, .before), monthAfter = Reminder
         await store.add([dayBefore, minutesBefore], to: own)
         await store.add([dayBefore], to: event)
         let gone = try #require(store.all.first { $0.rule == dayBefore && $0.subject == own })
-        await store.save(moved, adding: [monthAfter], deleting: [gone.id])
+        await store.save(moved, adding: [monthAfter], deleting: [gone.id], openedAt: clock.now)
         #expect(store.all.filter { $0.subject == moved }.map(\.dueAt) == [at("2027-01-20T15:50:00Z"), at("2027-02-20T09:00:00Z")])
         #expect(store.all.count == 3 && isInSync(store) && store.problem == nil)
-        await store.save(own, adding: [], deleting: [])
+        await store.save(own, adding: [], deleting: [], openedAt: clock.now)
         #expect(store.upcoming.map(\.dueAt) == [at("2027-01-13T16:00:00Z"), at("2027-01-14T15:50:00Z"), at("2027-02-14T09:00:00Z")] && isInSync(store))
+    }
+
+    /// The sheet may not have said so. One that moved is unread, and a new one can't be set anymore.
+    @Test func whatPassesWhileTheSheetIsOpenIsNotLost() async {
+        let store = makeStore(), openedAt = clock.now, soon = ReminderSubject.event(moments("2027-01-10T12:12:00Z", "2027-01-10T12:42:00Z"))
+        await store.add([dayBefore, minutesBefore], to: .event())
+        clock.now = at("2027-01-10T12:05:20Z")
+        await store.save(soon, adding: [ReminderRule(8, .minutes, .before), start], deleting: [], openedAt: openedAt)
+        #expect(store.history.map(\.rule) == [minutesBefore, dayBefore] && store.unread.map(\.rule) == [minutesBefore])
+        #expect(store.upcoming.map(\.rule) == [start] && isInSync(store) && store.problem == .failed("That time has already passed"))
     }
 
     /// The person may have switched the notifications off since then. What is there already moves all the same.
@@ -363,7 +373,7 @@ private let weekBefore = ReminderRule(1, .weeks, .before), monthAfter = Reminder
         let store = makeStore(), moved = ReminderSubject.event(moments("2027-01-20T16:00:00Z", "2027-01-20T16:30:00Z"))
         await store.add([dayBefore], to: .event())
         scheduler.isAllowed = false
-        await store.save(moved, adding: [monthAfter], deleting: [])
+        await store.save(moved, adding: [monthAfter], deleting: [], openedAt: clock.now)
         #expect(store.all.map(\.dueAt) == [at("2027-01-19T16:00:00Z")] && store.problem == .notAllowed && isInSync(store))
     }
 

@@ -22,6 +22,8 @@ struct EventDraft: Identifiable, Equatable {
 
     let id: UUID
     let isNew: Bool
+    /// When the sheet opened.
+    let openedAt: Date
     var title: String
     var notes: String
     var added: [NewReminder] = []
@@ -43,13 +45,13 @@ struct EventDraft: Identifiable, Equatable {
             // In the last hour of a day, the next one is tomorrow.
             Day(hour, in: calendar) == day ? hour : hour.addingTimeInterval(-3600)
         }
-        (id, isNew, title, notes, isAllDay) = (UUID(), true, "", "", false)
+        (id, isNew, openedAt, title, notes, isAllDay) = (UUID(), true, now, "", "", false)
         (firstDay, lastDay, startTime, endTime, self.calendar) = (day, day, start, start.addingTimeInterval(3600), calendar)
     }
 
-    init(_ event: OwnEvent, in calendar: Calendar) {
+    init(_ event: OwnEvent, now: Date, in calendar: Calendar) {
         let days = event.time.days(in: calendar)
-        (id, isNew, title, notes) = (event.id, false, event.title, event.notes)
+        (id, isNew, openedAt, title, notes) = (event.id, false, now, event.title, event.notes)
         (firstDay, lastDay, self.calendar) = (days.lowerBound, days.upperBound, calendar)
         switch event.time {
         // Times to start with, in case it gets some.
@@ -106,7 +108,7 @@ struct EventDraft: Identifiable, Equatable {
             ReminderRow(id: id, title: event.event.flatMap { rule?.title(for: $0.time) } ?? "Reminder", date: date, isOver: date <= now)
         }
         let old = saved.filter { $0.subject.id == event.id && !gone.contains($0.id) }
-            .map { row(.saved($0.id), $0.rule, $0.saved(with: event, at: now, in: calendar).dueAt) }
+            .map { row(.saved($0.id), $0.rule, $0.saved(with: event, openedAt: openedAt, in: calendar).dueAt) }
         let new = added.filter { !$0.isCustom }
             .compactMap { new in new.rule.rule.map { row(.new(new.id), $0, $0.date(for: self.event.time, in: calendar)) } }
         return (old + new).sorted { $0.date < $1.date }

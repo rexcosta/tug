@@ -396,7 +396,7 @@ public final class CalendarStore {
         lookAtTheDay()
         editing = EventDraft(on: chosenDay, now: now(), in: calendar)
     }
-    func edit(_ event: OwnEvent) { editing = EventDraft(event, in: calendar) }
+    func edit(_ event: OwnEvent) { editing = EventDraft(event, now: now(), in: calendar) }
 
     /// Those in the sheet, as they are once the event is saved.
     func reminders(of draft: EventDraft, in reminders: any EventReminding) -> [EventDraft.ReminderRow] { draft.reminders(reminders.all, now: now()) }
@@ -408,9 +408,9 @@ public final class CalendarStore {
     func save(_ draft: EventDraft, telling reminders: any EventReminding) async {
         let event = draft.event
         save(event)
-        // The sheet has said which ones are over.
-        let rules = draft.rules.filter { reminders.date(of: $0, for: event.time) != nil }
-        await reminders.save(ReminderSubject(event), adding: rules, deleting: draft.gone)
+        // The sheet has always said that these are over. Of one that has passed since it opened, the reminders say so.
+        let rules = draft.rules.filter { $0.date(for: event.time, in: calendar) > draft.openedAt }
+        await reminders.save(ReminderSubject(event), adding: rules, deleting: draft.gone, openedAt: draft.openedAt)
     }
 
     /// With all of its reminders.

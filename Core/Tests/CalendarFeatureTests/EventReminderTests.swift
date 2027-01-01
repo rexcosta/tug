@@ -21,14 +21,14 @@ private let dayBefore = ReminderRule(1, .days, .before), tenMinutes = ReminderRu
 
     @Test func savingTellsTheReminders() async throws {
         let store = setup.makeStore()
-        var draft = EventDraft(dentist, in: calendar())
+        var draft = EventDraft(dentist, now: setup.now, in: calendar())
         draft.add(tenMinutes)
         draft.add(monthAfter)
         await store.save(draft, telling: reminders)
         #expect(store.selected?.title == "Dentist" && store.list == ["2027-01-14 Dentist"])
         #expect(reminders.saves == [.init(event: ReminderSubject(event: .init(own: dentist.id, time: dentist.time), title: "Dentist"), rules: [tenMinutes, monthAfter])])
 
-        draft = EventDraft(try #require(store.selected.flatMap(store.own)), in: calendar())
+        draft = EventDraft(try #require(store.selected.flatMap(store.own)), now: setup.now, in: calendar())
         (draft.title, draft.start) = ("Dentist in Porto", at("2027-01-20T16:00:00Z"))
         draft.delete(.saved("event:1@2"))
         draft.add(dayBefore)
@@ -40,11 +40,25 @@ private let dayBefore = ReminderRule(1, .days, .before), tenMinutes = ReminderRu
     /// An event of last week. The sheet has said so.
     @Test func whatIsOverIsNotSet() async {
         let store = setup.makeStore()
-        var draft = EventDraft(OwnEvent(id: UUID(), title: "Dentist", notes: "", time: moments("2027-01-07T16:00:00Z", "2027-01-07T16:30:00Z")), in: calendar())
+        var draft = EventDraft(OwnEvent(id: UUID(), title: "Dentist", notes: "", time: moments("2027-01-07T16:00:00Z", "2027-01-07T16:30:00Z")), now: setup.now, in: calendar())
         draft.add(dayBefore)
         draft.add(monthAfter)
         await store.save(draft, telling: reminders)
         #expect(reminders.saves.map(\.rules) == [[monthAfter]] && store.list == ["2027-01-07 Dentist"])
+    }
+
+    /// The sheet may not have said so. The reminders do, as for each that is chosen too late.
+    @Test(arguments: [true, false]) func whatPassesWhileTheSheetIsOpenIsNotLeftOut(isNew: Bool) async throws {
+        let store = setup.makeStore()
+        store.save(dentist)
+        if isNew { store.newEvent() } else { store.edit(dentist) }
+        var draft = try #require(store.editing)
+        // This one is over from the beginning.
+        draft.add(ReminderRule(2, .hours, .before))
+        draft.add(tenMinutes)
+        (setup.now, reminders.now) = (at("2027-01-14T15:50:20Z"), at("2027-01-14T15:50:20Z"))
+        await store.save(draft, telling: reminders)
+        #expect(reminders.saves.map(\.rules) == [[tenMinutes]])
     }
 
     @Test func deletingSaysHowManyGo() async {
@@ -177,7 +191,7 @@ private let dayBefore = ReminderRule(1, .days, .before), tenMinutes = ReminderRu
         let store = setup.makeStore(), over = reminder(dayBefore, "2027-01-13T16:00:00Z", isRead: true), next = reminder(tenMinutes, "2027-01-14T15:50:00Z")
         store.save(dentist)
         reminders.all = [over, next]
-        let sheet = sheet(EventDraft(dentist, in: calendar()), store), texts = spoken(in: sheet)
+        let sheet = sheet(EventDraft(dentist, now: setup.now, in: calendar()), store), texts = spoken(in: sheet)
         #expect(texts.drop { $0 != "1 day before" }.filter { !$0.hasPrefix("Delete") }.prefix(4) == ["1 day before", "already over", "10 minutes before", "Today at 15:50"])
 
         // Nothing is deleted before the person saves.
@@ -192,7 +206,7 @@ private let dayBefore = ReminderRule(1, .days, .before), tenMinutes = ReminderRu
     /// What is over can't be chosen, and what is there already neither. Custom… adds fields.
     @Test func theSheetOffersTheRest() {
         let store = setup.makeStore()
-        var draft = EventDraft(dentist, in: calendar())
+        var draft = EventDraft(dentist, now: setup.now, in: calendar())
         reminders.all = [reminder(tenMinutes, "2027-01-14T15:50:00Z")]
         let menu = draw(VStack { DraftReminderTimes(draft: Binding(get: { draft }, set: { draft = $0 }), reminders: reminders).environment(store) })
         #expect(!press("1 Day Before", in: menu) && !press("10 Minutes Before", in: menu) && draft.rules.isEmpty)
@@ -226,7 +240,7 @@ private let dayBefore = ReminderRule(1, .days, .before), tenMinutes = ReminderRu
     @Test func manyFitInTheSheet() throws {
         let store = setup.makeStore()
         reminders.all = (1...40).map { Reminder(subject: ReminderSubject(dentist), dueAt: at("2027-01-14T16:00:00Z") - Double($0) * 60, rule: ReminderRule($0, .minutes, .before)) }
-        let sheet = sheet(EventDraft(dentist, in: calendar()), store)
+        let sheet = sheet(EventDraft(dentist, now: setup.now, in: calendar()), store)
         #expect(try #require(sheet.contentView).fittingSize.height < 560)
     }
 }
