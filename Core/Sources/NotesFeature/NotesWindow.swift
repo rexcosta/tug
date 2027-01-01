@@ -90,7 +90,7 @@ private struct NoteList: View {
                         Text("Exporting…").font(.callout).foregroundStyle(.secondary)
                     }
                 }
-                if notes.unreadableCount > 0 { unreadable }
+                UnreadableLine(notes.unreadableCount, "note")
                 HStack(spacing: 4) {
                     Button { notes.add() } label: {
                         Image(systemName: "plus")
@@ -125,14 +125,6 @@ private struct NoteList: View {
     private var question: String {
         if deleting.count == 1, let id = deleting.first, let note = notes.note(id) { return "Delete “\(note.title)”?" }
         return "Delete \(deleting.count) notes?"
-    }
-
-    @ViewBuilder private var unreadable: some View {
-        let count = notes.unreadableCount
-        Label(count == 1 ? "1 note can’t be read" : "\(count) notes can’t be read", systemImage: "exclamationmark.triangle")
-            .font(.callout)
-            .foregroundStyle(.secondary)
-            .help("Tug leaves them unchanged in its folder.")
     }
 }
 

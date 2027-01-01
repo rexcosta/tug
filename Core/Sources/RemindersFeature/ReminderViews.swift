@@ -179,7 +179,7 @@ struct RemindersPanel: View {
             if canClear || reminders.unreadableCount > 0 {
                 Divider()
                 HStack {
-                    if reminders.unreadableCount > 0 { unreadable }
+                    UnreadableLine(reminders.unreadableCount, "reminder")
                     Spacer()
                     if canClear { Button("Clear History") { Task { await reminders.clearHistory() } }.controlSize(.small) }
                 }
@@ -189,14 +189,6 @@ struct RemindersPanel: View {
         .frame(width: 400)
         .task(id: tab) { new = tab == .history ? await reminders.enterHistory() : [] }
         .environment(reminders)
-    }
-
-    private var unreadable: some View {
-        let count = reminders.unreadableCount
-        return Label(count == 1 ? "1 reminder can’t be read" : "\(count) reminders can’t be read", systemImage: "exclamationmark.triangle")
-            .font(.callout)
-            .foregroundStyle(.secondary)
-            .help("Tug leaves them unchanged in its folder.")
     }
 
     private func title(_ name: String, _ count: Int) -> String { count > 0 ? "\(name) (\(count))" : name }
