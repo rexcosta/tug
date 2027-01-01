@@ -37,7 +37,8 @@ public struct ReminderSubject: Codable, Hashable, Identifiable, Sendable {
     public var repo: String
     /// Only a PR has one.
     public var number: Int?
-    /// The title of the PR, the note, the news item, the work item or the event when the reminder was set; nil for a repository.
+    /// The title of the PR, the note, the news item, the work item or the event when the reminder was set; nil for a repository. When a note or an
+    /// event gets another one, the reminder does too.
     public var title: String?
     /// The page on GitHub or in Jira, or the page of a news item; nil for a note and an event.
     public var url: URL?
@@ -79,7 +80,7 @@ public struct ReminderSubject: Codable, Hashable, Identifiable, Sendable {
         }
     }
 
-    /// A note shows the title that it has now, which may differ from the one that the reminder saved.
+    /// A note shows the title that it has now. The reminder gets that one only when the note is saved.
     public func name(noteTitle: (UUID) -> String?) -> String {
         if case .note(let id) = kind, let title = noteTitle(id) { return title }
         return name

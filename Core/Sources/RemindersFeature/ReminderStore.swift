@@ -64,7 +64,8 @@ public final class ReminderStore: EventReminding {
     @ObservationIgnored private var missing: [ReminderSubject.ID: Date] = [:]
     /// Those that wait in macOS with an old text.
     @ObservationIgnored private var outdated: Set<Reminder.ID> = []
-    /// The time zone of those texts. Nil until Tug has looked: the Mac may have been in another one the last time.
+    /// The time zone of those texts. Nil until Tug has looked: the Mac may have been in another one the last time, or Tug quit before macOS had
+    /// the new title of a note.
     @ObservationIgnored private var zoneOfTexts: TimeZone?
     @ObservationIgnored private var lastArrangement: Task<[Reminder.ID: String], Never>?
     @ObservationIgnored private var nextCheck: Task<Void, Never>?
@@ -201,6 +202,22 @@ public final class ReminderStore: EventReminding {
         _ = await arrange()
     }
 
+    // MARK: Reminders whose note changes
+
+    /// The reminders of notes get the titles that these have now, and so does the notification that waits. Without a title, a reminder keeps its own.
+    public func rename(_ noteTitle: (UUID) -> String?) async {
+        func renamed(_ reminder: Reminder) -> Reminder {
+            guard let title = reminder.subject.note.flatMap(noteTitle) else { return reminder }
+            var reminder = reminder
+            reminder.subject.title = title
+            return reminder
+        }
+        // A note is saved after each pause in typing, and mostly keeps its title. What shows reminders isn't drawn again then.
+        guard all.contains(where: { renamed($0) != $0 }) else { return }
+        _ = await change { reminder, _ in renamed(reminder) }
+        _ = await arrange()
+    }
+
     // MARK: Reminders whose event changes
 
     public func apply(_ fates: [ReminderSubject.ID: EventFate]) async {
@@ -316,13 +333,15 @@ public final class ReminderStore: EventReminding {
         _ = await change { reminder, now in reminder.stoppedAt == nil ? reminder.after(.found(reminder.subject), at: now, in: calendar) : reminder }
         if zoneOfTexts != calendar.timeZone {
             zoneOfTexts = calendar.timeZone
-            outdated.formUnion(waiting.filter { $0.subject.event != nil }.map(\.id))
+            outdated.formUnion(waiting.filter { $0.subject.event != nil || $0.subject.note != nil }.map(\.id))
         }
         _ = await arrange()
     }
 
-    /// Syncs now and then at every interval, until the task is cancelled.
-    public func keepSynced(every interval: Duration = .seconds(300)) async {
+    /// Syncs now and then at every interval, until the task is cancelled. First, the reminders of notes get the titles that these have now: an older
+    /// Tug didn't do that at each save, and people can change the files while Tug is closed.
+    public func keepSynced(every interval: Duration = .seconds(300), noteTitle: @MainActor (UUID) -> String?) async {
+        await rename(noteTitle)
         while !Task.isCancelled {
             await sync()
             try? await Task.sleep(for: interval)

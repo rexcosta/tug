@@ -43,7 +43,7 @@ macOS shows a notification, such as **Look at app-ios #1831** with the title of 
 
 If the PR was merged or closed, or the repository was archived or renamed, Tug says that it can't find it, and offers to open it in the browser.
 
-The notification of a note says **Look at** and the title of the note. It has no **Open in Browser**: click it to see the note in the Notes window.
+The notification of a note says **Look at** and the title of the note. If you change the title after you set the reminder, the notification says the new one. It has no **Open in Browser**: click it to see the note in the Notes window.
 
 The notification of a news item says **Look at** and the title of the item. Click it to open the page in your browser.
 
