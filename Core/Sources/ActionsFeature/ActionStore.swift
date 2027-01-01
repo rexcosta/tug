@@ -42,7 +42,7 @@ struct ActionsFile: Codable {
     private static let path = "actions.json"
 
     /// Nil until the first launch has made some.
-    var actions: [Action]?
+    var actions: SavedList<Action>?
     /// Folder paths by "owner/repo" in lower case, because GitHub ignores the case of names, by "news", and by "jira:site/project".
     var folders: [String: String]?
     /// The folder linked last.
@@ -61,7 +61,13 @@ struct ActionsFile: Codable {
 /// The person's actions, in the order of the Actions window.
 @MainActor @Observable
 public final class ActionStore {
-    private(set) var actions: [Action]
+    private(set) var actions: [Action] {
+        get { saved.readable }
+        set { saved.readable = newValue }
+    }
+    /// How many of the saved ones this Tug can't read. They don't show, and stay in the file for a newer Tug.
+    var unreadableCount: Int { saved.unreadableCount }
+    private var saved: SavedList<Action>
     /// The action the Actions window shows.
     var selectedID: Action.ID?
 
@@ -71,9 +77,9 @@ public final class ActionStore {
     public init(storage: any Storage) {
         self.storage = storage
         if let saved = ActionsFile.load(from: storage).actions {
-            actions = saved
+            self.saved = saved
         } else {
-            actions = Action.starters
+            saved = SavedList(Action.starters)
             save()
         }
     }
@@ -127,6 +133,6 @@ public final class ActionStore {
     }
 
     private func save() {
-        ActionsFile.change(in: storage) { $0.actions = actions }
+        ActionsFile.change(in: storage) { $0.actions = saved }
     }
 }
