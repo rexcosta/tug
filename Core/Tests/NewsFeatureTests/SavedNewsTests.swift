@@ -51,6 +51,37 @@ import TestSupport
         #expect(makeStore(storage).sources == [NewsSource(feed: feedURL, name: "Example")])
     }
 
+    private func source(_ name: String) -> String { #"{"feed":"https://example.com/\#(name)","name":"\#(name)"}"# }
+    /// A newer Tug can have sources of another kind, and people can change the file.
+    nonisolated private static let unreadable = [
+        #"{"account":"alice","name":"Mastodon"}"#, #"{"feed":"","name":"Blog"}"#, #"{"feed":"https://example.com/blog"}"#,
+        #""https://example.com/blog""#, "null",
+    ]
+    private func file(_ sources: [String]) -> MemoryStorage {
+        let storage = MemoryStorage()
+        storage.write(sources, as: "sources", to: "news.json")
+        return storage
+    }
+
+    @Test(arguments: unreadable) func oneThatCanNotBeReadHidesNoOther(_ unreadable: String) {
+        let storage = file([source("a"), unreadable, source("b")]), store = makeStore(storage)
+        #expect(store.sources.map(\.name) == ["a", "b"] && store.unreadableCount == 1 && storage.setAside.isEmpty)
+    }
+
+    /// So a newer Tug has all of them again.
+    @Test func whatCanNotBeReadStaysInTheFile() async {
+        let storage = file([source("a")] + Self.unreadable), store = makeStore(storage)
+        _ = await store.add("example.com/feed")
+        store.remove(URL(string: "https://example.com/a")!)
+        #expect(storage.entries(of: "sources", in: "news.json") == [#"{"feed":"https://example.com/feed","name":"Example"}"#] + Self.unreadable)
+        #expect(makeStore(storage).unreadableCount == Self.unreadable.count)
+    }
+
+    /// People can change the file, and an older Tug puts what it can't read at the end.
+    @Test func theOrderInTheFileDoesNotMatter() {
+        #expect(makeStore(file([source("b"), source("C"), source("a")])).sources.map(\.name) == ["a", "b", "C"])
+    }
+
     /// Each on its own: without the marks, the sources are still there.
     @Test func filesThatCanNotBeUnderstoodAreSetAside() {
         let storage = MemoryStorage(["news-read.json": Data("{ not json".utf8), "news.json": Data("{ not json".utf8)])

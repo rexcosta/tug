@@ -77,21 +77,24 @@ private struct SourceList: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            HStack(spacing: 4) {
-                Button { news.isAdding = true } label: {
-                    Image(systemName: "plus")
+            VStack(alignment: .leading, spacing: 6) {
+                UnreadableLine(news.unreadableCount, "source", in: NewsStore.sourcesPath)
+                HStack(spacing: 4) {
+                    Button { news.isAdding = true } label: {
+                        Image(systemName: "plus")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Add a source")
+                    .accessibilityLabel("Add Source")
+                    Button { removing = selected } label: {
+                        Image(systemName: "minus")
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(selected == nil)
+                    .help("Remove the selected source")
+                    .accessibilityLabel("Remove Source")
+                    Spacer()
                 }
-                .buttonStyle(.borderless)
-                .help("Add a source")
-                .accessibilityLabel("Add Source")
-                Button { removing = selected } label: {
-                    Image(systemName: "minus")
-                }
-                .buttonStyle(.borderless)
-                .disabled(selected == nil)
-                .help("Remove the selected source")
-                .accessibilityLabel("Remove Source")
-                Spacer()
             }
             .padding(8)
         }
