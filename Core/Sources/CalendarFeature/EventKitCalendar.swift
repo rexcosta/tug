@@ -67,8 +67,10 @@ extension MacEvent {
         guard event.status != .canceled, !isDeclined, let home = event.calendar, let start = event.startDate, let end = event.endDate else { return nil }
         // A day that moved alone has no rule of its own, but it is still one of the series.
         let repeats = event.hasRecurrenceRules || event.isDetached
+        // A server can leave it empty.
+        let external = event.calendarItemExternalIdentifier ?? ""
         self.init(
-            id: event.calendarItemExternalIdentifier ?? event.calendarItemIdentifier, calendar: MacCalendarInfo(home), title: event.title ?? "",
+            id: external.isEmpty ? event.calendarItemIdentifier : external, calendar: MacCalendarInfo(home), title: event.title ?? "",
             time: EventTime(isAllDay: event.isAllDay, start: start, end: end, in: calendar),
             planned: (repeats ? event.occurrenceDate ?? start : start).inWholeSeconds, repeats: repeats, place: event.location, notes: event.notes ?? ""
         )

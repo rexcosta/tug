@@ -25,8 +25,8 @@ import TestSupport
         #expect(["EKEvent(", "EKCalendar(", "EKReminder("].filter { code.contains($0) } == [])
     }
 
-    private func event(_ start: String, _ end: String, _ change: (EKEvent) -> Void = { _ in }) throws -> MacEvent {
-        let event = EKEvent(eventStore: store), calendar = EKCalendar(for: .event, eventStore: store)
+    private func event(_ start: String, _ end: String, as kind: EKEvent.Type = EKEvent.self, _ change: (EKEvent) -> Void = { _ in }) throws -> MacEvent {
+        let event = kind.init(eventStore: store), calendar = EKCalendar(for: .event, eventStore: store)
         calendar.title = "Work"
         calendar.cgColor = CGColor(red: 1, green: 0, blue: 0, alpha: 1)
         (event.calendar, event.title, event.startDate, event.endDate) = (calendar, "Dentist", at(start), at(end))
@@ -45,6 +45,14 @@ import TestSupport
     @Test func anEventCanBeWithoutMuch() throws {
         let empty = try event("2027-01-14T11:00:00Z", "2027-01-14T11:00:00Z") { $0.title = nil }
         #expect(empty.title.isEmpty && empty.place == nil && empty.notes.isEmpty && empty.time == moments("2027-01-14T11:00:00Z", "2027-01-14T11:00:00Z"))
+    }
+
+    /// The ID of its server is the same on each Mac, but a server can leave it empty. All events without one would be the same event.
+    @Test func anEmptyIDOfTheServerIsNone() throws {
+        final class WithoutID: EKEvent { override var calendarItemExternalIdentifier: String! { "" } }
+        let first = try event("2027-01-14T11:00:00Z", "2027-01-14T11:45:00Z", as: WithoutID.self)
+        let second = try event("2027-01-14T11:00:00Z", "2027-01-14T11:45:00Z", as: WithoutID.self)
+        #expect(!first.id.isEmpty && !second.id.isEmpty && first.id != second.id)
     }
 
     /// The files keep no fractions. With one, an event would seem to have moved after each start of Tug.
