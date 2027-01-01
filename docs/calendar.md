@@ -106,7 +106,7 @@ These never show in the Calendar app, so not on your iPhone either.
 
 After you make or change an event, the window goes to it. When you hid the events that are only in Tug, they show again.
 
-They are in [Tug's folder](data-folder.md). A deleted event stays in its older versions.
+They are in [Tug's folder](data-folder.md). A deleted event stays in its older versions. If Tug [can't read](your-data.md#what-tug-cant-read) one of these events, the window says so below the list. Its reminders still come.
 
 ## Refresh
 

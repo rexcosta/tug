@@ -14,6 +14,8 @@ The list on the left has **All News** and your sources, from A to Z. Select one 
 
 Click an item to open its page in your browser.
 
+If Tug [can't read](your-data.md#what-tug-cant-read) one of the sources in its folder, the window says so below the list.
+
 News doesn't use your GitHub login, so it works even when `gh` isn't logged in.
 
 ## Add a source

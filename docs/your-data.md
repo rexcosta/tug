@@ -18,7 +18,7 @@ Your data is in the folder `Data` of the [folder that you chose](data-folder.md)
 
 With git on your Mac, Tug keeps [older versions](data-folder.md#older-versions) of these files in `~/Library/Application Support/Tug/History`.
 
-Only one Tug at a time can use this folder. You can read the files with any app, but change them only while Tug is closed: with its next save, Tug replaces a file that you changed. Yours is in the older versions then, or in the Trash if there are none. When Tug can't understand one of the `.json` files in this list, it starts without it, tells you, and keeps the file under another name, such as `actions (unreadable 2026-12-30 180203).json`. Of `reminders.json`, it reads each reminder by itself: one that it can't read [stays in the file](reminders.md#the-reminders-panel), and the others show as usual.
+Only one Tug at a time can use this folder. You can read the files with any app, but change them only while Tug is closed: with its next save, Tug replaces a file that you changed. Yours is in the older versions then, or in the Trash if there are none.
 
 Tug keeps these in its preferences:
 
@@ -35,6 +35,13 @@ The screenshots and videos that you take in [Emulators](emulators.md#captures) a
 The data of PRs, comments and news stays in memory, and is gone when you quit Tug. So are the crashes from Firebase, the work items and comments from Jira, the events of the Calendar app except for what their reminders keep, how much of your disk is free, what a scan of [Cleanup](cleanup.md) finds, what you tick there, the picture of a device that [Emulators](emulators.md#a-device) shows, and what [Computer](computer.md#what-tug-reads-and-keeps) reads about your Mac, its programs and the containers of Docker. `gh` keeps the login of GitHub, `firebase` the one of Google and `acli` the one of Jira: Tug never sees your passwords or tokens. While `firebase` runs, its log is in a temporary folder that only you can read. Tug deletes this folder right after. If you quit Tug in the middle, macOS does it later. A video that Tug records, and each picture of a simulator, is in a temporary folder too, until it is complete.
 
 Tug sends nothing to iCloud itself, and has no analytics. But if iCloud Drive syncs your Documents folder, everything in `~/Documents/Tug` goes there too: your notes with their attachments, your reminders, your events that are only in Tug, your other data with the names and email addresses in it, and your screenshots and videos. If you don't want that, [choose a folder](data-folder.md#choose-the-folder) somewhere else for your data.
+
+## What Tug can't read
+
+When someone changed a file, or a newer Tug wrote it, there can be something in it that Tug can't read:
+
+- **A whole `.json` file** of the [list above](#what-tug-keeps-on-your-mac): Tug starts without it, tells you, and keeps it under another name, such as `actions (unreadable 2026-12-30 180203).json`.
+- **One action, event, news source or reminder** in its file: the others show as usual, and below them, Tug says how many it can't read. It leaves these as they are in the file, so a newer Tug can still use them. If you don't need one anymore, quit Tug, and delete it in the file.
 
 ## What Tug deletes
 

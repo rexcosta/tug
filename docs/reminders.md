@@ -66,7 +66,7 @@ Click the alarm clock in the toolbar of the dashboard. The panel has two tabs.
 
 The reminders you have read also leave Notification Center.
 
-If Tug can't read a reminder in its [file](your-data.md), the panel says so at the bottom. That can happen when a newer Tug made the reminder, or when someone changed the file. Such a reminder doesn't come, but Tug leaves it as it is in the file, so a newer Tug can still use it.
+If Tug [can't read](your-data.md#what-tug-cant-read) one of your reminders, the panel says so at the bottom. Such a reminder doesn't come.
 
 ## How many reminders
 
