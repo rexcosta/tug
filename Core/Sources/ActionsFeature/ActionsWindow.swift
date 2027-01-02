@@ -17,7 +17,7 @@ public struct ActionsWindow: View {
     public var body: some View {
         Group {
             if claude.isMissing {
-                ClaudeInstallView()
+                ClaudeInstallView(claude: claude, text: actionsNeedClaude)
             } else if claude.hasChecked {
                 ActionsEditor()
             } else {
@@ -27,7 +27,6 @@ public struct ActionsWindow: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task { await claude.check() }
         .environment(actions)
-        .environment(claude)
     }
 }
 

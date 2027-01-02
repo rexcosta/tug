@@ -1,6 +1,7 @@
 import Foundation
 import GHWrapper
 import Observation
+import Shared
 
 /// Finds the `claude` command of Claude Code. An app started from the Finder does not get the
 /// shell's PATH, so the folders that installers use come next, and then the person's login
@@ -67,9 +68,9 @@ private func loginShell() -> String? {
 
 /// Whether this Mac has `claude`, as the last check found.
 @MainActor @Observable
-public final class ClaudeStatus {
-    private(set) var path: String?
-    private(set) var hasChecked = false
+public final class ClaudeStatus: ClaudeFinding {
+    public private(set) var path: String?
+    public private(set) var hasChecked = false
 
     private var checkTask: Task<Void, Never>?
 
@@ -82,19 +83,10 @@ public final class ClaudeStatus {
         self.locator = locator
     }
 
-    var isChecking: Bool { checkTask != nil }
-    /// A check has run and found nothing.
-    var isMissing: Bool { hasChecked && path == nil }
+    public var isChecking: Bool { checkTask != nil }
 
-    /// Looks for `claude` again. A call during a check waits for that check.
-    func check() async {
+    public func check() async {
         await (checkTask ?? startCheck()).value
-    }
-
-    /// Looks only when no check has run yet, or the last one found nothing.
-    func checkIfMissing() async {
-        guard path == nil else { return }
-        await check()
     }
 
     private func startCheck() -> Task<Void, Never> {

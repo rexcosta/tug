@@ -1,6 +1,9 @@
 import Shared
 import SwiftUI
 
+/// For `ClaudeInstallView`.
+let actionsNeedClaude = "Actions run Claude Code, which isn’t on this Mac yet. Run this in Terminal:"
+
 extension View {
     /// The install message and the failures of the actions that belong to this window.
     public func actionDialogs(_ runner: ActionRunner, where belongsHere: @escaping (Action.Kind) -> Bool) -> some View {
@@ -23,7 +26,7 @@ struct ActionDialogs: ViewModifier {
     }
 
     var installSheet: some View {
-        ClaudeInstallView { runner.needsClaude = false }.environment(runner.claude)
+        ClaudeInstallView(claude: runner.claude, text: actionsNeedClaude) { runner.needsClaude = false }
     }
 
     var needsClaude: Binding<Bool> {

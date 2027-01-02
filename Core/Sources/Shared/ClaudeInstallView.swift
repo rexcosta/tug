@@ -1,20 +1,23 @@
 import AppKit
-import Shared
 import SwiftUI
 
-/// Says that actions need Claude Code, and how to install it: in the Actions window, and in a
-/// sheet when an action finds no `claude`.
-struct ClaudeInstallView: View {
-    @Environment(ClaudeStatus.self) private var claude
-    /// For the sheet: it adds a Close button, and runs once `claude` is found.
-    var onClose: (() -> Void)?
+/// Says how to install Claude Code: in place of a window that needs it, and in a sheet when an action finds no `claude`.
+public struct ClaudeInstallView: View {
+    let claude: any ClaudeFinding
+    let text: String
+    let onClose: (() -> Void)?
 
-    var body: some View {
+    /// `text` says what needs it, and ends with the words for the command under it. `onClose` is for a sheet: it adds a Close button, and runs
+    /// once `claude` is found.
+    public init(claude: any ClaudeFinding, text: String, onClose: (() -> Void)? = nil) {
+        self.claude = claude
+        self.text = text
+        self.onClose = onClose
+    }
+
+    public var body: some View {
         VStack(spacing: 20) {
-            StepHeader(
-                symbol: "terminal", title: "Install Claude Code",
-                text: "Actions run Claude Code, which isn’t on this Mac yet. Run this in Terminal:"
-            )
+            StepHeader(symbol: "terminal", title: "Install Claude Code", text: text)
             CommandRow(command: "curl -fsSL https://claude.ai/install.sh | bash")
             Link("Other ways to install Claude Code", destination: URL(string: "https://code.claude.com/docs/en/setup")!)
             HStack(spacing: 12) {
