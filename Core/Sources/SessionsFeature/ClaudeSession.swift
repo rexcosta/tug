@@ -42,6 +42,8 @@ struct ClaudeSession: Identifiable, Equatable, Sendable {
     let group: Group
     /// What it is doing, such as "Needs your OK".
     let words: String
+    /// Whether it waits until the person allows a step.
+    let needsOK: Bool
     /// Where the person can see it. Nil when no app shows it.
     var place: SessionPlace?
 }
@@ -100,6 +102,7 @@ extension ClaudeSession {
         group = if status == "waiting" || state == "blocked" { .needsYou } else if state == "failed" { .failed }
             else if status == "busy" || state == "working" { .working } else { .idle }
         words = group == .needsYou ? Self.need(text("waitingFor")) : group.title
+        needsOK = group == .needsYou && ["permission prompt", "worker request"].contains(text("waitingFor"))
     }
 
     /// What a session waits for.

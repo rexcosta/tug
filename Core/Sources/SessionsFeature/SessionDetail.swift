@@ -38,7 +38,7 @@ private struct SessionInside: View {
                 // Above the button: its length changes with each step, and a button must not move away from the pointer.
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     GroupMark(group: session.group)
-                    Text(session.words)
+                    Text(sessions.words(of: session))
                 }
                 if let place = session.place {
                     Button { sessions.show(session) {} } label: { Label(place.showTitle, systemImage: "macwindow") }
@@ -58,6 +58,7 @@ private struct SessionInside: View {
                 Text(session.shownFolder).lineLimit(1).truncationMode(.middle).textSelection(.enabled).help(session.folder)
                 Button("Show in Finder") { session.showFolder() }.controlSize(.small)
             }
+            StepsBox(session: session, now: now)
         }
     }
 

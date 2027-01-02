@@ -66,7 +66,7 @@ private func login(_ place: SessionPlace? = terminal) throws -> ClaudeSession {
         func drawn(_ need: String) throws -> Data? {
             let folder = "/Users/me/Projects/\(String(repeating: "long-", count: 20))name"
             let session = try session(#""pid":1,"name":"Fix","status":"waiting","waitingFor":"\#(need)""#, folder: folder)
-            return picture(of: TestSupport.draw(SessionLabel(session: session), size: NSSize(width: 240, height: 40)))
+            return picture(of: TestSupport.draw(SessionLabel(session: session, words: session.words), size: NSSize(width: 240, height: 40)))
         }
         #expect(try drawn("permission prompt") == drawn("permission prompt"))
         #expect(try drawn("permission prompt") != drawn("input needed"))
@@ -123,6 +123,16 @@ private func login(_ place: SessionPlace? = terminal) throws -> ClaudeSession {
         setup.mac.showAnswer = .notAllowed
         #expect(press("Show in Terminal", in: window))
         for text in ["macOS doesn’t let Tug control Terminal", "Open System Settings"] { #expect(await shows(text, in: window), "\(text)") }
+        store.closed()
+    }
+
+    /// The list says the last one, and the right side all of them.
+    @Test func withTheStepsItSaysWhatClaudeDoes() async throws {
+        let setup = SessionSetup(.success([try session(#""pid":1,"sessionId":"made-up-1","status":"busy""#, folder: "/Users/me/Projects/website")]))
+        setup.steps.state.isOn = true
+        setup.steps.state.notes = ["made-up-1": noted(#""event":"UserPromptSubmit""#, #""event":"PreToolUse","tool":"Edit","file":"theme.css""#)]
+        let store = setup.makeStore(), window = draw(store)
+        for text in ["website · Editing theme.css", "Steps", "Thinking"] { #expect(await shows(text, in: window), "\(text)") }
         store.closed()
     }
 

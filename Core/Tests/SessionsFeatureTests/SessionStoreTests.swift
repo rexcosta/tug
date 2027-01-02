@@ -241,6 +241,59 @@ import TestSupport
         #expect(setup.claude.isMissing && setup.claude.shells == 1)
     }
 
+    // MARK: The steps
+
+    /// What a row says with the steps turned on, and with these notes.
+    private func words(_ fields: String, _ notes: Steps?) async throws -> String {
+        let session = try session(#""pid":1,"sessionId":"made-up-1",\#(fields)"#), setup = SessionSetup(.success([session])), store = setup.makeStore()
+        (setup.steps.state.isOn, setup.steps.state.notes) = (true, notes.map { ["made-up-1": $0] } ?? [:])
+        await store.look()
+        #expect(store.steps.state == .on)
+        return store.words(of: session)
+    }
+
+    @Test func theWordsOfARow() async throws {
+        let (edit, test) = (#""event":"PreToolUse","tool":"Edit","file":"theme.css""#, #""event":"PermissionRequest","tool":"Bash","text":"Run the tests""#)
+        #expect(try await words(#""status":"busy""#, noted(edit)) == "Editing theme.css")
+        #expect(try await words(#""status":"busy""#, nil) == "Working")
+        #expect(try await words(#""status":"waiting","waitingFor":"permission prompt""#, noted(edit, test)) == "Needs your OK: Run the tests")
+        #expect(try await words(#""status":"waiting","waitingFor":"permission prompt""#, noted(edit)) == "Needs your OK")
+        // The question of Claude isn't about that step, and an old step isn't what an idle session does.
+        #expect(try await words(#""status":"waiting","waitingFor":"input needed""#, noted(edit, test)) == "Has a question for you")
+        #expect(try await words(#""status":"idle""#, noted(edit)) == "Idle")
+    }
+
+    /// Each question about the plugin is one more command, also one that gets no answer.
+    @Test(arguments: [nil, SessionError.failed("")])
+    func itAsksAboutThePluginOnceAMinute(error: SessionError?) async throws {
+        let setup = SessionSetup(.success([try made(1)]))
+        setup.steps.state.checkError = error
+        let store = await setup.openStore()
+        for _ in 1...5 {
+            setup.clock.now += 11
+            await setup.readAgain()
+        }
+        #expect(setup.steps.state.checks == 1 && setup.steps.state.tidied.count == 6)
+        // The person can turn it off in `/plugin`, and then the last step would stay on the dashboard.
+        setup.clock.now += 5
+        await setup.readAgain()
+        #expect(setup.steps.state.checks == 2)
+        store.cameToFront()
+        await until { setup.steps.state.checks == 3 }
+        await setup.readAgain()
+        #expect(setup.steps.state.checks == 3)
+        store.closed()
+    }
+
+    /// Otherwise Tug would delete the notes of all sessions.
+    @Test func afterAFailureItReadsNoNotes() async throws {
+        let setup = SessionSetup(.success([try made(1)]), .failure(.failed(""))), store = setup.makeStore()
+        await store.look()
+        setup.clock.now += 5
+        await store.look()
+        #expect(store.problem != nil && setup.steps.state.tidied.count == 1)
+    }
+
     // MARK: Showing one
 
     @Test func aClickShowsItsTab() async throws {
