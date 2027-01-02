@@ -95,7 +95,7 @@ struct OtherFeatures {
     let show: (ReminderSubject) -> Void
 }
 
-/// What the window says while Tug can't see the Calendar app. Nil with full access.
+/// What the window and the widget say while Tug can't see the Calendar app. Nil with full access.
 struct AccessLine: Equatable {
     let text: String
     /// Nil when the person can't change it.
@@ -111,30 +111,32 @@ struct AccessLine: Equatable {
     }
 }
 
+extension CalendarStore {
+    private static let settings = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")
+
+    /// For the button of an `AccessLine`. macOS asks only once. After that, only System Settings can change it.
+    func changeAccess() {
+        if access == .notAsked {
+            Task { await requestAccess() }
+        } else if let settings = Self.settings {
+            NSWorkspace.shared.open(settings)
+        }
+    }
+}
+
 private struct AccessView: View {
     @Environment(CalendarStore.self) private var calendar
     let line: AccessLine
-
-    private static let settings = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(line.text)
                 .font(.callout)
                 .foregroundStyle(.secondary)
-            if let button = line.button { Button(button) { change() } }
+            if let button = line.button { Button(button) { calendar.changeAccess() } }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         Divider()
-    }
-
-    /// macOS asks only once. After that, only System Settings can change it.
-    private func change() {
-        if calendar.access == .notAsked {
-            Task { await calendar.requestAccess() }
-        } else if let settings = Self.settings {
-            NSWorkspace.shared.open(settings)
-        }
     }
 }
