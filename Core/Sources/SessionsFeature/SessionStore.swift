@@ -8,6 +8,8 @@ public final class SessionStore {
     static let pause: Duration = .seconds(3)
     /// A reading that is younger than this is new enough for the card, such as one of the window.
     static let fresh: TimeInterval = 2
+    /// An update takes `claude` away for a moment. So this long after a good reading, Tug doesn't say yet that it is gone.
+    static let patience: TimeInterval = 30
     static let failure = "Claude Code couldn’t list its sessions. Update it with “claude update” in Terminal, and try again."
     static let notAllowed = "macOS doesn’t let Tug control Terminal, so Tug can’t choose the tab. You can allow it in System Settings > Privacy & Security > Automation."
 
@@ -73,9 +75,8 @@ public final class SessionStore {
 
     /// Reads for the card, also while the window is closed.
     func look() async {
-        // Someone can set the clock back.
-        if let readAt, problem == nil, (0..<Self.fresh).contains(now().timeIntervalSince(readAt)) { return }
-        await ask()
+        if problem == nil, wasRead(within: Self.fresh) { return }
+        await poll.now()
     }
 
     // MARK: Reading
@@ -92,23 +93,24 @@ public final class SessionStore {
         }
     }
 
-    /// Also looks for a `claude` that was missing. The readings every 3 seconds don't: that can start the person's login shell.
+    /// Also asks the person's login shell for a `claude` that is missing.
     private func ask() async {
         await claude.checkIfMissing()
         await poll.now()
     }
 
     private func read() async {
-        if !claude.hasChecked { await claude.check() }
+        // A check can start the person's login shell, which takes seconds. So while `claude` is missing, the readings look only in the folders.
+        if !claude.hasChecked { await claude.check() } else if claude.path == nil { claude.checkFolders() }
         switch await answer() {
-        case nil: break
+        // Without `claude`. Or it went a moment ago, and the next reading looks again.
+        case nil, .failure(.noCommand): break
         case .success(let found):
             (sessions, hasRead, readAt, problem, problemDetail) = (found, true, now(), nil, nil)
             // The card reads too, but it selects nothing: the window starts with the one that is the first then.
             if isOpen, selected == nil { selectedID = found.first?.id }
-        case .failure(let error):
-            problem = Self.failure
-            problemDetail = if case .failed(let words) = error, !words.isEmpty { words } else { nil }
+        case .failure(.failed(let words)):
+            (problem, problemDetail) = (Self.failure, words.isEmpty ? nil : words)
         }
     }
 
@@ -117,9 +119,18 @@ public final class SessionStore {
         guard let path = claude.path else { return nil }
         let first = await ask(path)
         guard first == .failure(.noCommand) else { return first }
-        await claude.check()
+        if !claude.checkFolders() {
+            if wasRead(within: Self.patience) { return nil }
+            await claude.check()
+        }
         guard let path = claude.path else { return nil }
         return await ask(path)
+    }
+
+    /// Whether the last good reading is younger than this. Someone can set the clock back.
+    private func wasRead(within seconds: TimeInterval) -> Bool {
+        guard let readAt else { return false }
+        return (0..<seconds).contains(now().timeIntervalSince(readAt))
     }
 
     private func ask(_ claude: String) async -> Result<[ClaudeSession], SessionError> {

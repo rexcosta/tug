@@ -57,7 +57,8 @@ public final class DashboardStore {
     }
 
     private func keepFresh(_ widget: any DashboardWidget) async {
-        while !Task.isCancelled, let interval = widget.refreshInterval {
+        guard let interval = widget.refreshInterval else { return }
+        while !Task.isCancelled {
             let rest = ends[widget.id].map { pause(after: failures[widget.id, default: 0], interval) - $0.duration(to: now()) } ?? .zero
             if rest > .zero { await wait(rest) } else { await read(widget).value }
         }

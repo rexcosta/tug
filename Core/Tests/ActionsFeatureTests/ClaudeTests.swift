@@ -67,13 +67,18 @@ private func output(_ text: String) -> @Sendable () throws -> CommandResult {
 
 @MainActor @Suite struct ClaudeStatusTests {
     /// A Mac on which a test can install or remove `claude`.
-    private final class Disk: @unchecked Sendable { var hasClaude = false }
+    private final class Disk: @unchecked Sendable {
+        var hasClaude = false
+        /// Where it is then.
+        var place = "/Users/alice/.local/bin/claude"
+    }
     private let disk = Disk()
+    private let runner = StubRunner()
 
     private func makeStatus() -> ClaudeStatus {
         ClaudeStatus(locator: ClaudeLocator(
-            runner: StubRunner(), path: "", home: "/Users/alice", shell: nil,
-            isExecutable: { [disk] in disk.hasClaude && $0 == "/Users/alice/.local/bin/claude" }
+            runner: runner, path: "", home: "/Users/alice", shell: "/bin/zsh",
+            isExecutable: { [disk] in disk.hasClaude && $0 == disk.place }
         ))
     }
 
@@ -104,5 +109,32 @@ private func output(_ text: String) -> @Sendable () throws -> CommandResult {
         disk.hasClaude = true
         await status.checkIfMissing()
         #expect(!status.isMissing)
+    }
+
+    /// A window does this every few seconds, and a login shell can take seconds to start.
+    @Test func aLookInTheFoldersStartsNoShell() async {
+        let status = makeStatus()
+        await status.check()
+        #expect(!status.checkFolders() && status.isMissing)
+        disk.hasClaude = true
+        #expect(status.checkFolders() && status.path == "/Users/alice/.local/bin/claude")
+        // While an update takes it away, nobody knows where the new one will be.
+        disk.hasClaude = false
+        #expect(!status.checkFolders() && status.path == "/Users/alice/.local/bin/claude")
+        #expect(runner.calls.count == 1)
+    }
+
+    /// Only the login shell knows the folder of nvm, and after an update `claude` is there again.
+    @Test func itLooksWhereItWasToo() async {
+        disk.place = "/Users/alice/.nvm/versions/node/v22.12.0/bin/claude"
+        disk.hasClaude = true
+        runner.answer = output("TUG_CLAUDE=\(disk.place)\n")
+        let status = makeStatus()
+        await status.check()
+        disk.hasClaude = false
+        await status.check()
+        #expect(status.isMissing && !status.checkFolders())
+        disk.hasClaude = true
+        #expect(status.checkFolders() && status.path == disk.place && runner.calls.count == 2)
     }
 }

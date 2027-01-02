@@ -49,20 +49,31 @@ final class FakeSessions: SessionTools, @unchecked Sendable {
     }
 }
 
-/// A `claude` that a test installs, moves and removes. It is found in these places, one check after the other, and then in the last one.
+/// A `claude` that a test installs, moves and removes.
 @MainActor @Observable final class FakeClaude: ClaudeFinding {
-    @ObservationIgnored var finds: [String?]
-    private(set) var checks = 0
+    /// Where it is, in one of the folders that installers use.
+    @ObservationIgnored var inFolders: String?
+    /// Where it is for the login shell alone, such as with nvm.
+    @ObservationIgnored var inShell: String?
+    /// How often someone asked the login shell.
+    private(set) var shells = 0
     private(set) var path: String?
     private(set) var hasChecked = false
     let isChecking = false
 
-    init(_ finds: [String?] = ["/Users/me/.local/bin/claude"]) { self.finds = finds }
+    init(_ inFolders: String? = "/Users/me/.local/bin/claude") { self.inFolders = inFolders }
 
     func check() async {
-        checks += 1
-        path = finds.count > 1 ? finds.removeFirst() : finds.first ?? nil
         hasChecked = true
+        if checkFolders() { return }
+        shells += 1
+        path = inShell
+    }
+
+    func checkFolders() -> Bool {
+        guard let inFolders else { return false }
+        path = inFolders
+        return true
     }
 }
 

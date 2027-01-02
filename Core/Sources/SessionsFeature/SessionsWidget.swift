@@ -21,8 +21,8 @@ public struct SessionsWidget: DashboardWidget {
 
     public var problem: String? { sessions.problem }
     public var readAt: Date? { sessions.readAt }
-    /// The window reads every 3 seconds. A look for a `claude` that is missing can start the person's login shell, so it comes less often.
-    public var refreshInterval: Duration? { sessions.claude.isMissing ? .seconds(60) : .seconds(5) }
+    /// The window reads every 3 seconds.
+    public var refreshInterval: Duration? { .seconds(5) }
     public func refresh() async { await sessions.look() }
     public var isQuick: Bool { true }
 }

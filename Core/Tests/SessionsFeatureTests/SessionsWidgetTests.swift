@@ -41,10 +41,14 @@ private let terminal = SessionPlace(app: "Terminal", url: URL(filePath: "/System
         }
     }
 
-    @Test func withoutClaudeItSaysWhatItNeeds() async {
-        let setup = SessionSetup(claude: FakeClaude([nil])), widget = SessionsWidget(sessions: setup.makeStore())
+    @Test func withoutClaudeItSaysWhatItNeeds() async throws {
+        let setup = SessionSetup(.success(try three()), claude: FakeClaude(nil)), widget = SessionsWidget(sessions: setup.makeStore())
         await widget.refresh()
         #expect(widget.state == .needsTool("Claude Code"))
+        // The person installs it, and does nothing in Tug.
+        setup.claude.inFolders = "/Users/me/.local/bin/claude"
+        await widget.refresh()
+        #expect(widget.state == .ready && setup.claude.shells == 1)
     }
 
     @Test func aFailureShows() async throws {
@@ -115,12 +119,9 @@ private let terminal = SessionPlace(app: "Terminal", url: URL(filePath: "/System
 
     // MARK: The card
 
-    @Test func itLooksEveryFiveSeconds() async {
-        let setup = SessionSetup(claude: FakeClaude([nil])), widget = SessionsWidget(sessions: setup.makeStore())
+    @Test func itLooksEveryFiveSeconds() {
+        let widget = SessionsWidget(sessions: SessionSetup().makeStore())
         #expect(widget.refreshInterval == .seconds(5) && widget.isQuick && widget.windowID == SessionsWindow.id)
-        // Each look for `claude` can start the person's login shell.
-        await widget.refresh()
-        #expect(widget.refreshInterval == .seconds(60))
     }
 
     /// What the person arranges will be saved under it.

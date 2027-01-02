@@ -19,18 +19,21 @@ private let claude = "/Users/me/.local/bin/claude"
 
     private let runner = StubRunner(), front = Front()
 
-    /// Every process of this Mac runs in the same tab of Terminal.
-    private func makeMac() -> LiveSessions {
+    /// Every process of this Mac runs in the same tab of Terminal. `hasClaude`: whether `claude` is still there when someone looks.
+    private func makeMac(hasClaude: Bool = true) -> LiveSessions {
         let facts = ProcessFacts(
             parent: { _ in 600 }, tty: { _ in "/dev/ttys004" },
             app: { $0 == 600 ? HostApp(id: "com.apple.Terminal", name: "Terminal", url: terminalApp) : nil }
         )
-        return LiveSessions(runner: runner, path: "/usr/bin:/bin", home: home, facts: facts, open: { [front] in front.open($0) })
+        return LiveSessions(
+            runner: runner, path: "/usr/bin:/bin", home: home, facts: facts, isExecutable: { $0 == claude && hasClaude },
+            open: { [front] in front.open($0) }
+        )
     }
 
     // MARK: The list
 
-    /// A `claude` from npm looks for `node` next to itself.
+    /// A `claude` from npm looks for `node`, which is next to it or in the folder of another installer. An app from the Finder has neither in its PATH.
     @Test func itAsksClaudeCode() async throws {
         runner.answer = { CommandResult(exitCode: 0, stdout: answer(entry(#""pid":900,"name":"Fix the login screen","status":"busy""#))) }
         let found = try await makeMac().sessions(claude: claude)
@@ -38,7 +41,7 @@ private let claude = "/Users/me/.local/bin/claude"
         #expect(found.first?.place == SessionPlace(app: "Terminal", url: terminalApp, tab: "/dev/ttys004"))
         let call = try #require(runner.calls.first)
         #expect(runner.calls.count == 1 && call.executable == "/usr/bin/env" && call.timeout == 10)
-        #expect(call.arguments == ["PATH=/Users/me/.local/bin:/usr/bin:/bin", claude, "agents", "--json", "--all"])
+        #expect(call.arguments == ["PATH=/Users/me/.local/bin:/usr/bin:/bin:/opt/homebrew/bin:/usr/local/bin", claude, "agents", "--json", "--all"])
     }
 
     /// Another program of Claude Code runs it, and not the tab.
@@ -48,15 +51,21 @@ private let claude = "/Users/me/.local/bin/claude"
     }
 
     @Test(arguments: [
-        // `env` can't find it, or may not run it.
-        (127, "env: /Users/me/.local/bin/claude: No such file or directory\n", SessionError.noCommand),
-        (126, "env: /Users/me/.local/bin/claude: Permission denied\n", .noCommand),
-        (1, "error: unknown option '--json'\nmore\n", .failed("error: unknown option '--json'")),
-        (1, "", .failed("")),
+        (1, "error: unknown option '--json'\nmore\n", "error: unknown option '--json'"),
+        (1, "", ""),
+        // It is there, and something that it needs isn't. `env` ends with the same number when `claude` itself is gone.
+        (127, "env: node: No such file or directory\n", "env: node: No such file or directory"),
     ])
-    func whenTheCommandFails(code: Int32, words: String, error: SessionError) async {
+    func whenTheCommandFails(code: Int32, words: String, shown: String) async {
         runner.answer = { CommandResult(exitCode: code, stderr: words) }
-        await #expect(throws: error) { try await makeMac().sessions(claude: claude) }
+        await #expect(throws: SessionError.failed(shown)) { try await makeMac().sessions(claude: claude) }
+    }
+
+    /// An update can take it away, also while it runs.
+    @Test(arguments: [127, 1])
+    func aClaudeThatIsGoneIsNoFailure(code: Int32) async {
+        runner.answer = { CommandResult(exitCode: code, stderr: "env: /Users/me/.local/bin/claude: No such file or directory\n") }
+        await #expect(throws: SessionError.noCommand) { try await makeMac(hasClaude: false).sessions(claude: claude) }
     }
 
     @Test func aCommandThatTakesTooLongIsAFailure() async {

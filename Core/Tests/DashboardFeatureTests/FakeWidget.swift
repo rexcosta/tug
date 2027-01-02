@@ -39,20 +39,6 @@ struct FakeWidget: DashboardWidget {
     func setUp() { feature.setUps += 1 }
 }
 
-/// Looks every minute until its second reading, and then every 5 seconds.
-struct ChangingWidget: DashboardWidget {
-    let feature: FakeFeature
-
-    var id: String { "changing" }
-    var title: String { "Changing Widget" }
-    var symbol: String { "star" }
-    var windowID: String? { nil }
-    var state: WidgetState { feature.state }
-    var content: some View { FakeRows(feature: feature) }
-    var refreshInterval: Duration? { feature.readings < 2 ? .seconds(60) : .seconds(5) }
-    func refresh() async { await feature.read() }
-}
-
 private struct FakeRows: View {
     let feature: FakeFeature
 

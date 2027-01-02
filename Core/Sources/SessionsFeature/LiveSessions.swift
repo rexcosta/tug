@@ -8,14 +8,19 @@ struct LiveSessions: SessionTools {
     private let path: String
     private let home: String
     private let facts: ProcessFacts
+    private let isExecutable: @Sendable (String) -> Bool
     private let open: @Sendable (URL) async -> Void
 
     /// `path` is the PATH of Tug, and `open` brings an app to the front.
-    init(runner: any CommandRunner, path: String, home: String, facts: ProcessFacts, open: @escaping @Sendable (URL) async -> Void) {
+    init(
+        runner: any CommandRunner, path: String, home: String, facts: ProcessFacts, isExecutable: @escaping @Sendable (String) -> Bool,
+        open: @escaping @Sendable (URL) async -> Void
+    ) {
         self.runner = runner
         self.path = path
         self.home = home
         self.facts = facts
+        self.isExecutable = isExecutable
         self.open = open
     }
 
@@ -23,6 +28,7 @@ struct LiveSessions: SessionTools {
     init() {
         self.init(
             runner: ProcessRunner(), path: ProcessInfo.processInfo.environment["PATH"] ?? "", home: NSHomeDirectory(), facts: .live,
+            isExecutable: { FileManager.default.isExecutableFile(atPath: $0) },
             open: { _ = try? await NSWorkspace.shared.openApplication(at: $0, configuration: NSWorkspace.OpenConfiguration()) }
         )
     }
@@ -36,21 +42,21 @@ struct LiveSessions: SessionTools {
         return found
     }
 
-    /// What `claude` writes. Its own folder comes first in the PATH, because one from npm looks for `node` there.
+    /// What `claude` writes. One from npm looks for `node` in the PATH, and an app from the Finder has neither its folder there nor those of other
+    /// installers.
     private func output(of claude: String, _ arguments: [String], atMost seconds: TimeInterval) async throws(SessionError) -> Data {
-        let folders = [URL(filePath: claude).deletingLastPathComponent().path, path].filter { !$0.isEmpty }.joined(separator: ":")
+        let folders = [URL(filePath: claude).deletingLastPathComponent().path, path, "/opt/homebrew/bin", "/usr/local/bin"]
+            .filter { !$0.isEmpty }.joined(separator: ":")
         let result: CommandResult
         do {
             result = try await runner.run("/usr/bin/env", ["PATH=\(folders)", claude] + arguments, timeout: seconds)
         } catch {
             throw .failed("")
         }
-        switch result.exitCode {
-        case 0: return result.stdout
-        // So `env` ends when it can't find a program, or may not run it.
-        case 126, 127: throw .noCommand
-        default: throw .failed(result.stderr.split(whereSeparator: \.isNewline).first.map(String.init) ?? "")
-        }
+        guard result.exitCode != 0 else { return result.stdout }
+        // The number doesn't say whether `claude` is gone: `env` has the same one for a `node` that `claude` can't find.
+        guard isExecutable(claude) else { throw .noCommand }
+        throw .failed(result.stderr.split(whereSeparator: \.isNewline).first.map(String.init) ?? "")
     }
 
     func show(_ place: SessionPlace) async -> ShowAnswer {

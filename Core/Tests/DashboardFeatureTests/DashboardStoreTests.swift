@@ -36,18 +36,6 @@ import TestSupport
         store.isVisible = false
     }
 
-    /// Such as one that looks less often while its tool is missing.
-    @Test func anIntervalThatChangesCountsFromTheNextPause() async {
-        let store = makeStore(ChangingWidget(feature: feature))
-        store.isVisible = true
-        await until { clock.waiting == 1 }
-        #expect(feature.readings == 1 && clock.waits == [.seconds(60)])
-        clock.move(.seconds(60))
-        await until { clock.waits.count == 2 }
-        #expect(feature.readings == 2 && clock.waits == [.seconds(60), .seconds(5)])
-        store.isVisible = false
-    }
-
     @Test func whileNobodyCanSeeTheDashboardItReadsNothing() async {
         let store = makeStore(FakeWidget(feature: feature))
         store.isVisible = true

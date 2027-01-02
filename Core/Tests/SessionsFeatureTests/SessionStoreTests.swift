@@ -147,45 +147,98 @@ import TestSupport
         #expect(!store.hasRead && store.problem == SessionStore.failure && store.problemDetail == nil)
     }
 
-    /// Each check can start the person's login shell, which takes seconds.
-    @Test func withoutClaudeItAsksNobody() async throws {
-        let setup = SessionSetup(.success([try made(1)]), claude: FakeClaude([nil]))
+    // MARK: When `claude` isn't there
+
+    private static let nvm = "/Users/me/.nvm/versions/node/v22.12.0/bin/claude"
+
+    /// The login shell can take seconds to start, so it is asked once, and when the person wants to know.
+    @Test func withoutClaudeItAsksTheShellOnce() async throws {
+        let setup = SessionSetup(.success([try made(1)]), claude: FakeClaude(nil))
         let store = await setup.openStore()
         for _ in 1...3 { await setup.readAgain() }
-        #expect(setup.mac.asked.isEmpty && setup.claude.checks == 1 && setup.claude.isMissing && !store.hasRead && store.problem == nil)
-        setup.claude.finds = ["/opt/homebrew/bin/claude"]
+        await store.look()
+        #expect(setup.mac.asked.isEmpty && setup.claude.shells == 1 && setup.claude.isMissing && !store.hasRead && store.problem == nil)
+        setup.claude.inShell = Self.nvm
+        await setup.readAgain()
+        #expect(setup.claude.isMissing)
         store.refresh()
         await until { store.hasRead }
-        #expect(setup.claude.checks == 2 && setup.mac.asked == ["/opt/homebrew/bin/claude"])
+        #expect(setup.claude.shells == 2 && setup.mac.asked == [Self.nvm])
     }
 
     /// The person may have installed it while the window was closed.
-    @Test func aWindowThatOpensAgainLooksForClaude() async throws {
-        let setup = SessionSetup(.success([try made(1)]), claude: FakeClaude([nil, "/opt/homebrew/bin/claude"]))
+    @Test func aWindowThatOpensAgainAsksTheShell() async throws {
+        let setup = SessionSetup(.success([try made(1)]), claude: FakeClaude(nil))
         let store = await setup.openStore()
         #expect(setup.claude.isMissing)
         store.closed()
         await until { setup.pauses.lengths.isEmpty }
+        setup.claude.inShell = Self.nvm
         store.opened()
         await until { store.hasRead }
-        #expect(store.sessions.count == 1 && setup.claude.checks == 2)
+        #expect(store.sessions.count == 1 && setup.claude.shells == 2)
+    }
+
+    /// Nobody has to click anything after it.
+    @Test func anInstallIsSeenByItself() async throws {
+        let setup = SessionSetup(.success([try made(1)]), claude: FakeClaude(nil))
+        let store = await setup.openStore()
+        setup.claude.inFolders = "/opt/homebrew/bin/claude"
+        await setup.readAgain()
+        #expect(store.sessions.count == 1 && setup.mac.asked == ["/opt/homebrew/bin/claude"] && setup.claude.shells == 1)
     }
 
     /// As after an update, or another way to install it.
-    @Test func whenClaudeMovedItLooksAgain() async throws {
-        let setup = SessionSetup(.failure(.noCommand), .success([try made(1)]), claude: FakeClaude(["/old/claude", "/new/claude"]))
+    @Test(arguments: [true, false])
+    func whenClaudeMovedItLooksAgain(isInFolders: Bool) async throws {
+        let setup = SessionSetup(.failure(.noCommand), .success([try made(1)]), claude: FakeClaude("/old/claude"))
         let store = setup.makeStore()
+        await setup.claude.check()
+        (setup.claude.inFolders, setup.claude.inShell) = isInFolders ? ("/new/claude", nil) : (nil, "/new/claude")
         await store.look()
         #expect(setup.mac.asked == ["/old/claude", "/new/claude"] && store.sessions.count == 1 && store.problem == nil)
+        #expect(setup.claude.shells == (isInFolders ? 0 : 1))
     }
 
+    /// npm and Homebrew take the old one away before the new one is there.
+    @Test func duringAnUpdateTheListStays() async throws {
+        let setup = SessionSetup(.success([try made(1)]), .failure(.noCommand))
+        let store = await setup.openStore()
+        setup.claude.inFolders = nil
+        for _ in 1...9 {
+            setup.clock.now += 3
+            await setup.readAgain()
+        }
+        #expect(store.sessions.count == 1 && store.problem == nil && !setup.claude.isMissing && setup.claude.shells == 0)
+        setup.claude.inFolders = "/Users/me/.local/bin/claude"
+        setup.mac.answers = [.success([try made(1), try made(2)])]
+        await setup.readAgain()
+        #expect(store.sessions.count == 2)
+    }
+
+    /// Half a minute after the last answer, it is no update anymore. A slow one can still bring it back.
     @Test func whenClaudeIsGoneItSaysSo() async throws {
-        let setup = SessionSetup(.success([try made(1)]), .failure(.noCommand), claude: FakeClaude(["/old/claude", nil]))
-        let store = setup.makeStore()
+        let setup = SessionSetup(.success([try made(1)]), .failure(.noCommand))
+        let store = await setup.openStore()
+        setup.claude.inFolders = nil
+        setup.clock.now += 30
+        await setup.readAgain()
+        #expect(setup.claude.isMissing && store.problem == nil)
+        for _ in 1...3 { await setup.readAgain() }
+        #expect(setup.claude.shells == 1 && setup.mac.asked.count == 2)
+        setup.claude.inFolders = "/Users/me/.local/bin/claude"
+        setup.mac.answers = [.success([try made(1), try made(2)])]
+        await setup.readAgain()
+        #expect(!setup.claude.isMissing && store.sessions.count == 2)
+    }
+
+    /// Another window found it hours ago.
+    @Test func withoutAListItSaysAtOnceThatClaudeIsGone() async {
+        let setup = SessionSetup(.failure(.noCommand)), store = setup.makeStore()
+        await setup.claude.check()
+        setup.claude.inFolders = nil
         await store.look()
-        setup.clock.now += 5
-        await store.look()
-        #expect(setup.claude.isMissing && setup.mac.asked.count == 2)
+        #expect(setup.claude.isMissing && setup.claude.shells == 1)
     }
 
     // MARK: Showing one

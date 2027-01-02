@@ -129,9 +129,9 @@ private func login(_ place: SessionPlace? = terminal) throws -> ClaudeSession {
     // MARK: In place of the list
 
     @Test func withoutClaudeItSaysHowToInstallIt() async throws {
-        let setup = SessionSetup(.success([try login()]), claude: FakeClaude([nil])), store = setup.makeStore(), window = draw(store)
+        let setup = SessionSetup(.success([try login()]), claude: FakeClaude(nil)), store = setup.makeStore(), window = draw(store)
         #expect(await shows("This window shows the sessions of Claude Code, which isn’t on this Mac yet.", in: window))
-        setup.claude.finds = ["/Users/me/.local/bin/claude"]
+        setup.claude.inFolders = "/Users/me/.local/bin/claude"
         // Not Copy: that would change the clipboard of whoever runs the tests.
         #expect(press("Check Again", in: window))
         await until { setup.pauses.lengths.contains(SessionStore.pause) && setup.claude.path != nil }

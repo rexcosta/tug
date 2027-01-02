@@ -106,7 +106,7 @@ When memory gets short, the widget says so, and the bar turns yellow or red, [as
 
 To refresh all widgets, click **Refresh** in the toolbar, or press ⌘R while the dashboard is in front. They also refresh by themselves:
 
-- **Claude Sessions** asks Claude Code every 5 seconds while you can see the dashboard. Without Claude Code, it looks for it every minute.
+- **Claude Sessions** asks Claude Code every 5 seconds while you can see the dashboard.
 - **Waiting for My Review** and **My Pull Requests** read GitHub every 5 minutes while you can see the dashboard. The first one has 50 PRs at most, the oldest, and the other one your 20 newest.
 - **Today's Reminders** and **Quick Note** follow your reminders and your notes at once.
 - **Next Events** follows the Calendar app, [as the Calendar window does](calendar.md#refresh), also while you can't see the dashboard. While you can see it, Tug also looks every minute which events are over.

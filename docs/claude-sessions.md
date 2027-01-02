@@ -6,7 +6,7 @@ Tug only looks. It changes nothing in Claude Code, and can't answer for you.
 
 ## What you need
 
-- Claude Code. Without it, the window shows how to install it. Tug looks again when you click **Check Again**, and when you come back to Tug.
+- Claude Code. Without it, the window shows how to install it. While you can see the window or the dashboard, Tug looks every few seconds in the folders where the installers put it. When you click **Check Again** or come back to Tug, it also asks your login shell, [as for actions](actions.md#what-you-need).
 - A Claude Code that can list its sessions. When yours is too old for that, the window says so. Update it with `claude update`.
 
 ## The Claude Sessions window

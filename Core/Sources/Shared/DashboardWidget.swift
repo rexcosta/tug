@@ -27,8 +27,8 @@ import SwiftUI
     /// When the last good reading was.
     var readAt: Date? { get }
 
-    /// How often the dashboard calls `refresh` while someone can see it. After a failure, it tries again sooner. It can change, such as while a
-    /// tool is missing, and then counts from the next pause. Nil for a feature that reads by itself, or that has everything in memory.
+    /// How often the dashboard calls `refresh` while someone can see it. After a failure, it tries again sooner. Nil for a feature that reads by
+    /// itself, or that has everything in memory.
     var refreshInterval: Duration? { get }
     /// Reads again what the widget shows, and returns when that is done. It looks for a tool that was missing, too. The dashboard never calls
     /// it twice at the same time.

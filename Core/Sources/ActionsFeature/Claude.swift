@@ -31,16 +31,18 @@ struct ClaudeLocator: Sendable {
     )
 
     func find() async -> String? {
+        if let found = findInFolders() { return found }
+        return await askShell()
+    }
+
+    /// Without the login shell. `known` is where it was before, and comes first.
+    func findInFolders(known: String? = nil) -> String? {
         let usual = [
             "\(home)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", "\(home)/.claude/local", "\(home)/.npm-global/bin",
             "\(home)/.volta/bin", "\(home)/bin",
         ]
         let folders = path.split(separator: ":").map(String.init) + usual
-
-        if let found = folders.map({ "\($0)/claude" }).first(where: isExecutable) {
-            return found
-        }
-        return await askShell()
+        return ([known].compactMap(\.self) + folders.map { "\($0)/claude" }).first(where: isExecutable)
     }
 
     private func askShell() async -> String? {
@@ -74,6 +76,8 @@ public final class ClaudeStatus: ClaudeFinding {
 
     private var checkTask: Task<Void, Never>?
 
+    /// Where the last one was that a check found.
+    @ObservationIgnored private var known: String?
     @ObservationIgnored private let locator: ClaudeLocator
 
     /// The `claude` of this Mac.
@@ -89,9 +93,16 @@ public final class ClaudeStatus: ClaudeFinding {
         await (checkTask ?? startCheck()).value
     }
 
+    public func checkFolders() -> Bool {
+        guard let found = locator.findInFolders(known: known) else { return false }
+        path = found
+        return true
+    }
+
     private func startCheck() -> Task<Void, Never> {
         let task = Task {
             path = await locator.find()
+            known = path ?? known
             hasChecked = true
             checkTask = nil
         }
