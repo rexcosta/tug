@@ -73,13 +73,13 @@ Claude Code tells other programs that a session works, but not what it does. If 
 
 Tug doesn't write to the settings of Claude Code itself: it uses the commands of Claude Code for plugins. In `/plugin`, Claude Code shows the plugin as `tug-steps`. You can turn it off or take it out there too.
 
-**Before you delete Tug,** turn the steps off. Otherwise, the plugin stays in Claude Code until you run `claude plugin marketplace remove tug`.
+**Before you delete Tug,** turn the steps off. Otherwise, the plugin stays in Claude Code until you run `claude plugin marketplace remove tug-mac-app`.
 
 ### What the plugin notes
 
 Claude Code calls the plugin when you send a prompt, before each step, when it asks for your OK, and when the session ends. The plugin adds one short line to a file for this session: the time, the tool and one detail.
 
-- For a command, the detail is the short description that Claude gives it. Without one, it is only the name of the program, such as `git`.
+- For a command, the detail is the short description that Claude gives it. Without one, it is the name of the program, such as `git`. When the plugin can't be sure of that name, it notes none.
 - For a file, it is the name without the folder.
 - For a subagent, it is the short description of its task. Each step of the subagent has its kind.
 - For any other tool, there is no detail.
@@ -111,6 +111,6 @@ Tug sends nothing of this. It keeps only the notes of the plugin, until the sess
 
 - **Claude Code couldn't list its sessions:** the command failed, or gave no answer within 10 seconds. Hold the pointer over the text to read what Claude Code said. Update Claude Code with `claude update`. Tug tries again with the next reading, or at once when you click **Try Again** or **Refresh**. What it read before stays in the list.
 - **A session isn't in the list:** it runs on another Mac or in the cloud. Tug shows only the sessions of this Mac. Tug also doesn't see what you set only in your shell, such as `CLAUDE_CONFIG_DIR`: then it can miss sessions that `claude agents` shows in Terminal.
-- **A session has no steps:** it was open before you turned the steps on. Type `/reload-plugins` in it. Or its settings turn off all hooks of Claude Code.
+- **A session has no steps:** it was open before you turned the steps on. Type `/reload-plugins` in it. Or the settings of Claude Code, such as those of your company, turn off its hooks.
 - **Claude Code didn't change the plugin:** under this is what Claude Code said. Some companies allow only the plugins that they chose.
 - **Terminal comes to the front, but not the tab:** you closed the tab a moment ago. Or macOS doesn't let Tug control Terminal: then the window [says so](#show-in-terminal).

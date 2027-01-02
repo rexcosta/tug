@@ -129,7 +129,7 @@ extension StepsStore.Question {
     fileprivate var explanation: String {
         switch self {
         case .on:
-            "Tug adds a small plugin to Claude Code. For each step, it notes the time, the tool, the name of the file, and Claude’s short description of a command or a subagent. For a command without one, it notes the name of the program. It never notes your prompts, whole commands or what is in a file. The notes stay on this Mac, and go when the session ends."
+            "Tug adds a small plugin to Claude Code. For each step, it notes the time, the tool, the kind of subagent, the name of the file, and Claude’s short description of a command or a subagent. For a command without one, it notes the name of the program. It never notes your prompts, whole commands or what is in a file. The notes stay on this Mac, and go when the session ends."
         case .off: "Tug takes the plugin out of Claude Code, and deletes its notes."
         }
     }
