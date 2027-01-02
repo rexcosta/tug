@@ -39,7 +39,9 @@ let package = Package(
         .target(name: "RemindersFeature", dependencies: ["Shared"]),
         .target(name: "SessionsFeature", dependencies: ["Shared", .product(name: "GHWrapper", package: "gh-wrapper")]),
         .target(name: "StorageFeature", dependencies: ["Shared", .product(name: "VersionedFolder", package: "versioned-folder")]),
-        .target(name: "TestSupport", dependencies: ["Shared", "StorageFeature"], path: "Tests/TestSupport"),
+        .target(name: "TestSupport", dependencies: [
+            "Shared", "StorageFeature", .product(name: "GHWrapper", package: "gh-wrapper"),
+        ], path: "Tests/TestSupport"),
         .testTarget(name: "SharedTests", dependencies: ["Shared", "TestSupport"]),
         .testTarget(name: "ActionsFeatureTests", dependencies: [
             "ActionsFeature", "Shared", "StorageFeature", "TestSupport", .product(name: "GHWrapper", package: "gh-wrapper"),
