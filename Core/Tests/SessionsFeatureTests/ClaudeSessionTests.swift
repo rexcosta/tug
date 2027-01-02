@@ -32,8 +32,8 @@ import TestSupport
         #expect(found.group == group && found.words == words)
     }
 
-    /// Only for these does Tug know the step that waits.
-    @Test(arguments: [("permission prompt", true), ("worker request", true), ("sandbox request", false), ("input needed", false), ("dialog open", false)])
+    /// Only for the first one does Tug know the step that waits. A worker has notes of its own.
+    @Test(arguments: [("permission prompt", true), ("worker request", false), ("sandbox request", false), ("input needed", false), ("dialog open", false)])
     func whatWaitsForAnOK(need: String, needsOK: Bool) throws {
         #expect(try session(#""pid":1,"status":"waiting","waitingFor":"\#(need)""#).needsOK == needsOK)
         #expect(try !session(#""pid":1,"status":"busy","waitingFor":"\#(need)""#).needsOK)
