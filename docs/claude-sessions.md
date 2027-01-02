@@ -73,7 +73,7 @@ Claude Code tells other programs that a session works, but not what it does. If 
 
 Tug doesn't write to the settings of Claude Code itself: it uses the commands of Claude Code for plugins. In `/plugin`, Claude Code shows the plugin as `tug-steps`. You can turn it off or take it out there too.
 
-**Before you delete Tug,** turn the steps off. Otherwise, the plugin stays in Claude Code until you run `claude plugin marketplace remove tug-mac-app`.
+**Before you delete Tug,** turn the steps off. Otherwise, the plugin stays in Claude Code. The button is there only while a session is open. Without it, run `claude plugin marketplace remove tug-mac-app` in Terminal.
 
 ### What the plugin notes
 
