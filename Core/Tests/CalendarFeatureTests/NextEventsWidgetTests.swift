@@ -166,7 +166,7 @@ import TestSupport
     /// Events come to their end, and no one tells Tug.
     @Test func itLooksEveryMinute() {
         let widget = widget(setup.makeStore())
-        #expect(widget.refreshInterval == .seconds(60) && widget.problem == nil && widget.windowID == CalendarWindow.id)
+        #expect(widget.refreshInterval == .seconds(60) && widget.isQuick && widget.problem == nil && widget.windowID == CalendarWindow.id)
         #expect(widget.title == "Next Events" && widget.symbol == "calendar")
     }
 

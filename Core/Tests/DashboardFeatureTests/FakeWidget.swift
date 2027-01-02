@@ -27,6 +27,7 @@ struct FakeWidget: DashboardWidget {
     var title = "Fake Widget"
     var windowID: String? = "fake"
     var refreshInterval: Duration? = .seconds(300)
+    var isQuick = false
     let feature: FakeFeature
 
     var symbol: String { "star" }
