@@ -64,7 +64,7 @@ The dashboard draws the card with the title, the messages and the spinners, and 
 - `problem` says why the last refresh failed. What an earlier one found stays.
 - `content` shows only while `state` is `ready`. All cards have the same height, and cut what is too high. For a list, use `WidgetRows` with a `WidgetRow` for each item: it shows as many rows as fit, and how many more there are. The item whose ID you give as `keeping` always has a row. A click on a row selects the item in the store, and opens the window with `@Environment(\.widgetWindow)`.
 - `refresh()` reads through the store of the feature, so that the widget and the window show the same data. It doesn't change what the person selected in the window.
-- `refreshInterval` says how often the dashboard calls `refresh()` while someone can see it. After a failure, it tries again sooner. A widget has no timer of its own. Leave the interval out when the store reads by itself.
+- `refreshInterval` says how often the dashboard calls `refresh()` while someone can see it. After a failure, it tries again sooner. The interval can change, such as while a tool is missing: the new one counts from the next pause. A widget has no timer of its own. Leave the interval out when the store reads by itself.
 - `isQuick` is `true` when `refresh()` takes only a moment, such as for something in memory. Then the dashboard shows no spinner for it, which would only flicker.
 
 ## Branches and pull requests
