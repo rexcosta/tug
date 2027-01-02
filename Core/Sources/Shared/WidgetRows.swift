@@ -25,12 +25,15 @@ extension EnvironmentValues {
 public struct WidgetRows<Item: Identifiable, Row: View>: View {
     @Environment(\.widgetWindow) private var window
     let items: [Item]
+    let kept: Item.ID?
     let row: (Item) -> Row
 
     private static var most: Int { 8 }
 
-    public init(_ items: [Item], @ViewBuilder row: @escaping (Item) -> Row) {
+    /// The one to keep always has a row. When it isn't one of the first, it takes the place of the last one that fits.
+    public init(_ items: [Item], keeping kept: Item.ID? = nil, @ViewBuilder row: @escaping (Item) -> Row) {
         self.items = items
+        self.kept = kept
         self.row = row
     }
 
@@ -42,9 +45,15 @@ public struct WidgetRows<Item: Identifiable, Row: View>: View {
 
     private func first(_ count: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(items.prefix(count)) { row($0) }
+            ForEach(shown(count)) { row($0) }
             if count < items.count { others(items.count - count) }
         }
+    }
+
+    private func shown(_ count: Int) -> ArraySlice<Item> {
+        let first = items.prefix(count)
+        guard let kept = items.dropFirst(count).first(where: { $0.id == kept }) else { return first }
+        return first.dropLast() + [kept]
     }
 
     @ViewBuilder private func others(_ count: Int) -> some View {

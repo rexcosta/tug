@@ -32,7 +32,12 @@ private struct TodaysReminders: View {
     let show: (ReminderSubject) -> Void
 
     var body: some View {
-        WidgetRows(reminders.today) { TodaysReminderRow(reminders: reminders, reminder: $0, noteTitle: noteTitle, show: show) }
+        let today = reminders.today
+
+        // Those that the person missed can fill the card, and the next one must not be a surprise.
+        WidgetRows(today, keeping: today.first { !reminders.hasGoneOff($0) }?.id) {
+            TodaysReminderRow(reminders: reminders, reminder: $0, noteTitle: noteTitle, show: show)
+        }
     }
 }
 

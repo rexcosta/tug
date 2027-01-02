@@ -9,13 +9,16 @@ import TestSupport
     private let clicks = Clicks()
 
     /// Each row is 40 points high.
-    private func draw(_ count: Int, height: CGFloat, hasWindow: Bool = true) -> NSWindow {
-        let rows = WidgetRows((1...count).map(Item.init)) { [clicks] item in
+    private func draw(_ count: Int, keeping kept: Int? = nil, height: CGFloat, hasWindow: Bool = true) -> NSWindow {
+        let rows = WidgetRows((1...count).map(Item.init), keeping: kept) { [clicks] item in
             WidgetRow { clicks.rows.append(item.id) } label: { Text("Row \(item.id).").frame(height: 40 - 2 * WidgetRowLabel<Text>.padding) }
         }
         let window = WidgetWindow(id: "fake") { [clicks] in clicks.windows.append($0) }
         return TestSupport.draw(rows.environment(\.widgetWindow, hasWindow ? window : nil), size: NSSize(width: 300, height: height))
     }
+
+    /// From the top to the bottom, below the title of the window.
+    private func texts(in window: NSWindow) -> [String] { Array(spoken(in: window).dropFirst()) }
 
     @Test func allRowsShowWhenTheyFit() {
         let window = draw(3, height: 130)
@@ -34,6 +37,16 @@ import TestSupport
     @Test func aCardNeverHasMoreThanEightRows() {
         let window = draw(12, height: 1000)
         #expect(press("Row 8.", in: window) && !press("Row 9.", in: window) && press("4 more", in: window))
+    }
+
+    /// Such as what comes next, below much that the person missed.
+    @Test func aRowToKeepTakesThePlaceOfTheLastOneThatFits() {
+        #expect(texts(in: draw(9, keeping: 6, height: 130)) == ["Row 1.", "Row 6.", "7 more"])
+    }
+
+    @Test(arguments: [1, 2]) func aRowToKeepThatFitsStaysInItsPlace(kept: Int) {
+        #expect(texts(in: draw(9, keeping: kept, height: 130)) == ["Row 1.", "Row 2.", "7 more"])
+        #expect(texts(in: draw(3, keeping: kept, height: 130)) == ["Row 1.", "Row 2.", "Row 3."])
     }
 
     @Test func withoutAWindowTheOthersAreOnlyCounted() {

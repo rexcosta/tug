@@ -68,6 +68,17 @@ private func time(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
 
     // MARK: The rows
 
+    /// What the person missed can fill the card. Then the next one would be a surprise.
+    @Test func theNextOneOfTodayAlwaysHasARow() async {
+        await set([
+            .pr(1): time(13, 9), .pr(2): time(13, 10), .pr(3): time(13, 11), .pr(4): time(14, 8), .pr(5): time(14, 9), .pr(6): time(14, 10),
+            .pr(7): time(14, 18), .pr(8): time(14, 15),
+        ])
+        // Below the title of the window.
+        let names = spoken(in: draw()).dropFirst().map { $0.prefix { $0 != "," } }
+        #expect(names == ["app-ios #6", "app-ios #5", "app-ios #4", "app-ios #8", "4 more"])
+    }
+
     @Test(arguments: [
         (ReminderSubject.pr(1), "app-ios #1", "PR 1"), (.repository, "app-ios", "Repository of your-org"), (.aNote, "Release 2.0", "Note"),
         (.newsItem, "Item 7", "Example"), (.workItem, "TEAM-431", "Crash when saving a draft offline"),
