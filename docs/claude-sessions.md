@@ -1,0 +1,72 @@
+# Claude Sessions
+
+Claude Sessions shows the sessions of [Claude Code](https://code.claude.com/docs/en/overview) that are open on your Mac. Each has its name, its project, and what it is doing. Those that wait for you come first. So when several of them work at the same time, you see at once which one needs you, and a click brings you to its tab in Terminal.
+
+Tug only looks. It changes nothing in Claude Code, and can't answer for you.
+
+## What you need
+
+- Claude Code. Without it, the window shows how to install it. Tug looks again when you click **Check Again**, and when you come back to Tug.
+- A Claude Code that can list its sessions. When yours is too old for that, the window says so. Update it with `claude update`.
+
+## The Claude Sessions window
+
+Open it with **Claude Sessions** in the toolbar, with ⇧⌘L, or with **Claude > Show Claude Sessions** in the menu bar. On the left are the sessions, and on the right is the one that you select. When the window opens, the first one is selected.
+
+### The list
+
+Each session has its name, and under it its project and what it is doing. They are in four groups. A group without a session doesn't show. In each group, the session that started last comes first.
+
+- **Needs You,** with an orange dot: Claude waits for you, and does nothing until you answer. The line under the name says what it needs:
+  - **Needs your OK:** Claude asks whether it may do something, such as run a command.
+  - **Needs your OK to use the network:** a command in the [sandbox](https://code.claude.com/docs/en/sandboxing) of Claude Code wants to reach a website.
+  - **Has a question for you:** Claude needs an answer from you to go on.
+  - **Has a dialog open:** a menu or a dialog of Claude Code is open there.
+  - **Waits for you:** Claude Code doesn't say for what.
+- **Working,** with a blue dot: Claude works.
+- **Failed,** with a red cross: a [background session](#background-sessions) ended with an error.
+- **Idle,** with an empty circle: Claude has finished, and it's your turn.
+
+**The name** is the one that you gave the session, such as with `/rename` in Claude Code. Without one, it is the name that Claude Code made, or that of the project.
+
+**The project** is the name of the folder in which the session runs. For a worktree that Claude Code made, it is the project with the worktree, such as "tug (fix)".
+
+### The selected session
+
+The right side has the name of the session, its project, when it started, and what it is doing. Below that is the button that [brings you there](#show-in-terminal), and the folder of the session with **Show in Finder**.
+
+Right-click a session in the list to choose **Show in Terminal** or **Show Folder in Finder**.
+
+## Show in Terminal
+
+Click **Show in Terminal**, or press ⌘O, to bring the tab of the session to the front. Tug finds the tab in all windows of Terminal, also in one that is in the Dock.
+
+**The first time, macOS asks whether Tug may control Terminal.** Tug uses this only to find the tab and to show it. Without your permission, Tug still brings Terminal to the front, and the window says where you can change your answer: in System Settings > Privacy & Security > Automation. If you build Tug yourself, macOS can ask again after a build, because each build can be another app for it.
+
+- **In another app,** such as Visual Studio Code or iTerm, the button has the name of that app. It brings the app to the front, but can't choose the tab.
+- **Without an app,** there is no button. So it is with a session in `tmux`, and with one that a script started.
+
+## Background sessions
+
+A session can also run [in the background](https://code.claude.com/docs/en/agent-view), such as one that you started with `claude --bg`. It has no tab. In place of the button, the window has the command that opens it in Terminal, such as `claude attach 7c5dcf5d`, with **Copy**.
+
+A background session shows while its process runs, and while it works or waits for you. When it fails, it stays in the list until you delete it in `claude agents`.
+
+## Refresh
+
+While you can see the window, Tug asks Claude Code every 3 seconds. It asks at once when you come back to the window, press ⌘R, or click **Refresh**.
+
+While the window is closed, minimised, covered by other windows or on another Space, Tug asks only for the widget [Claude Sessions](dashboard.md#claude-sessions): every 5 seconds, as long as you can see the dashboard.
+
+## What Tug reads and keeps
+
+- Tug runs `claude agents --json --all`. This is how Claude Code tells other programs about its sessions. The answer has the name, the folder, the start and the state of each session, and nothing of what you wrote or what Claude answered.
+- For each session, it asks macOS in which app it runs, and in which tab of Terminal.
+
+Tug keeps nothing of this, and sends nothing. See [your data](your-data.md).
+
+## When something goes wrong
+
+- **Claude Code couldn't list its sessions:** the command failed, or gave no answer within 10 seconds. Hold the pointer over the text to read what Claude Code said. Update Claude Code with `claude update`, and click **Try Again**. What Tug read before stays, and it tries again with the next reading.
+- **A session isn't in the list:** it runs on another Mac or in the cloud. Tug shows only the sessions of this Mac.
+- **Terminal comes to the front, but not the tab:** you closed the tab a moment ago. Or macOS doesn't let Tug control Terminal: then the window [says so](#show-in-terminal).

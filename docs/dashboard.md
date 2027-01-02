@@ -4,10 +4,19 @@ The dashboard is Tug's main window. It has a card for each of its widgets. A wid
 
 ## The cards
 
-- Click the title of a card to open the window of its feature. Click a row to see it there.
+- Click the title of a card to open the window of its feature. Click a row to see it there. A session of [Claude Code](#claude-sessions) shows in its own app.
 - A card shows as many rows as fit. Below them is how many more there are, such as **7 more**. Click that to open the window.
 - **If a widget needs something first,** it says what, with a button that takes you there. When a tool is missing or isn't logged in, the button is **Configure…**, and the window that it opens shows the steps. The widget looks for the tool again when you come back to the dashboard.
 - **If a widget can't read its data,** it says why. What it read before stays. If it has read nothing yet, it has **Try Again**.
+
+## Claude Sessions
+
+The sessions of [Claude Code](claude-sessions.md) that are open on your Mac. Each row shows the name, the project, and what the session is doing, such as "app-ios · Needs your OK". Those that wait for you come first, with an orange dot. The order and the words are [those of the window](claude-sessions.md#the-list).
+
+- Click a session to go [straight to its tab](claude-sessions.md#show-in-terminal) in Terminal, or to the app in which it runs. When no app shows it, such as in the background, you see it in the Claude Sessions window.
+- Right-click a session and choose **Show in Terminal** or **Show Folder in Finder**.
+
+It needs Claude Code: see [What you need](claude-sessions.md#what-you-need).
 
 ## Waiting for My Review
 
@@ -97,6 +106,7 @@ When memory gets short, the widget says so, and the bar turns yellow or red, [as
 
 To refresh all widgets, click **Refresh** in the toolbar, or press ⌘R while the dashboard is in front. They also refresh by themselves:
 
+- **Claude Sessions** asks Claude Code every 5 seconds while you can see the dashboard. Without Claude Code, it looks for it every minute.
 - **Waiting for My Review** and **My Pull Requests** read GitHub every 5 minutes while you can see the dashboard. The first one has 50 PRs at most, the oldest, and the other one your 20 newest.
 - **Today's Reminders** and **Quick Note** follow your reminders and your notes at once.
 - **Next Events** follows the Calendar app, [as the Calendar window does](calendar.md#refresh), also while you can't see the dashboard. While you can see it, Tug also looks every minute which events are over.
