@@ -12,7 +12,7 @@ Choose **Remind Me** in one of these places:
 - a note in the Notes window, or in [Quick Note](dashboard.md#quick-note) on the dashboard: see [Notes](notes.md#reminders)
 - an item in the News window: see [News](news.md#what-you-can-do-with-an-item)
 - a work item in the Jira window: see [Jira](jira.md#what-you-can-do-with-a-work-item)
-- an event in the Calendar window. Events have other times than those below, such as **1 Hour Before** and **1 Month After**: see [Reminders of an event](calendar.md#reminders-of-an-event).
+- an event in the Calendar window, or in [Next Events](dashboard.md#next-events) on the dashboard. Events have other times than those below, such as **1 Hour Before** and **1 Month After**: see [Reminders of an event](calendar.md#reminders-of-an-event).
 
 Then choose a time:
 

@@ -105,7 +105,7 @@ Review PR #1831 "Fix the login screen" by alice: https://github.com/your-org/app
 | Comment | In the GitHub window, right-click a comment in the details of a PR, or click its **…** button, and choose **Run Action**. |
 | News | Right-click an item in the [News window](news.md) and choose **Run Action**. |
 | Jira | Right-click a mention or a work item in the [Jira window](jira.md) and choose **Run Action**, or click **Run Action** on the right. |
-| Event | Right-click an event in the [Calendar window](calendar.md) and choose **Run Action**, or click **Run Action** on the right. |
+| Event | Right-click an event in the [Calendar window](calendar.md) or on the [dashboard](dashboard.md#next-events), and choose **Run Action**. In the Calendar window, you can also click **Run Action** on the right. |
 
 Each **Run Action** menu lists your actions of that kind. If you have none, it offers to make one.
 
