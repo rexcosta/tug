@@ -108,7 +108,7 @@ import TestSupport
         #expect(store.upcoming.map(\.isOffRule) == [true, true, false] && scheduler.shown.isEmpty)
     }
 
-    /// `checkAgainAtNextReminder` must not wait for one that has stopped, or it would run without a pause.
+    /// `planNextCheck` must not wait for one that has stopped, or it would run without a pause.
     @Test func aStoppedOneDoesNotComeAndStaysInUpcoming() async {
         let stopped = Reminder(subject: event, dueAt: at("2027-01-14T15:50:00Z"), rule: tenMinutes, stoppedAt: clock.now)
         storage.save(["reminders": [stopped]], to: "reminders.json")
