@@ -28,7 +28,8 @@ struct StepsBox: View {
                     if let latest = steps[session]?.latest, !latest.isEmpty {
                         StepList(steps: latest, now: now)
                     } else {
-                        Explanation("No steps yet. If this session was open before you turned the steps on, type this in it:")
+                        // An open session loads a new plugin after its current work, and by itself only since Claude Code 2.1.339.
+                        Explanation("No steps yet. They start with your next prompt in this session. If they don’t, type this in it:")
                         CommandRow(command: "/reload-plugins").frame(maxWidth: 420)
                     }
                     Button("Turn Off…") { steps.question = .off }

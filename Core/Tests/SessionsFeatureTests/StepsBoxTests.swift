@@ -51,7 +51,7 @@ private let claude = "/Users/me/.local/bin/claude"
 
     @Test func onWithoutAStepItSaysWhatToDo() async throws {
         let (_, box) = try await open(isOn: true)
-        await shows("No steps yet. If this session was open before you turned the steps on, type this in it:", "/reload-plugins", "Turn Off…", in: box)
+        await shows("No steps yet. They start with your next prompt in this session. If they don’t, type this in it:", "/reload-plugins", "Turn Off…", in: box)
     }
 
     @Test func withoutJQItSaysHowToInstallIt() async throws {

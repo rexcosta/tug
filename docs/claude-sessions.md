@@ -58,7 +58,7 @@ A background session shows while its process runs, and while it works or waits f
 
 Claude Code tells other programs that a session works, but not what it does. If you want to see that too, Tug adds a small plugin to Claude Code. The steps are off until you turn them on.
 
-**To turn them on,** select a session, and click **Turn On…** under **Steps**. Tug says what the plugin notes, and adds it after you click **Turn On**. A session that was open before that doesn't have the plugin yet: type `/reload-plugins` in it, or start it again.
+**To turn them on,** select a session, and click **Turn On…** under **Steps**. Tug says what the plugin notes, and adds it after you click **Turn On**. In a session that was open before that, the steps start with your next prompt. When its Claude Code is older than 2.1.339, type `/reload-plugins` in it first, or start it again.
 
 **Steps** has the last 20 steps of the selected session, the newest first, each with the time of its start:
 
@@ -111,6 +111,6 @@ Tug sends nothing of this. It keeps only the notes of the plugin, until the sess
 
 - **Claude Code couldn't list its sessions:** the command failed, or gave no answer within 10 seconds. Hold the pointer over the text to read what Claude Code said. Update Claude Code with `claude update`. Tug tries again with the next reading, or at once when you click **Try Again** or **Refresh**. What it read before stays in the list.
 - **A session isn't in the list:** it runs on another Mac or in the cloud. Tug shows only the sessions of this Mac. Tug also doesn't see what you set only in your shell, such as `CLAUDE_CONFIG_DIR`: then it can miss sessions that `claude agents` shows in Terminal.
-- **A session has no steps:** it was open before you turned the steps on. Type `/reload-plugins` in it. Or the settings of Claude Code, such as those of your company, turn off its hooks.
+- **A session has no steps:** when it was open before you turned them on, they start with your next prompt. When its Claude Code is older than 2.1.339, type `/reload-plugins` in it. Or the settings of Claude Code, such as those of your company, turn off its hooks.
 - **Claude Code didn't change the plugin:** under this is what Claude Code said. Some companies allow only the plugins that they chose.
 - **Terminal comes to the front, but not the tab:** you closed the tab a moment ago. Or macOS doesn't let Tug control Terminal: then the window [says so](#show-in-terminal).
