@@ -43,6 +43,12 @@ private let claude = "/Users/me/.local/bin/claude"
         #expect(store.steps.question == .off && setup.steps.state.changes.isEmpty)
     }
 
+    /// A session can stay open for days.
+    @Test func anOldStepHasItsDay() async throws {
+        let (_, box) = try await open(isOn: true, Steps(#"{"at":\#(1_798_897_581 - 24 * 3_600),"event":"UserPromptSubmit"}"#, isCut: false))
+        await shows("Thinking", "yesterday at ", in: box)
+    }
+
     @Test func onWithoutAStepItSaysWhatToDo() async throws {
         let (_, box) = try await open(isOn: true)
         await shows("No steps yet. If this session was open before you turned the steps on, type this in it:", "/reload-plugins", "Turn Off…", in: box)

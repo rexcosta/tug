@@ -133,6 +133,32 @@ private func login(_ place: SessionPlace? = terminal) throws -> ClaudeSession {
         setup.steps.state.notes = ["made-up-1": noted(#""event":"UserPromptSubmit""#, #""event":"PreToolUse","tool":"Edit","file":"theme.css""#)]
         let store = setup.makeStore(), window = draw(store)
         for text in ["website · Editing theme.css", "Steps", "Thinking"] { #expect(await shows(text, in: window), "\(text)") }
+        // Next to the dot, and in the steps.
+        #expect(spoken(in: window).count { $0 == "Editing theme.css" } == 2)
+        store.closed()
+    }
+
+    /// Each change of Claude Code is the person's own decision.
+    @Test func itAsksBeforeItTurnsTheStepsOnOrOff() async throws {
+        let (setup, store, window) = await open(try session(#""pid":1,"status":"busy""#))
+        moveAway(window)
+        /// Clicks the button in the window, and then one in the question.
+        func click(_ button: String, then answer: String, of question: String) async throws {
+            #expect(await shows(button, in: window) && press(button, in: window))
+            await until { window.attachedSheet != nil }
+            let sheet = try #require(window.attachedSheet), changes = setup.steps.state.changes
+            #expect(spoken(in: sheet).contains(question) && setup.steps.state.changes == changes)
+            // The button of a question does its work, and says that it didn't.
+            _ = press(answer, in: sheet)
+            await until { window.attachedSheet == nil && store.steps.question == nil }
+        }
+        try await click("Turn On…", then: "Cancel", of: "Turn on the steps?")
+        #expect(store.steps.state == .off && setup.steps.state.changes.isEmpty)
+        try await click("Turn On…", then: "Turn On", of: "Turn on the steps?")
+        await until { store.steps.state == .on }
+        try await click("Turn Off…", then: "Turn Off", of: "Turn off the steps?")
+        await until { store.steps.state == .off }
+        #expect(setup.steps.state.changes == ["on", "off"])
         store.closed()
     }
 

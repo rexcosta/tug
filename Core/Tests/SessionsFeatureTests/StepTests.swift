@@ -30,6 +30,7 @@ private func steps(_ lines: String..., isCut: Bool = false) -> Steps { Steps(lin
         (#""event":"PreToolUse","tool":"Agent","text":"Find the login code""#, "Subagent: Find the login code"), (#""event":"PreToolUse","tool":"Task""#, "Subagent"),
         (#""event":"PreToolUse","tool":"AskUserQuestion""#, "Asking you something"), (#""event":"PreToolUse","tool":"ExitPlanMode""#, "Showing you its plan"),
         (#""event":"PreToolUse","tool":"mcp__github__search""#, "Using github"), (#""event":"PreToolUse","tool":"mcp__""#, "Using mcp__"),
+        (#""event":"PreToolUse","tool":"mcp____search""#, "Using mcp____search"), (#""event":"PreToolUse","tool":"made__up__tool""#, "Using made__up__tool"),
         (#""event":"PreToolUse","tool":"Skill""#, "Using Skill"), (#""event":"PreToolUse""#, "Using a tool"),
     ])
     func theWords(fields: String, words: String) throws {
@@ -79,8 +80,10 @@ private func steps(_ lines: String..., isCut: Bool = false) -> Steps { Steps(lin
     @Test func aLongSubagentDoesNotHideTheStepOfItsSession() {
         let start = tool(#""tool":"Agent","text":"Find the login code""#)
         let own = (1...400).map { tool(#""tool":"Read","file":"LoginViewController\#($0).swift","agent":"Explore""#) + "\n" }.joined()
-        let text = "\(start)\n\(own)", all = Steps(text, isCut: false)
-        #expect(all.current == "Subagent: Find the login code" && all.latest.allSatisfy { $0.agent == "Explore" } && text.utf8.count < Steps.length)
+        // Its question comes first when Tug reads from the end, and that isn't enough yet.
+        let text = "\(start)\n\(question(#""tool":"Bash","text":"Run the tests","agent":"Explore""#))\n\(own)", all = Steps(text, isCut: false)
+        #expect(all.current == "Subagent: Find the login code" && all.question == "Run the tests" && all.latest.allSatisfy { $0.agent == "Explore" })
+        #expect(text.utf8.count < Steps.length)
     }
 
     // MARK: What waits for an OK
@@ -93,6 +96,9 @@ private func steps(_ lines: String..., isCut: Bool = false) -> Steps { Steps(lin
         #expect(steps(prompt, question(test), question(push)).question == "Push the branch")
         #expect(steps(prompt, question(#""tool":"Bash","text":"Push the branch","agent":"Explore""#)).question == "Push the branch")
         #expect(steps(prompt, question(test), prompt, tool(push)).question == nil)
+        // The others go on while it waits.
+        let others = (1...30).map { _ in tool(#""tool":"Grep""#) + "\n" }.joined()
+        #expect(Steps("\(prompt)\n\(question(test))\n\(others)", isCut: false).question == "Run the tests")
         // It isn't a step of its own: the step is there already.
         let all = steps(prompt, tool(test), question(test))
         #expect(all.latest.map(\.words) == ["Run the tests", "Thinking"] && all.current == "Run the tests")

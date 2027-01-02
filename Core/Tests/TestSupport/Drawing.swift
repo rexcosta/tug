@@ -81,10 +81,15 @@ public final class SeenWindow: NSWindow {
     }
 }
 
-/// Clicks as the mouse does, twice for a double-click. Only a window that shows gets clicks, so it shows meanwhile, far away from the screens.
-@MainActor public func click(at point: NSPoint, twice: Bool = false, in window: NSWindow) {
+/// Far away from the screens, for a window that has to show, such as for a click or for a question over it.
+@MainActor public func moveAway(_ window: NSWindow) {
     window.alphaValue = 0
     window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
+}
+
+/// Clicks as the mouse does, twice for a double-click. Only a window that shows gets clicks, so it shows meanwhile.
+@MainActor public func click(at point: NSPoint, twice: Bool = false, in window: NSWindow) {
+    moveAway(window)
     window.orderFrontRegardless()
     defer { window.orderOut(nil) }
     for count in 1...(twice ? 2 : 1) {

@@ -74,7 +74,8 @@ private let hasJQ = ["/usr/bin/jq", "/opt/homebrew/bin/jq", "/usr/local/bin/jq"]
         try note(event("UserPromptSubmit", #""prompt":"my secret plan""#))
         try note(tool("Bash", #""command":"TOKEN=secret cd /tmp && /usr/bin/git log secret""#))
         try note(tool("Edit", #""file_path":"/Users/me/secret/Login View.swift","old_string":"secret","new_string":"secret""#))
-        try note(tool("mcp__github__search", #""query":"secret""#))
+        // What another tool calls a description can be all that it writes.
+        try note(tool("mcp__github__search", #""query":"secret","description":"secret""#))
         try note(tool("WebFetch", #""url":"https://example.com/secret","prompt":"secret""#))
         try note(event("PermissionRequest", #""tool_name":"Bash","tool_input":{"command":"secret","description":"Run the tests"}"#))
         #expect(!noted().contains("secret"))
@@ -82,6 +83,22 @@ private let hasJQ = ["/usr/bin/jq", "/opt/homebrew/bin/jq", "/usr/local/bin/jq"]
         let all = Steps(noted(), isCut: false)
         #expect(all.latest.map(\.words) == ["Looking things up online", "Using github", "Editing Login View.swift", "Running git", "Thinking"])
         #expect(all.question == "Run the tests")
+    }
+
+    /// Without a description, only the name of the first program that says something.
+    @Test(arguments: [
+        ("A=1 B=secret npm test", "Running npm"), ("cd /tmp && ./build.sh --all", "Running build.sh"), ("cd /tmp\\nls | grep secret", "Running ls"),
+        ("for f in *; do echo $f; done", "Running a command"), ("\\\"secret plan\\\" --all", "Running a command"), ("", "Running a command"),
+    ])
+    func theProgramOfACommand(command: String, words: String) throws {
+        try note(tool("Bash", #""command":"\#(command)""#))
+        #expect(Steps(noted(), isCut: false).current == words && !noted().contains("secret"))
+    }
+
+    /// Claude writes it, and Tug reads only the end of a file.
+    @Test func aLongDescriptionIsCut() throws {
+        try note(tool("Agent", #""description":"\#(String(repeating: "a", count: 5_000))""#))
+        #expect(noted().contains("aaa") && noted().count < 300)
     }
 
     /// Claude Code shows what a hook prints, and a hook that fails can stop a step.

@@ -88,14 +88,21 @@ private let reading = #""event":"PreToolUse","tool":"Read","file":"a.md""#
         tools.state.hasJQ = false
         await store.turnOn(claude: claude)
         #expect(store.state == .noJQ && tools.state.changes.isEmpty)
-        // The person comes back from Terminal while it is being installed, and once more afterwards.
+        tools.state.hasJQ = true
+        await store.turnOn(claude: claude)
+        #expect(store.state == .on)
+    }
+
+    /// The person comes back from Terminal while it is being installed, and once more afterwards.
+    @Test func theHintAboutJQStaysUntilItIsThere() async {
+        let store = await makeStore(isOn: false)
+        tools.state.hasJQ = false
+        await store.turnOn(claude: claude)
         await store.check(claude: claude)
         #expect(store.state == .noJQ)
         tools.state.hasJQ = true
         await store.check(claude: claude)
         #expect(store.state == .off)
-        await store.turnOn(claude: claude)
-        #expect(store.state == .on)
     }
 
     @Test func aSecondClickWhileItChangesDoesNothing() async {
@@ -111,6 +118,22 @@ private let reading = #""event":"PreToolUse","tool":"Read","file":"a.md""#
         #expect(store.state == .changing && tools.state.changes == ["on"] && tools.state.checks == 1)
         await gate.open()
         await first.value
+        #expect(store.state == .on)
+    }
+
+    /// Claude Code says how it was before the click.
+    @Test func aLateAnswerDoesNotEndAChange() async {
+        let store = await makeStore(isOn: false), asked = Gate(), changed = Gate()
+        (tools.state.checkGate, tools.state.gate) = (asked, changed)
+        let check = Task { await store.check(claude: claude) }
+        await asked.waitForArrival()
+        let change = Task { await store.turnOn(claude: claude) }
+        await changed.waitForArrival()
+        await asked.open()
+        await check.value
+        #expect(store.state == .changing)
+        await changed.open()
+        await change.value
         #expect(store.state == .on)
     }
 
@@ -130,6 +153,18 @@ private let reading = #""event":"PreToolUse","tool":"Read","file":"a.md""#
         await store.read(sessions)
         #expect(tools.state.reads == [["made-up-1"]] && tools.state.tidied == [sessions])
         #expect(store[sessions[1]] == nil)
+    }
+
+    /// The person turns it off while Tug reads the notes.
+    @Test func lateNotesDoNotComeBack() async throws {
+        let store = await makeStore(), session = try made(), gate = Gate()
+        (tools.state.notes, tools.state.readGate) = (["made-up-1": noted(reading)], gate)
+        let read = Task { await store.read([session]) }
+        await gate.waitForArrival()
+        await store.turnOff(claude: claude)
+        await gate.open()
+        await read.value
+        #expect(store.state == .off && store[session] == nil)
     }
 
     /// The person can turn it off in `/plugin`, and then no session deletes its own notes.

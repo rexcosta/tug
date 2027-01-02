@@ -17,8 +17,10 @@ final class FakeSteps: StepsTools, @unchecked Sendable {
         var checkError: SessionError?
         /// Instead of turning it on or off.
         var changeError: SessionError?
-        /// Holds each change until the test opens it.
+        /// Each holds its kind until the test opens it.
         var gate: Gate?
+        var checkGate: Gate?
+        var readGate: Gate?
         var checks = 0
         var renewals = 0
         var changes: [String] = []
@@ -36,10 +38,11 @@ final class FakeSteps: StepsTools, @unchecked Sendable {
     var hasJQ: Bool { state.hasJQ }
 
     func isOn(claude: String) async throws(SessionError) -> Bool {
-        let (error, isOn) = lock.withLock {
+        let (error, isOn, gate) = lock.withLock {
             inside.checks += 1
-            return (inside.checkError, inside.isOn)
+            return (inside.checkError, inside.isOn, inside.checkGate)
         }
+        await gate?.pass()
         if let error { throw error }
         return isOn
     }
@@ -60,10 +63,12 @@ final class FakeSteps: StepsTools, @unchecked Sendable {
     func renew() async { lock.withLock { inside.renewals += 1 } }
 
     func steps(of sessions: Set<String>) async -> [String: Steps] {
-        lock.withLock {
+        let (found, gate) = lock.withLock {
             inside.reads.append(sessions)
-            return inside.notes.filter { sessions.contains($0.key) }
+            return (inside.notes.filter { sessions.contains($0.key) }, inside.readGate)
         }
+        await gate?.pass()
+        return found
     }
 
     func tidyUp(open sessions: [ClaudeSession]) async { lock.withLock { inside.tidied.append(sessions) } }

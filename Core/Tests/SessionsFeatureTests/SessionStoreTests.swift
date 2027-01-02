@@ -285,6 +285,15 @@ import TestSupport
         store.closed()
     }
 
+    @Test func aYesTurnsTheStepsOnAndOff() async throws {
+        let setup = SessionSetup(.success([try made(1)])), store = setup.makeStore()
+        await store.look()
+        await store.accept(.on)
+        #expect(store.steps.state == .on && setup.steps.state.changes == ["on"])
+        await store.accept(.off)
+        #expect(store.steps.state == .off && setup.steps.state.changes == ["on", "off"])
+    }
+
     /// Otherwise Tug would delete the notes of all sessions.
     @Test func afterAFailureItReadsNoNotes() async throws {
         let setup = SessionSetup(.success([try made(1)]), .failure(.failed(""))), store = setup.makeStore()
