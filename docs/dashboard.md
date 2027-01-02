@@ -38,6 +38,17 @@ First come the [reminders](reminders.md) that went off and that you haven't read
 
 It needs no setup. Reminders have no window of their own, so you can't click the title of this card, or the line that says how many more there are. The alarm clock in the toolbar has [all your reminders](reminders.md#the-reminders-panel), also those for other days.
 
+## Next Events
+
+What comes next in your [calendar](calendar.md): the events of your Mac's Calendar app and those that are only in Tug, for the next 60 days. Today's events come first. Each row shows the title, when the event is, and its calendar. An event over several days has only one row. When an event is over, it leaves the widget.
+
+Calendars that you [hid in the Calendar window](calendar.md#choose-the-calendars) don't show here either.
+
+- Click an event to see it in the Calendar window.
+- Right-click an event and choose **Remind Me** and [a time](calendar.md#reminders-of-an-event), or **Run Action**.
+
+To show the events of the Calendar app, Tug needs your permission. Click **Allow Access…** to [give it](calendar.md#let-tug-see-your-events). Events that are only in Tug show also without it.
+
 ## Quick Note
 
 A field for a new [note](notes.md), and your notes below it, the one you changed last at the top. A row shows the same as in the list of the [Notes window](notes.md#the-notes-window).
@@ -80,6 +91,7 @@ To refresh all widgets, click **Refresh** in the toolbar, or press ⌘R while th
 
 - **Waiting for My Review** and **My Pull Requests** read GitHub every 5 minutes while you can see the dashboard. The first one has 50 PRs at most, the oldest, and the other one your 20 newest.
 - **Today's Reminders** and **Quick Note** follow your reminders and your notes at once.
+- **Next Events** follows the Calendar app, [as the Calendar window does](calendar.md#refresh), also while you can't see the dashboard. While you can see it, Tug also looks every minute which events are over.
 - **Unread News** follows your news, which Tug reads [every 30 minutes](news.md#refresh), also while you can't see the dashboard.
 - **Devices** looks every minute which devices run, while you can see the dashboard. For Android, this starts the [server of `adb`](emulators.md#refresh).
 - **Disk Space** reads how much is free every 5 minutes while you can see the dashboard, and after Tug deleted something in Cleanup.

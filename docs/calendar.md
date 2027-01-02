@@ -8,7 +8,7 @@ Tug doesn't need your GitHub login for this, so it works even when `gh` isn't lo
 
 Tug can show the events of all accounts that you have in the Calendar app, such as iCloud, Google or Exchange. For that, macOS has to allow it:
 
-1. Open the Calendar window, and click **Allow Access…**.
+1. Open the Calendar window, and click **Allow Access…**. The widget [Next Events](dashboard.md#next-events) has this button too.
 2. macOS asks whether Tug may have full access to your calendar. Allow it.
 
 macOS has no access for reading only. So it also says that Tug could change your events, but Tug never does.
@@ -37,6 +37,8 @@ In each day, events that last all day come first, and the rest by time. A row sh
 
 Events that were cancelled, and those that you declined, don't show.
 
+The widget [Next Events](dashboard.md#next-events) on the dashboard shows what comes next.
+
 ### An event
 
 Select a row to see the event on the right: its title, when it is, its calendar, its place, its reminders and its notes. Choosing another day doesn't change the right side. Tug doesn't show who is invited.
@@ -45,7 +47,7 @@ When the event is gone from the Calendar app, nothing is selected anymore.
 
 ### Choose the calendars
 
-Click **Calendars** at the top to choose what shows: each calendar, by account, and the events that are only in Tug. The button is filled while something is hidden. This changes only the Calendar window, and Tug remembers it.
+Click **Calendars** at the top to choose what shows: each calendar, by account, and the events that are only in Tug. The button is filled while something is hidden. This changes what the Calendar window and the widget [Next Events](dashboard.md#next-events) show, and nothing in the Calendar app. Tug remembers it.
 
 At first, all calendars show, and later the new ones too. macOS doesn't tell Tug which ones you ticked in the Calendar app.
 
@@ -62,7 +64,7 @@ The window also shows all [reminders](reminders.md) of Tug, each on the day when
 
 An event has no reminder until you add one. It can have as many as you like, before and after it: for example one 10 minutes before a call, and one a month after the dentist.
 
-- To add one, select the event, click **Add Reminder**, and choose a time. Or right-click the event, and choose **Remind Me**. For an event that is only in Tug, you can also do it while you [make or change it](#events-that-are-only-in-tug).
+- To add one, select the event, click **Add Reminder**, and choose a time. Or right-click the event, also [on the dashboard](dashboard.md#next-events), and choose **Remind Me**. For an event that is only in Tug, you can also do it while you [make or change it](#events-that-are-only-in-tug).
 - To delete one, click the trash next to it on the right.
 
 | Time | When the reminder comes |
@@ -114,7 +116,7 @@ macOS tells Tug when something changes in the Calendar app, so a change shows af
 
 New events from the internet, such as an invitation, come when your Mac syncs its accounts. To ask for that now, press ⌘R while the Calendar window is in front.
 
-Closing the window ends this. While it is closed, Tug reads your events only if one of them has a reminder, so that the reminder can [go along with it](#when-an-event-changes).
+While the window is closed, Tug still reads your events for the widget [Next Events](dashboard.md#refresh). It also reads them if one of them has a reminder, so that the reminder can [go along with it](#when-an-event-changes).
 
 ## What Tug can't do
 
