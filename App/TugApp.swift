@@ -28,8 +28,8 @@ struct TugApp: App {
                 }
             }
             // The buttons of all features need this width, also when News and the alarm clock have a number. Otherwise macOS hides some in a menu.
-            // 740 was measured for eleven buttons. The 60 points for each of the other two, Computer and Claude Sessions, are an estimate.
-            .frame(minWidth: 860, minHeight: 400)
+            // The thirteen buttons need 810 with 1,234 news and 12 reminders, and each new one needs about 40 more.
+            .frame(minWidth: 820, minHeight: 400)
         }
         .defaultSize(width: 1180, height: 720)
         .commands {
