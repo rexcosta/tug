@@ -69,6 +69,11 @@ import TestSupport
     ])
     func theProject(folder: String, name: String) { #expect(project(of: folder, home: home) == name) }
 
+    @Test(arguments: [
+        ("/Users/me/Projects/app-ios", "~/Projects/app-ios"), ("/Users/me", "~"), ("/Users/meadow/app", "/Users/meadow/app"), ("/", "/"),
+    ])
+    func theFolder(folder: String, text: String) throws { #expect(try session(#""pid":900"#, folder: folder).shownFolder == text) }
+
     @Test func aLongNameStaysOneLine() throws {
         #expect(try session(#""pid":900,"name":"Fix\nthe   login""#).title == "Fix the login")
         #expect(try session(#""pid":900,"name":"\#(String(repeating: "a", count: 5_000))""#).title.count == 120)

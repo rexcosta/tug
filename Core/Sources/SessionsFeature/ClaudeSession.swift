@@ -36,6 +36,8 @@ struct ClaudeSession: Identifiable, Equatable, Sendable {
     let title: String
     let project: String
     let folder: String
+    /// As a person writes it, such as "~/Projects/app-ios".
+    let shownFolder: String
     let startedAt: Date?
     let group: Group
     /// What it is doing, such as "Needs your OK".
@@ -83,6 +85,7 @@ extension ClaudeSession {
         guard pid != nil || ["working", "blocked", "failed"].contains(state) else { return nil }
 
         self.folder = folder
+        shownFolder = folder == home ? "~" : folder.hasPrefix("\(home)/") ? "~\(folder.dropFirst(home.count))" : folder
         project = SessionsFeature.project(of: folder, home: home)
         let name = oneLine(text("name") ?? "")
         title = name.isEmpty ? project : name

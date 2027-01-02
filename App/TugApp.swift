@@ -10,6 +10,7 @@ import JiraFeature
 import NewsFeature
 import NotesFeature
 import RemindersFeature
+import SessionsFeature
 import StorageFeature
 import SwiftUI
 
@@ -27,8 +28,8 @@ struct TugApp: App {
                 }
             }
             // The buttons of all features need this width, also when News and the alarm clock have a number. Otherwise macOS hides some in a menu.
-            // 740 was measured for eleven buttons. Computer is the twelfth, and its 60 points are an estimate.
-            .frame(minWidth: 800, minHeight: 400)
+            // 740 was measured for eleven buttons. The 60 points for each of the other two, Computer and Claude Sessions, are an estimate.
+            .frame(minWidth: 860, minHeight: 400)
         }
         .defaultSize(width: 1180, height: 720)
         .commands {
@@ -48,6 +49,7 @@ struct TugApp: App {
                 CalendarCommands(calendar: features.calendar, actions: features.runner)
                 EmulatorCommands()
                 ComputerCommands()
+                SessionCommands()
             }
         }
 
@@ -130,6 +132,12 @@ struct TugApp: App {
 
         Window("Computer", id: ComputerWindow.id) {
             FolderWindow(start: delegate.start) { ComputerWindow(computer: $0.computer) }
+                .frame(minWidth: 720, minHeight: 440)
+        }
+        .defaultSize(width: 1040, height: 720)
+
+        Window("Claude Sessions", id: SessionsWindow.id) {
+            FolderWindow(start: delegate.start) { SessionsWindow(sessions: $0.sessions) }
                 .frame(minWidth: 720, minHeight: 440)
         }
         .defaultSize(width: 1040, height: 720)

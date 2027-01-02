@@ -11,6 +11,7 @@ import JiraFeature
 import NewsFeature
 import NotesFeature
 import RemindersFeature
+import SessionsFeature
 import Shared
 import StorageFeature
 import UserNotifications
@@ -24,6 +25,7 @@ final class Features {
     let reminders: ReminderStore
     let actions: ActionStore
     let claude = ClaudeStatus()
+    let sessions: SessionStore
     let comments = CommentsStore()
     let runner: ActionRunner
     let notes: NoteStore
@@ -47,6 +49,7 @@ final class Features {
         firebase = FirebaseStore(storage: storage)
         jira = JiraStore(storage: storage)
         calendar = CalendarStore(storage: storage)
+        sessions = SessionStore(claude: claude)
         let reminders = ReminderStore(storage: storage) { windows.open($0.window.id) }
         self.reminders = reminders
         actions = ActionStore(storage: storage)

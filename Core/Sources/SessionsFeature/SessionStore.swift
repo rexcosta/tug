@@ -8,7 +8,7 @@ public final class SessionStore {
     static let pause: Duration = .seconds(3)
     /// A reading that is younger than this is new enough for the card, such as one of the window.
     static let fresh: TimeInterval = 2
-    static let failure = "Claude Code couldn’t list its sessions. Update it with `claude update`, and try again."
+    static let failure = "Claude Code couldn’t list its sessions. Update it with “claude update” in Terminal, and try again."
     static let notAllowed = "macOS doesn’t let Tug control Terminal, so Tug can’t choose the tab. You can allow it in System Settings > Privacy & Security > Automation."
 
     /// What the right side shows. The card can choose one before the window opens.
