@@ -197,16 +197,20 @@ private let noteStep = #"""
     umask 077
     [ -d "$1" ] || exit 0
     jq -r '
-    def program: [(.tool_input.command // "") | splits("&&|[;|\n]") | [splits("\\s+")] | map(select(. != "" and (test("=") | not))) | .[0] // "" | sub(".*/"; "")]
-      | map(select(test("^[A-Za-z0-9._-]+$") and (IN("cd","export","set","for","while","if","do","then","done","fi","echo","sleep","true") | not))) | .[0];
-    select((.session_id // "") | test("^[A-Za-z0-9_-]+$"))
+    # Only "cd folder" and "NAME=value" can come before it, without quotes. After anything else, a word of a text could look like a program.
+    def program: "[A-Za-z0-9_./~$:@%+,-]" as $plain | "[A-Za-z_][A-Za-z0-9_]*=\($plain)*" as $value
+      | [capture("\\A[ \\n]*(?:(?:cd +\($plain)+|\($value)) *(?:&&|[;\\n])[ \\n]*|\($value) +)*(?<name>[A-Za-z0-9_./~+-]+)(?=[ \\n;&|]|\\z)").name
+        | split("/") | last | select(test("\\A[A-Za-z0-9_][A-Za-z0-9_.+-]*\\z"))
+        | select(IN("cd", "echo", "export", "set", "sleep", "true", "for", "while", "until", "if", "case", "time") | not)][0];
+    def detail:
+      if .tool_name == "Bash" and (.tool_input.description // "") == "" then {program: (.tool_input.command // "" | program)}
+      elif .tool_name | IN("Agent", "Task", "Bash") then {text: .tool_input.description}
+      elif .tool_name | IN("Read", "Edit", "Write", "NotebookEdit") then {file: (.tool_input | .file_path // .notebook_path // "" | split("/") | last)}
+      else {} end;
+    select((.session_id // "") | test("\\A[A-Za-z0-9_-]+\\z"))
     | .session_id,
-      ({at: (now | floor), event: .hook_event_name, tool: .tool_name,
-        agent: (if .agent_id then (.agent_type // "Subagent") else null end),
-        text: (if .tool_name | IN("Agent", "Task", "Bash") then (.tool_input.description // "")[0:200] else "" end),
-        program: (if .tool_name == "Bash" and (.tool_input.description // "") == "" then program else null end),
-        file: ((.tool_input | (.file_path // .notebook_path) // empty | sub(".*/"; "")) // null)}
-       | with_entries(select(.value != null and .value != "")) | tojson)' 2>/dev/null | {
+      ({at: (now | floor), event: .hook_event_name, tool: .tool_name, agent: (if .agent_id then .agent_type // "Subagent" else null end)} + detail
+       | with_entries(select(.value != null and .value != "") | if .value | type == "string" then .value |= .[0:200] else . end) | tojson)' 2>/dev/null | {
       read -r session && IFS= read -r line || exit 0
       case $line in
         *'"event":"SessionEnd"'*) rm -f "$1/$session.jsonl" ;;

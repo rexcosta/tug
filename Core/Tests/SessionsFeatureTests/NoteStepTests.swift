@@ -33,6 +33,8 @@ private let hasJQ = ["/usr/bin/jq", "/opt/homebrew/bin/jq", "/usr/local/bin/jq"]
         event("PreToolUse", #""tool_name":"\#(name)","tool_input":{\#(input)}\#(more)"#)
     }
 
+    private func json(_ text: String) throws -> String { String(decoding: try JSONEncoder().encode(text), as: UTF8.self) }
+
     /// Claude Code gives the line to a shell.
     private func start(_ input: String) throws -> (process: Process, output: Pipe) {
         let process = Process(), pipe = Pipe(), output = Pipe()
@@ -74,8 +76,8 @@ private let hasJQ = ["/usr/bin/jq", "/opt/homebrew/bin/jq", "/usr/local/bin/jq"]
         try note(event("UserPromptSubmit", #""prompt":"my secret plan""#))
         try note(tool("Bash", #""command":"TOKEN=secret cd /tmp && /usr/bin/git log secret""#))
         try note(tool("Edit", #""file_path":"/Users/me/secret/Login View.swift","old_string":"secret","new_string":"secret""#))
-        // What another tool calls a description can be all that it writes.
-        try note(tool("mcp__github__search", #""query":"secret","description":"secret""#))
+        // What another tool calls a description can be all that it writes, and Tug doesn't show its files.
+        try note(tool("mcp__github__search", #""query":"secret","description":"secret","file_path":"/Users/me/secret.txt""#))
         try note(tool("WebFetch", #""url":"https://example.com/secret","prompt":"secret""#))
         try note(event("PermissionRequest", #""tool_name":"Bash","tool_input":{"command":"secret","description":"Run the tests"}"#))
         #expect(!noted().contains("secret"))
@@ -85,20 +87,45 @@ private let hasJQ = ["/usr/bin/jq", "/opt/homebrew/bin/jq", "/usr/local/bin/jq"]
         #expect(all.question == "Run the tests")
     }
 
-    /// Without a description, only the name of the first program that says something.
+    /// Without a description, only the name of the program.
     @Test(arguments: [
-        ("A=1 B=secret npm test", "Running npm"), ("cd /tmp && ./build.sh --all", "Running build.sh"), ("cd /tmp\\nls | grep secret", "Running ls"),
-        ("for f in *; do echo $f; done", "Running a command"), ("\\\"secret plan\\\" --all", "Running a command"), ("", "Running a command"),
+        ("npm test", "npm"), ("A=1 B=secret npm test", "npm"), ("cd /tmp && ./build.sh --all", "build.sh"), ("cd /tmp\nls | grep secret", "ls"),
+        ("D=~/secret; cd $D; git log", "git"), ("/usr/local/secret/python3 -m secret", "python3"),
     ])
-    func theProgramOfACommand(command: String, words: String) throws {
-        try note(tool("Bash", #""command":"\#(command)""#))
-        #expect(Steps(noted(), isCut: false).current == words && !noted().contains("secret"))
+    func theProgramOfACommand(command: String, program: String) throws {
+        try note(tool("Bash", #""command":\#(json(command))"#))
+        #expect(Steps(noted(), isCut: false).current == "Running \(program)" && !noted().contains("secret"))
     }
 
-    /// Claude writes it, and Tug reads only the end of a file.
-    @Test func aLongDescriptionIsCut() throws {
-        try note(tool("Agent", #""description":"\#(String(repeating: "a", count: 5_000))""#))
-        #expect(noted().contains("aaa") && noted().count < 300)
+    /// Else a word of a text or of a comment could look like the program.
+    @Test(arguments: [
+        #"TOKEN="my secret word" npm test"#, #"echo "one; secret two""#, "echo 'one\nsecret two'", "cd /tmp # one; secret two", "X=$(cat my secret) npm test",
+        "X=${Y:-one; secret two}", "while read x; do echo $x; done <<EOF\nsecret two\nEOF", #""my tool" secret"#, "cd /tmp secret", "--secret", "", "\r secret",
+    ])
+    func aProgramThatIsNotCertain(command: String) throws {
+        try note(tool("Bash", #""command":\#(json(command))"#))
+        #expect(Steps(noted(), isCut: false).current == "Running a command" && !noted().contains("secret"))
+    }
+
+    /// Claude writes some of these, and Tug reads only the end of a file.
+    @Test(arguments: [
+        ("Agent", #""description":"LONG""#, ""), ("Bash", #""command":"LONG""#, ""), ("Read", #""file_path":"/LONG""#, ""), ("LONG", "", ""),
+        ("Grep", "", #","agent_id":"a1","agent_type":"LONG""#),
+    ])
+    func longTextsAreCut(name: String, input: String, more: String) throws {
+        func long(_ text: String) -> String { text.replacing("LONG", with: String(repeating: "a", count: 5_000)) }
+        try note(tool(long(name), long(input), long(more)))
+        #expect(noted().contains("aaa") && noted().count < 400)
+    }
+
+    /// Without its folder. A notebook has its place under another name.
+    @Test(arguments: [
+        ("Read", "file_path", "Reading a file.txt"), ("Edit", "file_path", "Editing a file.txt"), ("Write", "file_path", "Editing a file.txt"),
+        ("NotebookEdit", "notebook_path", "Editing a file.txt"),
+    ])
+    func theNameOfAFile(name: String, field: String, words: String) throws {
+        try note(tool(name, #""\#(field)":"/Users/me/secret\nsecret/a file.txt","content":"secret""#))
+        #expect(Steps(noted(), isCut: false).current == words && !noted().contains("secret"))
     }
 
     /// Claude Code shows what a hook prints, and a hook that fails can stop a step.
