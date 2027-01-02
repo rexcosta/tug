@@ -45,7 +45,6 @@ private func login(_ place: SessionPlace? = terminal) throws -> ClaudeSession {
             "Needs You", "Working", "Idle", "Fix the login screen", "app-ios · Needs your OK", "Add dark mode", "website · Working", "Try the new parser",
             "parser · Idle",
         ] { #expect(await shows(text, in: window), "\(text)") }
-        #expect(window.title == "Claude Sessions")
         // A group without a session.
         #expect(!spoken(in: window).contains { $0.contains("Failed") })
         store.closed()

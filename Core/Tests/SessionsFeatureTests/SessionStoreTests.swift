@@ -67,9 +67,11 @@ import TestSupport
         setup.clock.now -= 3600
         await store.look()
         #expect(setup.mac.asked.count == 3)
+        // One that failed after it isn't enough.
         setup.mac.answers = [.failure(.failed(""))]
-        setup.clock.now += 5
-        await store.look()
+        setup.clock.now += 1
+        store.refresh()
+        await until { store.problem != nil }
         await store.look()
         #expect(setup.mac.asked.count == 5)
     }
@@ -155,6 +157,18 @@ import TestSupport
         store.refresh()
         await until { store.hasRead }
         #expect(setup.claude.checks == 2 && setup.mac.asked == ["/opt/homebrew/bin/claude"])
+    }
+
+    /// The person may have installed it while the window was closed.
+    @Test func aWindowThatOpensAgainLooksForClaude() async throws {
+        let setup = SessionSetup(.success([try made(1)]), claude: FakeClaude([nil, "/opt/homebrew/bin/claude"]))
+        let store = await setup.openStore()
+        #expect(setup.claude.isMissing)
+        store.closed()
+        await until { setup.pauses.lengths.isEmpty }
+        store.opened()
+        await until { store.hasRead }
+        #expect(store.sessions.count == 1 && setup.claude.checks == 2)
     }
 
     /// As after an update, or another way to install it.
