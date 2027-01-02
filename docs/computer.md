@@ -6,7 +6,7 @@ Tug needs no login and no other tool for this. Only the containers of Docker nee
 
 ## The Computer window
 
-Open it with **Computer** in the toolbar, with ⌥⌘C, or with **Computer > Show Computer** in the menu bar. On the left is **This Mac**, and under it the list of what uses your Mac. On the right is what belongs to the row that you select. When the window opens, **This Mac** is selected.
+Open it with **Computer** in the toolbar, with ⌥⌘C, or with **Computer > Show Computer** in the menu bar. On the left is **This Mac**, and under it the list of what uses your Mac. On the right is what belongs to the row that you select. When the window opens, **This Mac** is selected. When you open it with a click on a row of the widget [Computer](dashboard.md#computer) on the dashboard, that row is selected.
 
 The window only shows. Nothing in it changes your Mac.
 
@@ -86,7 +86,9 @@ In place of the containers, the box can say one of these:
 
 While you can see the window, Tug reads your Mac every 2 seconds, the disk once a minute, and Docker every 10 seconds. It reads at once when you come back to the window, press ⌘R, or click **Refresh**.
 
-While the window is closed, minimised, covered by other windows or on another Space, Tug reads nothing. When you see it again, the shares of the processor show as "–" for half a second: a share needs two readings, and the one from before is too old. Inside **System**, they show as "–" for 6 seconds.
+While the window is closed, minimised, covered by other windows or on another Space, Tug reads your Mac only for the widget [Computer](dashboard.md#computer): every 10 seconds, as long as you can see the dashboard. The widget needs neither `ps` nor `docker`.
+
+When you see the window again, the shares of the processor show as "–" for half a second: a share needs two readings, and the one from before is too old. Inside **System**, they show as "–" for 6 seconds.
 
 ## What Tug reads and keeps
 
