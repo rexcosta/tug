@@ -25,10 +25,8 @@ private let claude = "/Users/me/.local/bin/claude"
             parent: { _ in 600 }, tty: { _ in "/dev/ttys004" },
             app: { $0 == 600 ? HostApp(id: "com.apple.Terminal", url: terminalApp) : nil }
         )
-        return LiveSessions(
-            runner: runner, path: "/usr/bin:/bin", home: home, facts: facts, isExecutable: { $0 == claude && hasClaude },
-            open: { [front] in front.open($0) }
-        )
+        let command = ClaudeCommand(runner: runner, path: "/usr/bin:/bin", isExecutable: { $0 == claude && hasClaude })
+        return LiveSessions(command: command, home: home, facts: facts, open: { [front] in front.open($0) })
     }
 
     // MARK: The list
