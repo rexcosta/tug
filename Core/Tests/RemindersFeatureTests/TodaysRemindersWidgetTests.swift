@@ -66,7 +66,43 @@ private func time(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
         #expect(press("app-ios #1, Unread, \(reminderTime(time(14, 23, 59))) · PR 1", in: draw()))
     }
 
+    /// By itself, also when nothing is to come. The clock runs here, and has a second left. This Mac isn't in the time zone of the store.
+    @Test(arguments: [[], [Reminder(subject: .pr(2), dueAt: at("2026-10-15T03:30:00Z"))]])
+    func atMidnightAnotherDayIsToday(next: [Reminder]) async {
+        let midnight = at("2026-10-14T18:30:00Z"), missed = Reminder(subject: .pr(1), dueAt: at("2026-10-14T03:30:00Z"))
+        let storage = MemoryStorage(), ahead = midnight.timeIntervalSinceNow - 1
+        storage.save(["reminders": [missed] + next], to: "reminders.json")
+        let store = ReminderStore(
+            scheduler: scheduler, storage: storage, now: { .now + ahead }, calendar: { TestSupport.calendar(in: "Asia/Kolkata") }
+        )
+        await store.sync()
+        // On a busy Mac, it can be midnight already.
+        #expect(store.today == [missed] && store.isToday(missed) || .now + ahead >= midnight)
+        await until { !store.isToday(missed) }
+        #expect(store.today == [missed] + next && !store.isToday(missed))
+    }
+
+    /// Between its look at the clock and the plan for the next one, such as while macOS gets a reminder.
+    @Test func midnightCanPassWhileTheStoreIsBusy() async {
+        clock.now = time(14, 23, 59)
+        scheduler.beforeScheduling = { @MainActor [clock] in clock.now = time(15, 0) }
+        await store.set(.pr(1), at: time(15, 9))
+        await until { !store.today.isEmpty }
+        #expect(rows == ["app-ios #1 to come"])
+    }
+
     // MARK: The rows
+
+    /// What the person missed can fill the card. Then the next one would be a surprise.
+    @Test func theNextOneOfTodayAlwaysHasARow() async {
+        await set([
+            .pr(1): time(13, 9), .pr(2): time(13, 10), .pr(3): time(13, 11), .pr(4): time(14, 8), .pr(5): time(14, 9), .pr(6): time(14, 10),
+            .pr(7): time(14, 18), .pr(8): time(14, 15),
+        ])
+        // Below the title of the window.
+        let names = spoken(in: draw()).dropFirst().map { $0.prefix { $0 != "," } }
+        #expect(names == ["app-ios #6", "app-ios #5", "app-ios #4", "app-ios #8", "4 more"])
+    }
 
     @Test(arguments: [
         (ReminderSubject.pr(1), "app-ios #1", "PR 1"), (.repository, "app-ios", "Repository of your-org"), (.aNote, "Release 2.0", "Note"),

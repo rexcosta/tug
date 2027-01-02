@@ -109,7 +109,7 @@ public final class ReminderStore: EventReminding {
 
     // These two go by the last check as well. With the time of now, a reminder would be in no part of `today` between midnight and that check.
     public func hasGoneOff(_ reminder: Reminder) -> Bool { reminder.isDue(at: checkedAt) }
-    func isToday(_ reminder: Reminder) -> Bool { Calendar.current.isDate(reminder.dueAt, inSameDayAs: checkedAt) }
+    func isToday(_ reminder: Reminder) -> Bool { calendar().isDate(reminder.dueAt, inSameDayAs: checkedAt) }
 
     public func upcoming(for id: ReminderSubject.ID) -> Reminder? { upcoming.first { $0.subject.id == id } }
     public func unread(for id: ReminderSubject.ID) -> Reminder? { unread.first { $0.subject.id == id } }
@@ -382,18 +382,21 @@ public final class ReminderStore: EventReminding {
         }
         lastArrangement = task
         let failures = await task.value
-        checkAgainAtNextReminder()
+        planNextCheck()
         return failures
     }
 
-    /// The history and its count change at the moment a reminder goes off, not at the next sync.
-    private func checkAgainAtNextReminder() {
+    /// The history and its count change at the moment a reminder goes off, and `today` at midnight. Not at the next sync.
+    private func planNextCheck() {
         nextCheck?.cancel()
-        guard let next = waiting.first else { return }
-        let delay = max(0, next.dueAt.timeIntervalSince(now()))
+        // By the last check, as `today`. Midnight can have passed since then, and by the time of now, this would wait for the next one.
+        let midnight = calendar().dateInterval(of: .day, for: checkedAt)?.end
+        guard let next = [waiting.first?.dueAt, midnight].compactMap(\.self).min() else { return }
+        let delay = max(0, next.timeIntervalSince(now()))
 
         nextCheck = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(delay))
+            // Without a tolerance, a long wait ends late: the longer, the later.
+            try? await Task.sleep(for: .seconds(delay), tolerance: .seconds(1))
             if !Task.isCancelled { await self?.sync() }
         }
     }

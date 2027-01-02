@@ -62,7 +62,7 @@ The dashboard draws the card with the title, the messages and the spinners, and 
 - `state` is `needsSetup` while the person has to do something first. When a tool is missing or isn't logged in, use `.needsTool("the GitHub CLI")`. Then the card says to configure the tool, and its button opens the window of the feature, which shows the steps.
 - `state` is `loading` until the first answer, `empty` when the answer is that there is nothing, and `ready` otherwise. Never use `empty` before the first answer, because its text would be wrong.
 - `problem` says why the last refresh failed. What an earlier one found stays.
-- `content` shows only while `state` is `ready`. All cards have the same height, and cut what is too high. For a list, use `WidgetRows` with a `WidgetRow` for each item: it shows as many rows as fit, and how many more there are. A click on a row selects the item in the store, and opens the window with `@Environment(\.widgetWindow)`.
+- `content` shows only while `state` is `ready`. All cards have the same height, and cut what is too high. For a list, use `WidgetRows` with a `WidgetRow` for each item: it shows as many rows as fit, and how many more there are. The item whose ID you give as `keeping` always has a row. A click on a row selects the item in the store, and opens the window with `@Environment(\.widgetWindow)`.
 - `refresh()` reads through the store of the feature, so that the widget and the window show the same data. It doesn't change what the person selected in the window.
 - `refreshInterval` says how often the dashboard calls `refresh()` while someone can see it. After a failure, it tries again sooner. A widget has no timer of its own. Leave the interval out when the store reads by itself.
 
