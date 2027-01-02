@@ -46,6 +46,7 @@ public struct SessionsWindow: View {
                 .help("Refresh (⌘R). While you can see this window, Tug also reads every 3 seconds.")
             }
         }
+        .askingAboutSteps(sessions)
         .environment(sessions)
     }
 }
@@ -108,10 +109,12 @@ private struct SessionRow: View {
     let session: ClaudeSession
 
     var body: some View {
-        SessionLabel(session: session)
+        let words = sessions.words(of: session)
+
+        SessionLabel(session: session, words: words)
             .padding(.vertical, 2)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .help(session.help)
+            .help(session.help(words))
             .accessibilityElement(children: .combine)
             .contextMenu { SessionMenu(session: session, sessions: sessions) }
     }
@@ -122,6 +125,8 @@ private struct SessionRow: View {
 /// A session in two lines: its name, and under it the project and what it is doing.
 struct SessionLabel: View {
     let session: ClaudeSession
+    /// What it is doing.
+    let words: String
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -131,12 +136,12 @@ struct SessionLabel: View {
                 // Two texts, so that a long project leaves room for what the session is doing.
                 HStack(spacing: 0) {
                     Text(session.project)
-                    Text(verbatim: " · \(session.words)")
+                    Text(verbatim: " · \(words)")
                 }
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(session.line)
+                .accessibilityLabel(session.line(words))
             }
             .lineLimit(1)
         }
@@ -170,9 +175,9 @@ struct SessionMenu: View {
 
 extension ClaudeSession {
     /// "app-ios · Needs your OK"
-    var line: String { "\(project) · \(words)" }
+    func line(_ words: String) -> String { "\(project) · \(words)" }
     /// What the pointer shows, where a name can be too long for its row.
-    var help: String { "\(title)\n\(line)" }
+    func help(_ words: String) -> String { "\(title)\n\(line(words))" }
 
     @MainActor func showFolder() { NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: folder)]) }
 }

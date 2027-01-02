@@ -8,6 +8,7 @@ Tug reads GitHub through the [GitHub CLI](https://cli.github.com) (`gh`), with t
 - `gh`, only if you use the [GitHub](repositories.md#the-github-window) window, or the [widgets with PRs](dashboard.md#waiting-for-my-review) on the dashboard: install it with `brew install gh`, or [another way](https://cli.github.com)
 - git 2.32 or later, only for [older versions](data-folder.md#older-versions) of your data. It comes with Xcode and its Command Line Tools: install them with `xcode-select --install`.
 - [Claude Code](https://code.claude.com/docs/en/setup), only if you use [actions](actions.md), or the [Claude Sessions](claude-sessions.md#what-you-need) window and its [widget](dashboard.md#claude-sessions)
+- `jq`, only for the [steps](claude-sessions.md#steps) of Claude Code sessions on macOS 14. macOS 15 and later have it.
 - `firebase`, only if you use the [Firebase](firebase.md#what-you-need) window
 - `acli`, only if you use the [Jira](jira.md#what-you-need) window
 - Android Studio or Xcode, only if you use the [Emulators](emulators.md#what-you-need) window or the widget [Devices](dashboard.md#devices)

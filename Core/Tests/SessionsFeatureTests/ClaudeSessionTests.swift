@@ -32,6 +32,13 @@ import TestSupport
         #expect(found.group == group && found.words == words)
     }
 
+    /// Only for the first one does Tug know the step that waits. A worker has notes of its own.
+    @Test(arguments: [("permission prompt", true), ("worker request", false), ("sandbox request", false), ("input needed", false), ("dialog open", false)])
+    func whatWaitsForAnOK(need: String, needsOK: Bool) throws {
+        #expect(try session(#""pid":1,"status":"waiting","waitingFor":"\#(need)""#).needsOK == needsOK)
+        #expect(try !session(#""pid":1,"status":"busy","waitingFor":"\#(need)""#).needsOK)
+    }
+
     // MARK: Which ones show
 
     /// One with a process, and a background session that isn't over.

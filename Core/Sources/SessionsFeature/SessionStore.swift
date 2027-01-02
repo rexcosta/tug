@@ -10,6 +10,8 @@ public final class SessionStore {
     static let fresh: TimeInterval = 2
     /// An update takes `claude` away for a moment. So this long after a good reading, Tug doesn't say yet that it is gone.
     static let patience: TimeInterval = 30
+    /// How often a reading also asks whether the plugin for the steps is on. That is one more command.
+    static let pluginPause: TimeInterval = 60
     static let failure = "Claude Code couldn’t list its sessions. Update it with “claude update” in Terminal, and try again."
     static let notAllowed = "macOS doesn’t let Tug control Terminal, so Tug can’t choose the tab. You can allow it in System Settings > Privacy & Security > Automation."
 
@@ -37,8 +39,11 @@ public final class SessionStore {
 
     @ObservationIgnored private var isOpen = false
     @ObservationIgnored private var isShowing = false
+    /// When a reading last asked about the plugin. Nil when the next one has to.
+    @ObservationIgnored private var askedAboutPluginAt: Date?
     @ObservationIgnored private lazy var poll = Poll { [wait] in await wait(Self.pause) } read: { [weak self] in await self?.read() }
 
+    let steps: StepsStore
     @ObservationIgnored let claude: any ClaudeFinding
     @ObservationIgnored private let tools: any SessionTools
     @ObservationIgnored private let now: () -> Date
@@ -46,12 +51,18 @@ public final class SessionStore {
 
     /// With this Mac.
     public convenience init(claude: any ClaudeFinding) {
-        self.init(claude: claude, tools: LiveSessions(), now: Date.init, wait: { try? await Task.sleep(for: $0) })
+        self.init(
+            claude: claude, tools: LiveSessions(), steps: StepsStore(tools: StepsPlugin()), now: Date.init, wait: { try? await Task.sleep(for: $0) }
+        )
     }
 
-    init(claude: any ClaudeFinding, tools: any SessionTools, now: @escaping () -> Date, wait: @escaping @MainActor (Duration) async -> Void) {
+    init(
+        claude: any ClaudeFinding, tools: any SessionTools, steps: StepsStore, now: @escaping () -> Date,
+        wait: @escaping @MainActor (Duration) async -> Void
+    ) {
         self.claude = claude
         self.tools = tools
+        self.steps = steps
         self.now = now
         self.wait = wait
     }
@@ -68,14 +79,17 @@ public final class SessionStore {
 
     func closed() { (isOpen, isVisible, selectedID) = (false, false, nil) }
 
-    /// The person may have answered a session meanwhile.
-    func cameToFront() { Task { await ask() } }
+    /// The person may have answered a session meanwhile, or changed something in `/plugin`.
+    func cameToFront() {
+        askedAboutPluginAt = nil
+        Task { await ask() }
+    }
 
     // MARK: The dashboard
 
     /// Reads for the card, also while the window is closed.
     func look() async {
-        if problem == nil, wasRead(within: Self.fresh) { return }
+        if problem == nil, isNew(readAt, for: Self.fresh) { return }
         await poll.now()
     }
 
@@ -109,9 +123,19 @@ public final class SessionStore {
             (sessions, hasRead, readAt, problem, problemDetail) = (found, true, now(), nil, nil)
             // The card reads too, but it selects nothing: the window starts with the one that is the first then.
             if isOpen, selected == nil { selectedID = found.first?.id }
+            await readSteps()
         case .failure(.failed(let words)):
             (problem, problemDetail) = (Self.failure, words.isEmpty ? nil : words)
         }
+    }
+
+    private func readSteps() async {
+        // The person can turn it off in `/plugin`, and then the last step would stay.
+        if !isNew(askedAboutPluginAt, for: Self.pluginPause), let path = claude.path {
+            askedAboutPluginAt = now()
+            await steps.check(claude: path)
+        }
+        await steps.read(sessions)
     }
 
     /// Nil without `claude`. When it isn't where it was, such as after an update, Tug looks for it and asks once more.
@@ -120,21 +144,39 @@ public final class SessionStore {
         let first = await ask(path)
         guard first == .failure(.noCommand) else { return first }
         if !claude.checkFolders() {
-            if wasRead(within: Self.patience) { return nil }
+            if isNew(readAt, for: Self.patience) { return nil }
             await claude.check()
         }
         guard let path = claude.path else { return nil }
         return await ask(path)
     }
 
-    /// Whether the last good reading is younger than this. Someone can set the clock back.
-    private func wasRead(within seconds: TimeInterval) -> Bool {
-        guard let readAt else { return false }
-        return (0..<seconds).contains(now().timeIntervalSince(readAt))
+    /// Whether this was less than so many seconds ago. Someone can set the clock back.
+    private func isNew(_ date: Date?, for seconds: TimeInterval) -> Bool {
+        guard let date else { return false }
+        return (0..<seconds).contains(now().timeIntervalSince(date))
     }
 
     private func ask(_ claude: String) async -> Result<[ClaudeSession], SessionError> {
         await attempt { [tools] () async throws(SessionError) in try await tools.sessions(claude: claude) }
+    }
+
+    // MARK: The steps
+
+    /// What a session is doing, with its last step when Tug knows that.
+    func words(of session: ClaudeSession) -> String {
+        guard let notes = steps[session] else { return session.words }
+        if session.needsOK, let question = notes.question { return "\(session.words): \(question)" }
+        return session.group == .working ? notes.current ?? session.words : session.words
+    }
+
+    /// The person said yes to this question.
+    func accept(_ question: StepsStore.Question) async {
+        guard let path = claude.path else { return }
+        switch question {
+        case .on: await steps.turnOn(claude: path)
+        case .off: await steps.turnOff(claude: path)
+        }
     }
 
     // MARK: Showing one

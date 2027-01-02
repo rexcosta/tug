@@ -21,7 +21,7 @@ Tug reads GitHub through the [GitHub CLI](https://cli.github.com) (`gh`) and its
 - **[Jira](docs/jira.md):** see the work that is assigned to you, and the comments that mention you. You can switch to someone else.
 - **[Emulators](docs/emulators.md):** see which of your Android emulators and iOS simulators run, start and stop them, take screenshots, and record videos.
 - **[Computer](docs/computer.md):** see how busy your Mac is, how much memory and disk are free, and what uses them. A simulator or an emulator counts as one thing. Docker shows its containers.
-- **[Claude Sessions](docs/claude-sessions.md):** see the sessions of Claude Code that are open on your Mac, and which of them wait for you. A click brings you to the tab in Terminal.
+- **[Claude Sessions](docs/claude-sessions.md):** see the sessions of Claude Code that are open on your Mac, and which of them wait for you. A click brings you to the tab in Terminal. If you want, you also see what Claude does, step by step.
 - **[Actions](docs/actions.md):** run Claude Code on a repository, the branch of a PR, a comment, a news item, a work item in Jira or an event, with prompts you write once.
 - **[Refresh](docs/refresh.md):** every 5 minutes, or with ⌘R. If a refresh fails, the last data stays.
 
@@ -68,7 +68,7 @@ Don't run Tug from a temporary folder such as `/tmp`. macOS refuses its notifica
   - `NewsFeature`: the news from RSS and Atom feeds, with their window
   - `NotesFeature`: the notes, with their window
   - `RemindersFeature`: the reminders, with their panel and the Mac notifications
-  - `SessionsFeature`: the open sessions of Claude Code, with their window
+  - `SessionsFeature`: the open sessions of Claude Code, with their window, and the plugin that notes their steps
   - `StorageFeature`: the folder with the files of the features, and what the windows show when Tug can't use it
 - [gh-wrapper](https://github.com/rexcosta/gh-wrapper): the Swift package that runs `gh`. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
 - [feed-readers](https://github.com/rexcosta/feed-readers): the Swift package that reads the news feeds, RSS and Atom. `Core` gets it from GitHub, version 1.0.0 or a later 1.x.
@@ -87,7 +87,7 @@ LIVE_FIREBASE_APP=1:1234567890:ios:321abc456def7890 swift test --filter LiveFire
 LIVE_JIRA=1 swift test --filter LiveJiraTests   # reads your work in Jira through your acli, and prints only numbers
 LIVE_EMULATORS=1 swift test --filter LiveEmulatorTests   # lists the emulators and simulators of your Mac, and prints only numbers
 LIVE_COMPUTER=1 swift test --filter LiveComputerTests   # reads the programs of your Mac, asks Docker and runs three small commands, and prints only numbers
-LIVE_SESSIONS=$(which claude) swift test --filter LiveSessionTests   # lists your sessions of Claude Code, and prints only numbers
+LIVE_SESSIONS=$(which claude) swift test --filter LiveSessionTests   # lists your sessions of Claude Code, and prints only numbers. Tries the plugin too, with settings that are only for the test
 ```
 
 ## Before you share a build

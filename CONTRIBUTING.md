@@ -18,7 +18,7 @@ cd ..
 xcodebuild -project Tug.xcodeproj -scheme Tug -configuration Debug -derivedDataPath build build
 ```
 
-To try a build without your own data, give it another folder. That folder also gets its own older versions, in `History`. When you go back to one of them, the build opens again with the same folder. All builds share the preferences, such as what Cleanup may delete, and the notifications. A build with another folder doesn't know your own reminders, so it takes their notifications away, again and again while it is open. A reminder that is due then can stay silent. After you quit that build, go to your own Tug, which puts them back.
+To try a build without your own data, give it another folder. That folder also gets its own older versions, in `History`. When you go back to one of them, the build opens again with the same folder. All builds share the preferences, such as what Cleanup may delete, the notifications, and the plugin for the [steps](docs/claude-sessions.md#steps) of Claude Code. While the steps are on, each build writes its own version of that plugin. When one build turns them off, they are off for all. A build with another folder doesn't know your own reminders, so it takes their notifications away, again and again while it is open. A reminder that is due then can stay silent. After you quit that build, go to your own Tug, which puts them back.
 
 Always do this with a build that raises `format` in `Core/Sources/StorageFeature/DataFolder.swift`. Once it has opened your own folder, a Tug from before can't open that folder anymore.
 
@@ -26,7 +26,7 @@ Always do this with a build that raises `format` in `Core/Sources/StorageFeature
 open -n build/Build/Products/Debug/Tug.app --args -dataFolder /tmp/tug-test
 ```
 
-A click on a notification starts Tug without this option, so with your own folder. To try notifications, give the build a bundle ID of its own, and save the folder for it. Then it also has its own preferences and permissions, and leaves your own Tug alone:
+A click on a notification starts Tug without this option, so with your own folder. To try notifications, give the build a bundle ID of its own, and save the folder for it. Then it also has its own preferences and permissions, and leaves your own Tug alone, except for that plugin:
 
 ```sh
 xcodebuild -project Tug.xcodeproj -scheme Tug -configuration Debug -derivedDataPath build PRODUCT_BUNDLE_IDENTIFIER=com.example.TugTrial build
@@ -42,7 +42,7 @@ If `swift test` or `xcodebuild` says that it requires Xcode, the active develope
 
 - A feature imports `Shared` and the packages it wraps, never another feature. `Core/Package.swift` lists nothing else for it. An import that isn't in that list can still build, with only a warning. So a test, `ModuleTests`, fails when a feature imports another one.
 - What a feature needs from another one is a protocol in `Shared`, such as `Reminding` for reminders, `NoteTaking` for notes and `ActionRunning` for actions. The app passes in what implements it.
-- A feature that keeps data gets a `Storage`, and never writes to the disk itself. One type says what a file of it holds. Use `SavedList` for a list that people would miss, such as their reminders: an entry that Tug can't read then doesn't hide the others. The preferences are only for what belongs to this Mac, such as what Cleanup may delete.
+- A feature that keeps data gets a `Storage`, and never writes to the disk itself. Only the plugin in `SessionsFeature` has a folder of its own, because Claude Code reads it there. One type says what a file of it holds. Use `SavedList` for a list that people would miss, such as their reminders: an entry that Tug can't read then doesn't hide the others. The preferences are only for what belongs to this Mac, such as what Cleanup may delete.
 - `Shared` has the plain values, the protocols, the views and the helpers that several modules use. It imports no other module of Tug, and none of the packages. Something moves there only when two modules use it.
 - Only `App` knows several features. It makes their stores, connects them, and has the windows and the menu bar.
 - Only what the app needs of a feature is `public`: its window, its menu, its toolbar button and its stores.

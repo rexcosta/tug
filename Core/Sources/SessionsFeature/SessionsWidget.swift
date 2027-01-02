@@ -33,9 +33,10 @@ private struct SessionsCard: View {
 
     var body: some View {
         WidgetRows(sessions.sessions) { session in
+            let words = sessions.words(of: session)
             // Straight to its tab, because that is where the person answers.
-            WidgetRow { sessions.show(session) { window?.open() } } label: { SessionLabel(session: session) }
-                .help(session.help)
+            WidgetRow { sessions.show(session) { window?.open() } } label: { SessionLabel(session: session, words: words) }
+                .help(session.help(words))
                 .contextMenu { SessionMenu(session: session, sessions: sessions) { window?.open() } }
         }
     }

@@ -11,7 +11,7 @@ The dashboard is Tug's main window. It has a card for each of its widgets. A wid
 
 ## Claude Sessions
 
-The sessions of [Claude Code](claude-sessions.md) that are open on your Mac. Each row shows the name, the project, and what the session is doing, such as "app-ios · Needs your OK". Those that wait for you come first, with an orange dot. The order and the words are [those of the window](claude-sessions.md#the-list).
+The sessions of [Claude Code](claude-sessions.md) that are open on your Mac. Each row shows the name, the project, and what the session is doing, such as "app-ios · Needs your OK". With the [steps](claude-sessions.md#steps) turned on, it says more, such as "website · Editing theme.css". Those that wait for you come first, with an orange dot. The order and the words are [those of the window](claude-sessions.md#the-list).
 
 - Click a session to go [straight to its tab](claude-sessions.md#show-in-terminal) in Terminal, or to the app in which it runs. When no app shows it, such as in the background, you see it in the Claude Sessions window.
 - Right-click a session and choose **Show in Terminal** or **Show Folder in Finder**.

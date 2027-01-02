@@ -41,6 +41,16 @@ private let terminal = SessionPlace(app: "Terminal", url: URL(filePath: "/System
         }
     }
 
+    /// With the steps turned on.
+    @Test func aRowSaysWhatClaudeDoes() async throws {
+        let setup = SessionSetup(.success([try session(#""pid":1,"sessionId":"made-up-1","status":"busy""#, folder: "/Users/me/Projects/website")]))
+        setup.steps.state.isOn = true
+        setup.steps.state.notes = ["made-up-1": noted(#""event":"PreToolUse","tool":"Edit","file":"theme.css""#)]
+        let widget = SessionsWidget(sessions: setup.makeStore())
+        await widget.refresh()
+        #expect(spoken(in: draw(widget)).contains { $0.contains("website · Editing theme.css") })
+    }
+
     @Test func withoutClaudeItSaysWhatItNeeds() async throws {
         let setup = SessionSetup(.success(try three()), claude: FakeClaude(nil)), widget = SessionsWidget(sessions: setup.makeStore())
         await widget.refresh()

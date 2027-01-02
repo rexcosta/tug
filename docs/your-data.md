@@ -28,6 +28,8 @@ Tug keeps these in its preferences:
 - the order of the list in [Computer](computer.md)
 - which sections of the sidebar are open in the GitHub window
 
+With the [steps](claude-sessions.md#steps) of Claude Sessions turned on, a small plugin for Claude Code is in `~/Library/Application Support/Tug/Claude Code`, with [what it notes](claude-sessions.md#what-the-plugin-notes). The notes of a session go when it ends. After you turn the steps off, the plugin goes too, as soon as no session is open.
+
 An [export](notes.md#export-notes) of notes writes a zip file where you choose.
 
 The screenshots and videos that you take in [Emulators](emulators.md#captures) are files in the folder `Tug` in your Documents folder. They stay there until you delete them.

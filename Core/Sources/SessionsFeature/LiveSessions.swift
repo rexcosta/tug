@@ -4,59 +4,34 @@ import GHWrapper
 
 /// With the commands and the system calls of this Mac.
 struct LiveSessions: SessionTools {
-    private let runner: any CommandRunner
-    private let path: String
+    private let command: ClaudeCommand
     private let home: String
     private let facts: ProcessFacts
-    private let isExecutable: @Sendable (String) -> Bool
     private let open: @Sendable (URL) async -> Void
 
-    /// `path` is the PATH of Tug, and `open` brings an app to the front.
-    init(
-        runner: any CommandRunner, path: String, home: String, facts: ProcessFacts, isExecutable: @escaping @Sendable (String) -> Bool,
-        open: @escaping @Sendable (URL) async -> Void
-    ) {
-        self.runner = runner
-        self.path = path
+    /// `open` brings an app to the front.
+    init(command: ClaudeCommand, home: String, facts: ProcessFacts, open: @escaping @Sendable (URL) async -> Void) {
+        self.command = command
         self.home = home
         self.facts = facts
-        self.isExecutable = isExecutable
         self.open = open
     }
 
     /// This Mac.
     init() {
         self.init(
-            runner: ProcessRunner(), path: ProcessInfo.processInfo.environment["PATH"] ?? "", home: NSHomeDirectory(), facts: .live,
-            isExecutable: { FileManager.default.isExecutableFile(atPath: $0) },
+            command: .live, home: NSHomeDirectory(), facts: .live,
             open: { _ = try? await NSWorkspace.shared.openApplication(at: $0, configuration: NSWorkspace.OpenConfiguration()) }
         )
     }
 
     func sessions(claude: String) async throws(SessionError) -> [ClaudeSession] {
-        var found = try SessionsFeature.sessions(in: await output(of: claude, ["agents", "--json", "--all"], atMost: 10), home: home)
+        var found = try SessionsFeature.sessions(in: await command.output(of: claude, ["agents", "--json", "--all"], atMost: 10), home: home)
         // Claude Code itself started a background session, so what started that says nothing about a tab.
         for index in found.indices where !found[index].isBackground {
             found[index].place = found[index].pid.flatMap { place(of: $0, in: facts) }
         }
         return found
-    }
-
-    /// What `claude` writes. One from npm looks for `node` in the PATH, and an app from the Finder has neither its folder there nor those of other
-    /// installers.
-    private func output(of claude: String, _ arguments: [String], atMost seconds: TimeInterval) async throws(SessionError) -> Data {
-        let folders = [URL(filePath: claude).deletingLastPathComponent().path, path, "/opt/homebrew/bin", "/usr/local/bin"]
-            .filter { !$0.isEmpty }.joined(separator: ":")
-        let result: CommandResult
-        do {
-            result = try await runner.run("/usr/bin/env", ["PATH=\(folders)", claude] + arguments, timeout: seconds)
-        } catch {
-            throw .failed("")
-        }
-        guard result.exitCode != 0 else { return result.stdout }
-        // The number doesn't say whether `claude` is gone: `env` has the same one for a `node` that `claude` can't find.
-        guard isExecutable(claude) else { throw .noCommand }
-        throw .failed(result.stderr.split(whereSeparator: \.isNewline).first.map(String.init) ?? "")
     }
 
     func show(_ place: SessionPlace) async -> ShowAnswer {
@@ -65,7 +40,7 @@ struct LiveSessions: SessionTools {
             return .shown
         }
         // The first time, macOS asks the person whether Tug may control Terminal, and the script waits for the answer.
-        let answer = Self.answer(of: try? await runner.run("/usr/bin/osascript", ["-e", terminalScript, tab], timeout: 120))
+        let answer = Self.answer(of: try? await command.runner.run("/usr/bin/osascript", ["-e", terminalScript, tab], timeout: 120))
         if answer != .shown { await open(place.url) }
         return answer
     }

@@ -25,7 +25,7 @@ The main window is the [dashboard](dashboard.md). Its widgets show at a glance w
 | [Jira](jira.md) | The open work of a person in Jira, and the comments that mention them |
 | [Emulators](emulators.md) | The Android emulators and iOS simulators of your Mac, with screenshots and videos of them |
 | [Computer](computer.md) | How busy your Mac is, what is free, and what uses the memory and the processor |
-| [Claude Sessions](claude-sessions.md) | The open sessions of Claude Code, which of them wait for you, and the way to each |
+| [Claude Sessions](claude-sessions.md) | The open sessions of Claude Code, which of them wait for you, what they do, and the way to each |
 | [Actions](actions.md) | Prompts you write once and run with Claude Code |
 | [Refresh](refresh.md) | When Tug reads GitHub again, and what happens when that fails |
 | [Keyboard shortcuts and menus](keyboard-shortcuts.md) | Every shortcut, and the commands in each menu |

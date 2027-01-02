@@ -83,6 +83,7 @@ final class FakeSessions: SessionTools, @unchecked Sendable {
 
     let mac: FakeSessions
     let claude: FakeClaude
+    let steps = FakeSteps()
     let clock = Clock()
     let pauses = Pauses()
 
@@ -92,7 +93,9 @@ final class FakeSessions: SessionTools, @unchecked Sendable {
     }
 
     func makeStore() -> SessionStore {
-        SessionStore(claude: claude, tools: mac, now: { [clock] in clock.now }, wait: { [pauses] in await pauses.wait($0) })
+        SessionStore(
+            claude: claude, tools: mac, steps: StepsStore(tools: steps), now: { [clock] in clock.now }, wait: { [pauses] in await pauses.wait($0) }
+        )
     }
 
     /// One whose window shows, and that has read once.
