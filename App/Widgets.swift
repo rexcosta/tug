@@ -1,5 +1,6 @@
 import CalendarFeature
 import CleanupFeature
+import ComputerFeature
 import EmulatorsFeature
 import GitHubFeature
 import NewsFeature
@@ -20,6 +21,7 @@ extension Features {
             UnreadNewsWidget(news: news),
             DevicesWidget(emulators: emulators),
             DiskSpaceWidget(cleanup: cleanup),
+            ComputerWidget(computer: computer),
         ]
     }
 }

@@ -13,6 +13,16 @@ import Testing
         #expect(MacNumbers(reading([], machine: machine(app: 40 * GB)), before: nil)?.memoryFree == 0)
     }
 
+    @Test(arguments: [(MemoryPressure.normal, Meter.Level.normal, nil), (.warning, .warning, "Getting short"), (.critical, .critical, "Nearly out")])
+    func theMemoryHasALevelInColorAndInWords(_ pressure: MemoryPressure, _ level: Meter.Level, _ words: String?) {
+        let mac = Machine(
+            memory: 32 * GB, appMemory: 16 * GB, wired: 4 * GB, compressed: 2 * GB, swapUsed: 0, pressure: pressure, busyTicks: 0, idleTicks: 0,
+            cores: 10
+        )
+        let numbers = MacNumbers(reading([], machine: mac), before: nil)
+        #expect(numbers?.memoryLevel == level && numbers?.memoryAlert == words && numbers?.memoryShare == 22.0 / 32)
+    }
+
     @Test func aReadingWithoutTheMachineHasNoNumbers() {
         #expect(MacNumbers(reading([], machine: nil), before: nil) == nil)
     }
@@ -53,6 +63,11 @@ import Testing
         #expect(memoryText(999 * MB, locale: english) == "999 MB" && memoryText(1000 * MB, locale: english) == "1.0 GB")
         #expect(memoryText(5939 * MB, locale: english) == "5.8 GB" && memoryText(36 * GB, locale: english) == "36.0 GB")
         #expect(memoryText(5939 * MB, locale: Locale(identifier: "pt_PT")) == "5,8 GB")
+    }
+
+    @Test func aPartOfTheMemoryIsWrittenWithAllOfIt() {
+        #expect(memoryText(9830 * MB, of: 32 * GB, locale: english) == "9.6 of 32 GB")
+        #expect(memoryText(410 * MB, of: 8 * GB, locale: english) == "0.4 of 8 GB")
     }
 
     @Test func aShareHasOneDecimal() {

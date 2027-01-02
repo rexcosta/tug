@@ -3,7 +3,12 @@ import SwiftUI
 /// A bar that is filled to a share from 0 to 1. The number next to it says the same, so VoiceOver doesn't read the bar.
 struct Meter: View {
     /// A bar is never the only sign of a level: a line with a symbol and words goes with it.
-    enum Level: Sendable { case normal, warning, critical }
+    enum Level: Sendable {
+        case normal, warning, critical
+
+        /// For the line with the words.
+        var symbol: String { self == .critical ? "exclamationmark.octagon" : "exclamationmark.triangle" }
+    }
 
     let share: Double
     let level: Level
@@ -76,7 +81,7 @@ struct NumberBox: View {
             VStack(alignment: .leading, spacing: 1) {
                 ForEach(lines, id: \.self) { Text($0).foregroundStyle(.secondary) }
                 if let alert {
-                    Label(alert, systemImage: level == .critical ? "exclamationmark.octagon" : "exclamationmark.triangle")
+                    Label(alert, systemImage: level.symbol)
                 }
             }
             .font(.callout)
