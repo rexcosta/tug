@@ -33,6 +33,8 @@ import SwiftUI
     /// Reads again what the widget shows, and returns when that is done. It looks for a tool that was missing, too. The dashboard never calls
     /// it twice at the same time.
     func refresh() async
+    /// Whether `refresh` takes only a moment. Then the dashboard shows no spinner for it, which would only flicker.
+    var isQuick: Bool { get }
     /// What else the button for the setup does, before it opens the window. Most windows show the steps by themselves.
     func setUp()
 }
@@ -42,6 +44,7 @@ extension DashboardWidget {
     public var readAt: Date? { nil }
     public var refreshInterval: Duration? { nil }
     public func refresh() async {}
+    public var isQuick: Bool { false }
     public func setUp() {}
 }
 

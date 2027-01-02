@@ -15,8 +15,10 @@ public final class DashboardStore {
         }
     }
 
-    /// Those that go on now, by the ID of their widget.
-    private var readings: [String: Task<Void, Never>] = [:]
+    /// The IDs of the widgets that are being read, without the quick ones.
+    private var refreshing: Set<String> = []
+    /// All that go on now, by the ID of their widget.
+    @ObservationIgnored private var readings: [String: Task<Void, Never>] = [:]
     /// When the last one ended, good or not.
     @ObservationIgnored private var ends: [String: ContinuousClock.Instant] = [:]
     /// How many have failed since the last good one.
@@ -36,8 +38,9 @@ public final class DashboardStore {
         self.wait = wait
     }
 
-    var isRefreshing: Bool { !readings.isEmpty }
-    func isRefreshing(_ id: String) -> Bool { readings[id] != nil }
+    /// For the spinners.
+    var isRefreshing: Bool { !refreshing.isEmpty }
+    func isRefreshing(_ id: String) -> Bool { refreshing.contains(id) }
 
     /// For the person, who wants to see what is new now. It reads all widgets.
     public func refresh() async {
@@ -76,8 +79,10 @@ public final class DashboardStore {
             failures[widget.id] = widget.problem == nil ? 0 : failures[widget.id, default: 0] + 1
             ends[widget.id] = now()
             readings[widget.id] = nil
+            if !widget.isQuick { refreshing.remove(widget.id) }
         }
         readings[widget.id] = reading
+        if !widget.isQuick { refreshing.insert(widget.id) }
         return reading
     }
 }

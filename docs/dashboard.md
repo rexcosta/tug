@@ -85,6 +85,14 @@ How much of your disk is free. When less than a tenth is, the bar is red, and th
 
 To scan, Tug has to know where it may look. Click **Choose What Tug May Clean…** to [choose that](cleanup.md#choose-what-tug-may-clean). The free space shows also without it.
 
+## Computer
+
+How much of your Mac's memory is free, and how busy the processor is. Below that is what uses the most memory: apps, simulators, emulators, Docker, and programs such as `node`. So when your Mac gets slow, you see at once what may be the reason. The rows are [those of the Computer window](computer.md#the-list), without **System** and **Other programs**.
+
+When memory gets short, the widget says so, and the bar turns yellow or red, [as in the window](computer.md#this-mac).
+
+- Click a row to see it in the Computer window.
+
 ## Refresh
 
 To refresh all widgets, click **Refresh** in the toolbar, or press ⌘R while the dashboard is in front. They also refresh by themselves:
@@ -95,3 +103,4 @@ To refresh all widgets, click **Refresh** in the toolbar, or press ⌘R while th
 - **Unread News** follows your news, which Tug reads [every 30 minutes](news.md#refresh), also while you can't see the dashboard.
 - **Devices** looks every minute which devices run, while you can see the dashboard. For Android, this starts the [server of `adb`](emulators.md#refresh).
 - **Disk Space** reads how much is free every 5 minutes while you can see the dashboard, and after Tug deleted something in Cleanup.
+- **Computer** reads your Mac every 10 seconds while you can see the dashboard. While you can also see the Computer window, it follows [the window](computer.md#refresh).

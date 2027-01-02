@@ -50,25 +50,14 @@ public struct ComputerWindow: View {
 // MARK: - The numbers of the Mac, as the window writes them
 
 extension ComputerStore {
-    fileprivate var memoryLevel: Meter.Level {
-        switch numbers?.pressure {
-        case .warning: .warning
-        case .critical: .critical
-        case .normal, nil: .normal
-        }
-    }
-
     /// Red when less than a tenth is free, as in the Disk Space widget of the dashboard: the same disk has the same color in both.
     var diskLevel: Meter.Level { disk.map { $0.free * 10 < $0.total } == true ? .critical : .normal }
-    fileprivate var memoryShare: Double { numbers.map { Double($0.memoryInUse) / Double(max($0.memory, 1)) } ?? 0 }
     fileprivate var diskShare: Double { disk.map { 1 - Double($0.free) / Double(max($0.total, 1)) } ?? 0 }
-    /// "41%", without a decimal: it is the large number.
-    fileprivate var busy: String? { numbers?.processor.map { "\($0.formatted(.number.precision(.fractionLength(0))))%" } }
-}
 
-/// "36" for a Mac with 36 GB: the memory of a Mac is a whole number.
-private func wholeGigabytes(_ bytes: UInt64) -> String {
-    (Double(bytes) / 1_073_741_824).formatted(.number.precision(.fractionLength(0)))
+    /// What the pointer shows over a row of the list, and of the card on the dashboard.
+    func help(for row: Row) -> String {
+        "\(title(of: row.id)): \(memoryText(row.memory)) of memory, \(shareText(row.processor)) of the processor"
+    }
 }
 
 // MARK: - The list
@@ -120,13 +109,16 @@ private struct ThisMacButton: View {
     @Environment(ComputerStore.self) private var computer
 
     var body: some View {
-        let isSelected = computer.selection == .mac
+        let isSelected = computer.selection == .mac, numbers = computer.numbers
 
         Button { computer.selection = .mac } label: {
             VStack(alignment: .leading, spacing: 7) {
                 Label { Text("This Mac").fontWeight(.semibold) } icon: { Image(systemName: "desktopcomputer").accessibilityHidden(true) }
-                line("Processor", share: (computer.numbers?.processor ?? 0) / 100, level: .normal, computer.busy.map { "\($0) busy" })
-                line("Memory", share: computer.memoryShare, level: computer.memoryLevel, computer.numbers.map { "\(memoryText($0.memoryFree)) free" })
+                line("Processor", share: (numbers?.processor ?? 0) / 100, level: .normal, numbers?.busy.map { "\($0) busy" })
+                line(
+                    "Memory", share: numbers?.memoryShare ?? 0, level: numbers?.memoryLevel ?? .normal,
+                    numbers.map { "\(memoryText($0.memoryFree)) free" }
+                )
                 line("Disk", share: computer.diskShare, level: computer.diskLevel, computer.disk.map { "\(fileSize($0.free)) free" })
             }
             .padding(.horizontal, 10)
@@ -172,13 +164,13 @@ private struct ComputerRow: View {
                 .foregroundStyle(.secondary)
         }
         .padding(.vertical, 2)
-        .help("\(title): \(memoryText(row.memory)) of memory, \(shareText(row.processor)) of the processor")
+        .help(computer.help(for: row))
         .accessibilityElement(children: .combine)
     }
 }
 
 /// The icon of an app, or a symbol for what has none.
-private struct RowPicture: View {
+struct RowPicture: View {
     let kind: Row.Kind
     let size: CGFloat
 
@@ -271,7 +263,7 @@ private struct ThisMac: View {
             }
             Boxes {
                 NumberBox(
-                    label: "Processor", symbol: "cpu", value: computer.busy ?? "–", word: computer.busy == nil ? "" : "busy",
+                    label: "Processor", symbol: "cpu", value: computer.numbers?.busy ?? "–", word: computer.numbers?.busy == nil ? "" : "busy",
                     share: (computer.numbers?.processor ?? 0) / 100, lines: computer.numbers.map { ["\($0.cores) cores"] } ?? []
                 )
                 memory
@@ -290,18 +282,12 @@ private struct ThisMac: View {
 
     @ViewBuilder private var memory: some View {
         if let numbers = computer.numbers {
-            let inUse = (Double(numbers.memoryInUse) / 1_073_741_824).formatted(.number.precision(.fractionLength(1)))
-            let alert: String? = switch numbers.pressure {
-            case .normal: nil
-            case .warning: "Getting short"
-            case .critical: "Nearly out"
-            }
             NumberBox(
-                label: "Memory", symbol: "memorychip", value: memoryText(numbers.memoryFree), word: "free", share: computer.memoryShare,
-                level: computer.memoryLevel,
-                lines: ["\(inUse) of \(wholeGigabytes(numbers.memory)) GB in use"] + (alert == nil ? ["Pressure: normal"] : [])
+                label: "Memory", symbol: "memorychip", value: memoryText(numbers.memoryFree), word: "free", share: numbers.memoryShare,
+                level: numbers.memoryLevel,
+                lines: ["\(memoryText(numbers.memoryInUse, of: numbers.memory)) in use"] + (numbers.memoryAlert == nil ? ["Pressure: normal"] : [])
                     + (numbers.swapUsed > 0 ? ["Swap: \(memoryText(numbers.swapUsed))"] : []),
-                alert: alert
+                alert: numbers.memoryAlert
             )
         } else {
             NumberBox(label: "Memory", symbol: "memorychip", value: "–", word: "", share: 0, lines: [])

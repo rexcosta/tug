@@ -131,6 +131,24 @@ import TestSupport
         #expect(feature.readings == 1 && !store.isRefreshing && !store.isRefreshing("fake"))
     }
 
+    /// The spinner of a quick one would only flicker, and so would the button in the toolbar.
+    @Test func onlyAReadingThatTakesAWhileShows() async {
+        let slow = FakeFeature(), gate = Gate(), slowGate = Gate()
+        feature.whileReading = { await gate.pass() }
+        slow.whileReading = { await slowGate.pass() }
+        let store = makeStore(FakeWidget(id: "quick", isQuick: true, feature: feature), FakeWidget(feature: slow))
+        let refresh = Task { await store.refresh() }
+        await gate.waitForArrival()
+        await slowGate.waitForArrival()
+        #expect(store.isRefreshing && store.isRefreshing("fake") && !store.isRefreshing("quick"))
+        await slowGate.open()
+        await until { !store.isRefreshing("fake") }
+        // The quick one still goes on.
+        #expect(!store.isRefreshing && slow.readings == 1)
+        await gate.open()
+        await refresh.value
+    }
+
     /// Or a widget would be read twice in a row.
     @Test func theIntervalStartsAgainAfterARefresh() async {
         let store = makeStore(FakeWidget(feature: feature))

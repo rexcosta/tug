@@ -93,7 +93,6 @@ private func look(_ number: Int) -> Reading {
         let store = await setup.openStore(readings: 2)
         let window = draw(store)
         window.layoutIfNeeded()
-        // The window opens on This Mac, so System is selected after it is drawn.
         store.selection = .row(.system)
         await until { store.systemParts != nil }
         window.layoutIfNeeded()

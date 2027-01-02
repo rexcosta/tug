@@ -123,7 +123,8 @@ private enum Kind: CaseIterable { case waiting, mine }
         for refresh in refreshes { await refresh.value }
         // One for each of the two lists.
         #expect(github.calls.count == 2 && github.calls(with: "search(").count == 2)
-        #expect(Kind.allCases.allSatisfy { widget($0, store).refreshInterval == .seconds(300) })
+        // It takes seconds, so it has a spinner.
+        #expect(Kind.allCases.allSatisfy { widget($0, store).refreshInterval == .seconds(300) && !widget($0, store).isQuick })
     }
 
     // MARK: The rows

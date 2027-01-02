@@ -30,6 +30,7 @@ public struct NextEventsWidget: DashboardWidget {
     /// What changes in the Calendar app shows at once. This is for the events that are over.
     public var refreshInterval: Duration? { .seconds(60) }
     public func refresh() async { await calendar.lookAhead() }
+    public var isQuick: Bool { true }
     public func setUp() { calendar.changeAccess() }
 }
 

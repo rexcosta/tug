@@ -44,11 +44,46 @@ func processorShare(now: Program, before: Program?, seconds: Double, cores: Int)
 
 // MARK: - In words
 
+/// For the window and for the card on the dashboard, so that both say the same.
+extension MacNumbers {
+    /// "41%", without a decimal: it is the large number.
+    var busy: String? { processor.map { "\(number($0, decimals: 0, .current))%" } }
+    /// From 0 to 1.
+    var memoryShare: Double { Double(memoryInUse) / Double(max(memory, 1)) }
+
+    var memoryLevel: Meter.Level {
+        switch pressure {
+        case .normal: .normal
+        case .warning: .warning
+        case .critical: .critical
+        }
+    }
+
+    /// What the level means. Nil while there is enough.
+    var memoryAlert: String? {
+        switch pressure {
+        case .normal: nil
+        case .warning: "Getting short"
+        case .critical: "Nearly out"
+        }
+    }
+}
+
 /// "5.8 GB", "640 MB": with 1 GB as 1,024 MB, as Activity Monitor writes memory. From 1,000 MB on in GB, with one decimal.
 func memoryText(_ bytes: UInt64, locale: Locale = .current) -> String {
     let megabytes = Double(bytes) / 1_048_576
     guard megabytes.rounded() >= 1000 else { return "\(number(megabytes, decimals: 0, locale)) MB" }
     return "\(number(megabytes / 1024, decimals: 1, locale)) GB"
+}
+
+/// "9.6 of 32 GB": a part of the Mac's memory.
+func memoryText(_ part: UInt64, of memory: UInt64, locale: Locale = .current) -> String {
+    "\(number(Double(part) / 1_073_741_824, decimals: 1, locale)) of \(wholeGigabytes(memory, locale: locale)) GB"
+}
+
+/// "32" for a Mac with 32 GB: the memory of a Mac is a whole number.
+func wholeGigabytes(_ bytes: UInt64, locale: Locale = .current) -> String {
+    number(Double(bytes) / 1_073_741_824, decimals: 0, locale)
 }
 
 /// "19.6%", and "–" for nil.

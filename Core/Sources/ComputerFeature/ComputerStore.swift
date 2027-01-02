@@ -2,12 +2,26 @@ import Foundation
 import Observation
 import Shared
 
-/// What uses this Mac. It reads while someone can see the window, and keeps nothing.
+/// What uses this Mac. It reads while someone can see the window, and when the card on the dashboard asks. It saves nothing of that.
 @MainActor @Observable
 public final class ComputerStore {
     /// What the right side shows.
     enum Selection: Hashable, Sendable { case mac, row(Row.Kind) }
     enum Order: String, CaseIterable, Sendable { case memory, processor }
+
+    /// What the card on the dashboard shows.
+    struct Glance: Equatable, Sendable {
+        let numbers: MacNumbers
+        /// The heaviest in memory first. Without System and Other programs, which nobody can quit.
+        let rows: [Row]
+        let at: Date
+
+        init(numbers: MacNumbers, rows: [Row], at: Date) {
+            self.numbers = numbers
+            self.rows = rows.filter { $0.id != .system && $0.id != .others }
+            self.at = at
+        }
+    }
 
     static let pause: Duration = .seconds(2)
     /// Before the second reading, so that the processor numbers come fast.
@@ -20,6 +34,8 @@ public final class ComputerStore {
     /// A reading that comes sooner after the one before is left out: the Mac counts its processor time in hundredths of a second, so a
     /// share over less says nothing. One click can ask for two readings, when it makes the window both seen and the front one.
     static let shortest = 0.4
+    /// For the card, which asks every 10 seconds. A reading from longer ago is too old for a share: nobody could see the dashboard meanwhile.
+    static let longest: TimeInterval = 15
     /// The same for `ps`, whose times have hundredths of a second for each program.
     static let shortestSystem: TimeInterval = 1
     /// An answer of `ps` from longer ago is too old for a share, as after the Mac slept.
@@ -38,7 +54,7 @@ public final class ComputerStore {
     static let noNumbers = "macOS gave no numbers for this Mac."
     private static let orderKey = "computerOrder"
 
-    /// The Mac, each time the window opens.
+    /// When the window opens: the row that the person clicked on the dashboard, and else the Mac.
     var selection = Selection.mac {
         didSet {
             guard selection != oldValue else { return }
@@ -81,6 +97,10 @@ public final class ComputerStore {
     /// What Docker said last. Nil until it has answered.
     private(set) var docker: DockerAnswer?
 
+    /// What the card on the dashboard shows. Nil until the first look. It stays when the window closes.
+    private(set) var glance: Glance?
+
+    /// Of the last reading, for the window or for the card.
     private var simulators: [String: SimulatorFacts] = [:]
     private var emulators: [String: EmulatorName] = [:]
     /// How many wait for a reading.
@@ -88,6 +108,8 @@ public final class ComputerStore {
 
     /// The reading before, for the processor shares.
     @ObservationIgnored private var last: Reading?
+    /// The same for the card. Each reading of the window is one for the card too.
+    @ObservationIgnored private var glanced: Reading?
     /// Of the last reading, for the names inside System. Unlike `last`, it stays when the window is seen again.
     @ObservationIgnored private var programs: [Program] = []
     @ObservationIgnored private var isFirstPause = true
@@ -259,7 +281,6 @@ public final class ComputerStore {
     // MARK: The window
 
     func opened() {
-        selection = .mac
         isVisible = true
         guard !hasAskedForMac else { return }
         // It doesn't change, so once is enough.
@@ -267,10 +288,11 @@ public final class ComputerStore {
         Task { mac = await tools.mac() }
     }
 
-    /// Forgets what it read: Tug keeps nothing of it.
+    /// Forgets what it read: Tug keeps nothing of it. The card on the dashboard has the last numbers until its next look.
     func closed() {
         isVisible = false
-        (numbers, rows, disk, problem, readAt, last, largeAt, simulators, programs) = (nil, [], nil, nil, nil, nil, [:], [:], [])
+        selection = .mac
+        (numbers, rows, disk, problem, readAt, last, largeAt, programs) = (nil, [], nil, nil, nil, nil, [:], [])
         (docker, dockerAt) = (nil, nil)
         forgetSystem()
     }
@@ -280,6 +302,30 @@ public final class ComputerStore {
         Task { await macPoll.now() }
         // In a task of its own: Docker takes seconds, and the numbers of the Mac don't wait for it.
         Task { await dockerPoll.now() }
+    }
+
+    // MARK: The dashboard
+
+    /// Reads the Mac for the card, also while the window is closed. While someone can see the window, both show the same.
+    func look() async {
+        if isVisible { return await macPoll.now() }
+        let reading = await tools.reading()
+        guard reading.machine != nil else { return problem = Self.noNumbers }
+        if let glanced, reading.at - glanced.at <= Self.longest { return show(reading) }
+        // A share of the processor needs a reading from a moment before.
+        glanced = reading
+        await wait(Self.firstPause)
+        show(await tools.reading())
+    }
+
+    private func show(_ reading: Reading) {
+        // The window may have read meanwhile.
+        if let glanced, reading.at - glanced.at < Self.shortest { return }
+        guard let numbers = MacNumbers(reading, before: glanced) else { return problem = Self.noNumbers }
+        let found = reading.rows(before: glanced, limits: limits)
+        glance = Glance(numbers: numbers, rows: found, at: now())
+        (glanced, simulators, problem) = (reading, reading.simulators, nil)
+        askForNames(of: found)
     }
 
     // MARK: Reading
@@ -339,6 +385,9 @@ public final class ComputerStore {
         rows = inOrder(found)
         simulators = reading.simulators
         (last, programs, readAt, problem) = (reading, reading.programs, moment, nil)
+        glanced = reading
+        // The first reading of the window has no share yet. The card keeps what it has for that half second.
+        if numbers.processor != nil { glance = Glance(numbers: numbers, rows: found, at: moment) }
         // The program of the selected row quit.
         if case .row = selection, selectedRow == nil { selection = .mac }
         askForNames(of: found)
