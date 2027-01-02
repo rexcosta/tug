@@ -19,6 +19,8 @@ private final class FakeCode: CommandRunner, @unchecked Sendable {
         var plugins = others
         /// Whether a new one is on.
         var turnsOn = true
+        /// Instead of the list of the plugins. `OWN` stands for that of Tug.
+        var list: String?
         /// The commands that fail, such as "install", and what they say.
         var refusal: (commands: Set<String>, words: String)?
         var commands: [[String]] = []
@@ -52,7 +54,8 @@ private final class FakeCode: CommandRunner, @unchecked Sendable {
                 inside.plugins = inside.plugins.filter { !$0.key.hasSuffix("@\(last)") }
             case ["plugin", "list"]:
                 let all = inside.plugins.map { #"{"id":"\#($0.key)","scope":"user","enabled":\#($0.value)}"# }
-                return CommandResult(exitCode: 0, stdout: Data("[7,\(all.joined(separator: ","))]".utf8))
+                let list = inside.list?.replacing("OWN", with: #"{"id":"\#(own)","enabled":true}"#)
+                return CommandResult(exitCode: 0, stdout: Data((list ?? "[\(all.joined(separator: ","))]").utf8))
             default: return CommandResult(exitCode: 1, stderr: "✘ Not found\n")
             }
             return CommandResult(exitCode: 0)
@@ -160,6 +163,17 @@ private final class FakeCode: CommandRunner, @unchecked Sendable {
         code.state.refusal = nil
         #expect(try await plugin.isOn(claude: claude))
         #expect(exists(folder.appending(path: "Plugin/tug-steps/note-step.sh")))
+    }
+
+    /// Such as from a later version. Else Tug would delete the files of a plugin that Claude Code still has.
+    @Test(arguments: ["", "Hello", "{}", "[7]", #"[{"name":"tug-steps"}]"#, #"[{"id":"made-up@other","enabled":true},{"id":7}]"#])
+    func anAnswerThatTugCannotReadIsNoNo(list: String) async throws {
+        try await plugin.turnOn(claude: claude)
+        code.state.list = list
+        await #expect(throws: SessionError.failed("")) { try await plugin.isOn(claude: claude) }
+        #expect(exists(steps))
+        code.state.list = "[7,OWN]"
+        #expect(try await plugin.isOn(claude: claude))
     }
 
     /// Then the sessions that are open still run the script, and it has to stop too.

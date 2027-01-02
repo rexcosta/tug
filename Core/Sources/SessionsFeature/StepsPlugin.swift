@@ -64,8 +64,12 @@ struct StepsPlugin: StepsTools {
     private func isEnabled(claude: String) async throws(SessionError) -> Bool? {
         // The next list of the sessions waits for this answer.
         let answer = try await run(claude, ["list", "--json"], atMost: 10)
-        guard let all = (try? JSONSerialization.jsonObject(with: answer)) as? [Any] else { throw .failed("") }
-        return all.compactMap { $0 as? [String: Any] }.first { $0["id"] as? String == Self.id }.map { $0["enabled"] as? Bool == true }
+        let all = (try? JSONSerialization.jsonObject(with: answer)) as? [Any]
+        let known = all?.compactMap { $0 as? [String: Any] }.filter { $0["id"] is String } ?? []
+        if let own = known.first(where: { $0["id"] as? String == Self.id }) { return own["enabled"] as? Bool == true }
+        // It can be among those that Tug can't read, such as in the answer of a later version.
+        guard known.count == all?.count else { throw .failed("") }
+        return nil
     }
 
     func turnOn(claude: String) async throws(SessionError) {
