@@ -155,6 +155,7 @@
 		A10000000000000000000011 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				AUTOMATION_APPLE_EVENTS = YES;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -164,6 +165,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Tug;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Tug brings the Terminal tab of a Claude Code session to the front when you ask for it.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Tug shows your calendar events next to your own, and never changes them.";
 				INFOPLIST_KEY_NSDesktopFolderUsageDescription = "Tug uses only the folder that you choose for your data, and those that you allow for Cleanup or choose for actions.";
 				INFOPLIST_KEY_NSDocumentsFolderUsageDescription = "Tug keeps your notes, reminders and settings in a folder named Tug, with the screenshots and videos of your emulators. It also uses the folders that you allow for Cleanup or choose for actions.";
@@ -179,6 +181,7 @@
 		A10000000000000000000012 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				AUTOMATION_APPLE_EVENTS = YES;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -188,6 +191,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Tug;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Tug brings the Terminal tab of a Claude Code session to the front when you ask for it.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Tug shows your calendar events next to your own, and never changes them.";
 				INFOPLIST_KEY_NSDesktopFolderUsageDescription = "Tug uses only the folder that you choose for your data, and those that you allow for Cleanup or choose for actions.";
 				INFOPLIST_KEY_NSDocumentsFolderUsageDescription = "Tug keeps your notes, reminders and settings in a folder named Tug, with the screenshots and videos of your emulators. It also uses the folders that you allow for Cleanup or choose for actions.";

@@ -7,12 +7,13 @@ Tug reads GitHub through the [GitHub CLI](https://cli.github.com) (`gh`), with t
 - macOS 14 or later
 - `gh`, only if you use the [GitHub](repositories.md#the-github-window) window, or the [widgets with PRs](dashboard.md#waiting-for-my-review) on the dashboard: install it with `brew install gh`, or [another way](https://cli.github.com)
 - git 2.32 or later, only for [older versions](data-folder.md#older-versions) of your data. It comes with Xcode and its Command Line Tools: install them with `xcode-select --install`.
-- [Claude Code](https://code.claude.com/docs/en/setup), only if you use [actions](actions.md)
+- [Claude Code](https://code.claude.com/docs/en/setup), only if you use [actions](actions.md), or the [Claude Sessions](claude-sessions.md#what-you-need) window and its [widget](dashboard.md#claude-sessions)
 - `firebase`, only if you use the [Firebase](firebase.md#what-you-need) window
 - `acli`, only if you use the [Jira](jira.md#what-you-need) window
 - Android Studio or Xcode, only if you use the [Emulators](emulators.md#what-you-need) window or the widget [Devices](dashboard.md#devices)
 - Docker, only if you want its containers in the [Computer](computer.md#docker) window, or what [Cleanup](cleanup.md) can remove of it
 - your permission to read the events of the Calendar app, only if you want them in the [Calendar](calendar.md#let-tug-see-your-events) window and the widget [Next Events](dashboard.md#next-events)
+- your permission to control Terminal, only if you want Tug to [show the tab](claude-sessions.md#show-in-terminal) of a Claude Code session
 
 ## The first start
 

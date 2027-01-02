@@ -1,6 +1,7 @@
 import Foundation
 import GHWrapper
 import Observation
+import Shared
 
 /// Finds the `claude` command of Claude Code. An app started from the Finder does not get the
 /// shell's PATH, so the folders that installers use come next, and then the person's login
@@ -30,16 +31,18 @@ struct ClaudeLocator: Sendable {
     )
 
     func find() async -> String? {
+        if let found = findInFolders() { return found }
+        return await askShell()
+    }
+
+    /// Without the login shell. `known` is where it was before, and comes first.
+    func findInFolders(known: String? = nil) -> String? {
         let usual = [
             "\(home)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", "\(home)/.claude/local", "\(home)/.npm-global/bin",
             "\(home)/.volta/bin", "\(home)/bin",
         ]
         let folders = path.split(separator: ":").map(String.init) + usual
-
-        if let found = folders.map({ "\($0)/claude" }).first(where: isExecutable) {
-            return found
-        }
-        return await askShell()
+        return ([known].compactMap(\.self) + folders.map { "\($0)/claude" }).first(where: isExecutable)
     }
 
     private func askShell() async -> String? {
@@ -67,12 +70,14 @@ private func loginShell() -> String? {
 
 /// Whether this Mac has `claude`, as the last check found.
 @MainActor @Observable
-public final class ClaudeStatus {
-    private(set) var path: String?
-    private(set) var hasChecked = false
+public final class ClaudeStatus: ClaudeFinding {
+    public private(set) var path: String?
+    public private(set) var hasChecked = false
 
     private var checkTask: Task<Void, Never>?
 
+    /// Where the last one was that a check found.
+    @ObservationIgnored private var known: String?
     @ObservationIgnored private let locator: ClaudeLocator
 
     /// The `claude` of this Mac.
@@ -82,24 +87,22 @@ public final class ClaudeStatus {
         self.locator = locator
     }
 
-    var isChecking: Bool { checkTask != nil }
-    /// A check has run and found nothing.
-    var isMissing: Bool { hasChecked && path == nil }
+    public var isChecking: Bool { checkTask != nil }
 
-    /// Looks for `claude` again. A call during a check waits for that check.
-    func check() async {
+    public func check() async {
         await (checkTask ?? startCheck()).value
     }
 
-    /// Looks only when no check has run yet, or the last one found nothing.
-    func checkIfMissing() async {
-        guard path == nil else { return }
-        await check()
+    public func checkFolders() -> Bool {
+        guard let found = locator.findInFolders(known: known) else { return false }
+        path = found
+        return true
     }
 
     private func startCheck() -> Task<Void, Never> {
         let task = Task {
             path = await locator.find()
+            known = path ?? known
             hasChecked = true
             checkTask = nil
         }

@@ -32,7 +32,7 @@ An [export](notes.md#export-notes) of notes writes a zip file where you choose.
 
 The screenshots and videos that you take in [Emulators](emulators.md#captures) are files in the folder `Tug` in your Documents folder. They stay there until you delete them.
 
-The data of PRs, comments and news stays in memory, and is gone when you quit Tug. So are the crashes from Firebase, the work items and comments from Jira, the events of the Calendar app except for what their reminders keep, how much of your disk is free, what a scan of [Cleanup](cleanup.md) finds, what you tick there, the picture of a device that [Emulators](emulators.md#a-device) shows, and what [Computer](computer.md#what-tug-reads-and-keeps) reads about your Mac, its programs and the containers of Docker. `gh` keeps the login of GitHub, `firebase` the one of Google and `acli` the one of Jira: Tug never sees your passwords or tokens. While `firebase` runs, its log is in a temporary folder that only you can read. Tug deletes this folder right after. If you quit Tug in the middle, macOS does it later. A video that Tug records, and each picture of a simulator, is in a temporary folder too, until it is complete.
+The data of PRs, comments and news stays in memory, and is gone when you quit Tug. So are the crashes from Firebase, the work items and comments from Jira, the events of the Calendar app except for what their reminders keep, how much of your disk is free, what a scan of [Cleanup](cleanup.md) finds, what you tick there, the picture of a device that [Emulators](emulators.md#a-device) shows, what [Computer](computer.md#what-tug-reads-and-keeps) reads about your Mac, its programs and the containers of Docker, and what [Claude Sessions](claude-sessions.md#what-tug-reads-and-keeps) reads about the sessions of Claude Code. `gh` keeps the login of GitHub, `firebase` the one of Google and `acli` the one of Jira: Tug never sees your passwords or tokens. While `firebase` runs, its log is in a temporary folder that only you can read. Tug deletes this folder right after. If you quit Tug in the middle, macOS does it later. A video that Tug records, and each picture of a simulator, is in a temporary folder too, until it is complete.
 
 Tug sends nothing to iCloud itself, and has no analytics. But if iCloud Drive syncs your Documents folder, everything in `~/Documents/Tug` goes there too: your notes with their attachments, your reminders, your events that are only in Tug, your other data with the names and email addresses in it, and your screenshots and videos. If you don't want that, [choose a folder](data-folder.md#choose-the-folder) somewhere else for your data.
 
@@ -63,7 +63,7 @@ If Tug crashes while it records an Android emulator, the video stays on that emu
 - It reads work items in Jira and their comments through `acli`, with its login. When you look up a person, it sends the name or the email address that you typed to Jira. It changes nothing there.
 - [Reminders](reminders.md) are notifications of your Mac. No server takes part.
 - It reads the events of the [Calendar](calendar.md) app through macOS, which keeps them on your Mac and syncs them with your accounts. Tug changes nothing there, and sends your events nowhere. Only an [action](#actions) that you run on an event gives it to Claude Code.
-- [Cleanup](cleanup.md), [Emulators](emulators.md) and [Computer](computer.md) send nothing.
+- [Cleanup](cleanup.md), [Emulators](emulators.md), [Computer](computer.md) and [Claude Sessions](claude-sessions.md) send nothing.
 
 ## Actions
 

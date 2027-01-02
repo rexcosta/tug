@@ -9,6 +9,7 @@ import JiraFeature
 import NewsFeature
 import NotesFeature
 import RemindersFeature
+import SessionsFeature
 import SwiftUI
 
 /// The buttons of the features in the toolbar of the main window.
@@ -29,6 +30,7 @@ struct DashboardButtons: ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
             WindowButton(title: "Computer", symbol: "desktopcomputer", key: "C", keys: "⌥⌘C", id: ComputerWindow.id)
         }
+        ToolbarItem(placement: .primaryAction) { WindowButton(title: "Claude Sessions", symbol: "asterisk", key: "L", id: SessionsWindow.id) }
         ToolbarItem(placement: .primaryAction) { WindowButton(title: "Actions", symbol: "terminal", key: "A", id: ActionsWindow.id) }
         ToolbarItem(placement: .primaryAction) { reminders }
     }

@@ -6,7 +6,7 @@ let package = Package(
     platforms: [.macOS(.v14)],
     products: [.library(name: "TugCore", targets: [
         "ActionsFeature", "CalendarFeature", "CleanupFeature", "ComputerFeature", "DashboardFeature", "EmulatorsFeature", "FirebaseFeature",
-        "GitHubFeature", "JiraFeature", "NewsFeature", "NotesFeature", "RemindersFeature", "Shared", "StorageFeature",
+        "GitHubFeature", "JiraFeature", "NewsFeature", "NotesFeature", "RemindersFeature", "SessionsFeature", "Shared", "StorageFeature",
     ])],
     dependencies: [
         .package(url: "https://github.com/rexcosta/gh-wrapper.git", from: "1.0.0"),
@@ -37,8 +37,11 @@ let package = Package(
         ]),
         .target(name: "NotesFeature", dependencies: ["Shared"]),
         .target(name: "RemindersFeature", dependencies: ["Shared"]),
+        .target(name: "SessionsFeature", dependencies: ["Shared", .product(name: "GHWrapper", package: "gh-wrapper")]),
         .target(name: "StorageFeature", dependencies: ["Shared", .product(name: "VersionedFolder", package: "versioned-folder")]),
-        .target(name: "TestSupport", dependencies: ["Shared", "StorageFeature"], path: "Tests/TestSupport"),
+        .target(name: "TestSupport", dependencies: [
+            "Shared", "StorageFeature", .product(name: "GHWrapper", package: "gh-wrapper"),
+        ], path: "Tests/TestSupport"),
         .testTarget(name: "SharedTests", dependencies: ["Shared", "TestSupport"]),
         .testTarget(name: "ActionsFeatureTests", dependencies: [
             "ActionsFeature", "Shared", "StorageFeature", "TestSupport", .product(name: "GHWrapper", package: "gh-wrapper"),
@@ -64,6 +67,9 @@ let package = Package(
         .testTarget(name: "NewsFeatureTests", dependencies: ["NewsFeature", "Shared", "StorageFeature", "TestSupport"]),
         .testTarget(name: "NotesFeatureTests", dependencies: ["NotesFeature", "Shared", "StorageFeature", "TestSupport"]),
         .testTarget(name: "RemindersFeatureTests", dependencies: ["RemindersFeature", "Shared", "StorageFeature", "TestSupport"]),
+        .testTarget(name: "SessionsFeatureTests", dependencies: [
+            "SessionsFeature", "Shared", "TestSupport", .product(name: "GHWrapper", package: "gh-wrapper"),
+        ]),
         .testTarget(name: "StorageFeatureTests", dependencies: ["StorageFeature", "Shared", "TestSupport"]),
     ]
 )
