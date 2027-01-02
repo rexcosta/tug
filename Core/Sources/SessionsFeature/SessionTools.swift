@@ -31,8 +31,10 @@ struct ProcessFacts: Sendable {
 /// An app with a symbol in the Dock.
 struct HostApp: Equatable, Sendable {
     let id: String?
-    let name: String
     let url: URL
+
+    /// As in the Finder. Some apps give macOS another one: for it, Visual Studio Code is "Code".
+    var name: String { url.deletingPathExtension().lastPathComponent }
 }
 
 /// The app in which a process runs: the nearest one among those that started it. Nil when there is none, as in tmux.

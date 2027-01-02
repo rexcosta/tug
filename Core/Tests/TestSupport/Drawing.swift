@@ -70,6 +70,17 @@ public final class SeenWindow: NSWindow {
     }
 }
 
+/// What the pointer shows when it rests on something in the window.
+@MainActor public func helps(in window: NSWindow) -> [String] {
+    described {
+        func helps(in element: AnyObject) -> [String] {
+            let own = [element.accessibilityHelp?() ?? nil].compactMap(\.self).filter { !$0.isEmpty }
+            return own + (element.accessibilityChildren?() ?? []).flatMap { helps(in: $0 as AnyObject) }
+        }
+        return helps(in: window)
+    }
+}
+
 /// Clicks as the mouse does, twice for a double-click. Only a window that shows gets clicks, so it shows meanwhile, far away from the screens.
 @MainActor public func click(at point: NSPoint, twice: Bool = false, in window: NSWindow) {
     window.alphaValue = 0

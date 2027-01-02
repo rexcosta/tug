@@ -122,7 +122,7 @@ extension ProcessFacts {
         },
         app: { pid in
             guard let app = NSRunningApplication(processIdentifier: pid), app.activationPolicy == .regular, let url = app.bundleURL else { return nil }
-            return HostApp(id: app.bundleIdentifier, name: app.localizedName ?? url.deletingPathExtension().lastPathComponent, url: url)
+            return HostApp(id: app.bundleIdentifier, url: url)
         }
     )
 }

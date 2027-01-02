@@ -112,7 +112,7 @@ private func login(_ place: SessionPlace? = terminal) throws -> ClaudeSession {
 
     @Test func aBackgroundSessionSaysHowToSeeIt() async throws {
         let (_, store, window) = await open(try session(#""id":"7c5dcf5d","state":"blocked","name":"Update the packages""#))
-        for text in ["This session runs in the background. To see it, run this in Terminal:", "claude attach 7c5dcf5d", "Waits for you"] {
+        for text in ["This is a background session. To see it, run this in Terminal:", "claude attach 7c5dcf5d", "Waits for you"] {
             #expect(await shows(text, in: window), "\(text)")
         }
         store.closed()
@@ -163,6 +163,7 @@ private func login(_ place: SessionPlace? = terminal) throws -> ClaudeSession {
         await setup.pause()
         await setup.readAgain()
         for text in ["Refresh failed", "Fix the login screen"] { #expect(await shows(text, in: window), "\(text)") }
+        #expect(helps(in: window).contains("\(SessionStore.failure)\n\nerror: x"))
         store.closed()
     }
 

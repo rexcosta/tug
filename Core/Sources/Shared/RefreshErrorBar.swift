@@ -3,10 +3,13 @@ import SwiftUI
 /// Why the last refresh failed, under what an earlier one read.
 public struct RefreshErrorBar: View {
     let message: String
+    let detail: String?
     let lastGood: Date?
 
-    public init(message: String, lastGood: Date?) {
+    /// `detail` is what a tool said about it. Only the pointer shows it.
+    public init(message: String, detail: String? = nil, lastGood: Date?) {
         self.message = message
+        self.detail = detail
         self.lastGood = lastGood
     }
 
@@ -23,6 +26,6 @@ public struct RefreshErrorBar: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .background(.red.opacity(0.12))
-        .help(message)
+        .help([message, detail].compactMap(\.self).joined(separator: "\n\n"))
     }
 }

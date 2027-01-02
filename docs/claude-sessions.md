@@ -44,7 +44,7 @@ Click **Show in Terminal**, or press ⌘O, to bring the tab of the session to th
 **The first time, macOS asks whether Tug may control Terminal.** Tug uses this only to find the tab and to show it. Without your permission, Tug still brings Terminal to the front, and the window says where you can change your answer: in System Settings > Privacy & Security > Automation. If you build Tug yourself, macOS can ask again after a build, because each build can be another app for it.
 
 - **In another app,** such as Visual Studio Code or iTerm, the button has the name of that app. It brings the app to the front, but can't choose the tab.
-- **Without an app,** there is no button. So it is with a session in `tmux`, and with one that a script started.
+- **Without an app,** there is no button. So it is with a session in `tmux`, and with one that a job in the background started.
 
 ## Background sessions
 
@@ -60,13 +60,13 @@ While the window is closed, minimised, covered by other windows or on another Sp
 
 ## What Tug reads and keeps
 
-- Tug runs `claude agents --json --all`. This is how Claude Code tells other programs about its sessions. The answer has the name, the folder, the start and the state of each session, and nothing of what you wrote or what Claude answered.
+- Tug runs `claude agents --json --all`. This is how Claude Code tells other programs about its sessions. The answer has the name, the folder, the start and the state of each session. Your prompts and the answers of Claude aren't in it, but when you give a session no name, Claude Code can make one from your first prompt.
 - For each session, it asks macOS in which app it runs, and in which tab of Terminal.
 
 Tug keeps nothing of this, and sends nothing. See [your data](your-data.md).
 
 ## When something goes wrong
 
-- **Claude Code couldn't list its sessions:** the command failed, or gave no answer within 10 seconds. Hold the pointer over the text to read what Claude Code said. Update Claude Code with `claude update`, and click **Try Again**. What Tug read before stays, and it tries again with the next reading.
-- **A session isn't in the list:** it runs on another Mac or in the cloud. Tug shows only the sessions of this Mac.
+- **Claude Code couldn't list its sessions:** the command failed, or gave no answer within 10 seconds. Hold the pointer over the text to read what Claude Code said. Update Claude Code with `claude update`. Tug tries again with the next reading, or at once when you click **Try Again** or **Refresh**. What it read before stays in the list.
+- **A session isn't in the list:** it runs on another Mac or in the cloud. Tug shows only the sessions of this Mac. Tug also doesn't see what you set only in your shell, such as `CLAUDE_CONFIG_DIR`: then it can miss sessions that `claude agents` shows in Terminal.
 - **Terminal comes to the front, but not the tab:** you closed the tab a moment ago. Or macOS doesn't let Tug control Terminal: then the window [says so](#show-in-terminal).

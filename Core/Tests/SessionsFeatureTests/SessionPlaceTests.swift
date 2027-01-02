@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import SessionsFeature
 
-private let terminal = HostApp(id: "com.apple.Terminal", name: "Terminal", url: URL(filePath: "/System/Applications/Utilities/Terminal.app"))
-private let editor = HostApp(id: "com.example.editor", name: "Made-up Editor", url: URL(filePath: "/Applications/Made-up Editor.app"))
+private let terminal = HostApp(id: "com.apple.Terminal", url: URL(filePath: "/System/Applications/Utilities/Terminal.app"))
+private let editor = HostApp(id: "com.example.editor", url: URL(filePath: "/Applications/Made-up Editor.app"))
 
 /// Where a session runs, with made-up processes: 900 is the session.
 @Suite struct SessionPlaceTests {
@@ -22,6 +22,11 @@ private let editor = HostApp(id: "com.example.editor", name: "Made-up Editor", u
     @Test func anotherApp() {
         let found = place(of: 900, in: facts([900: 800, 800: 750, 750: 600, 600: 1], apps: [600: editor]))
         #expect(found == SessionPlace(app: "Made-up Editor", url: editor.url, tab: nil))
+    }
+
+    /// The one in the Finder. For macOS, this app is "Code".
+    @Test func theNameOfTheApp() {
+        #expect(HostApp(id: "com.microsoft.VSCode", url: URL(filePath: "/Applications/Visual Studio Code.app")).name == "Visual Studio Code")
     }
 
     @Test func terminalWithoutADevice() {

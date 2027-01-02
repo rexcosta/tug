@@ -49,7 +49,7 @@ private struct SessionInside: View {
                     if sessions.isNotAllowed, place.tab != nil { NotAllowed() }
                 }
                 if let id = session.backgroundID {
-                    Text("This session runs in the background. To see it, run this in Terminal:").foregroundStyle(.secondary)
+                    Text("This is a background session. To see it, run this in Terminal:").foregroundStyle(.secondary)
                     CommandRow(command: "claude attach \(id)").frame(maxWidth: 420)
                 }
             }

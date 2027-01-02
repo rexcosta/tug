@@ -23,7 +23,7 @@ private let claude = "/Users/me/.local/bin/claude"
     private func makeMac(hasClaude: Bool = true) -> LiveSessions {
         let facts = ProcessFacts(
             parent: { _ in 600 }, tty: { _ in "/dev/ttys004" },
-            app: { $0 == 600 ? HostApp(id: "com.apple.Terminal", name: "Terminal", url: terminalApp) : nil }
+            app: { $0 == 600 ? HostApp(id: "com.apple.Terminal", url: terminalApp) : nil }
         )
         return LiveSessions(
             runner: runner, path: "/usr/bin:/bin", home: home, facts: facts, isExecutable: { $0 == claude && hasClaude },

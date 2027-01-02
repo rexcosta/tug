@@ -93,7 +93,7 @@ private struct SessionList: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let problem = sessions.problem { RefreshErrorBar(message: problem, lastGood: sessions.readAt) }
+            if let problem = sessions.problem { RefreshErrorBar(message: problem, detail: sessions.problemDetail, lastGood: sessions.readAt) }
         }
     }
 
