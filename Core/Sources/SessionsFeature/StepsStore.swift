@@ -35,8 +35,10 @@ final class StepsStore {
 
     /// Asks Claude Code whether the plugin is on. The person can also change that in `/plugin`.
     func check(claude: String) async {
-        guard state != .changing else { return }
-        guard let isOn = try? await tools.isOn(claude: claude), state != .changing else { return }
+        let before = state
+        guard before != .changing, let isOn = try? await tools.isOn(claude: claude) else { return }
+        // After a click, the answer says how it was.
+        guard state == before else { return }
         // What to do about a missing `jq` stays until it is there.
         let found: State = isOn ? .on : state == .noJQ && !tools.hasJQ ? .noJQ : .off
         // The person did it in `/plugin`, such as after a refusal.

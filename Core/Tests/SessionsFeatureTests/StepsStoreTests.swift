@@ -137,6 +137,18 @@ private let reading = #""event":"PreToolUse","tool":"Read","file":"a.md""#
         #expect(store.state == .on)
     }
 
+    /// It says how it was before the click, and comes when the change is over.
+    @Test func anAnswerFromBeforeAChangeDoesNotCount() async {
+        let store = await makeStore(), asked = Gate()
+        tools.state.checkGate = asked
+        let check = Task { await store.check(claude: claude) }
+        await asked.waitForArrival()
+        await store.turnOff(claude: claude)
+        await asked.open()
+        await check.value
+        #expect(store.state == .off)
+    }
+
     // MARK: The notes
 
     @Test(arguments: [false, true]) func whileItIsOffNothingIsRead(hasAsked: Bool) async throws {

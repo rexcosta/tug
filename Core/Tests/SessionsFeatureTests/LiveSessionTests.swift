@@ -39,12 +39,12 @@ private let claudePath = ProcessInfo.processInfo.environment["LIVE_SESSIONS"]
 
         try await plugin.turnOn(claude: claude)
         #expect(try await plugin.isOn(claude: claude))
-        #expect(try settings().contains("tug-steps@tug"))
+        #expect(try settings().contains("tug-steps@tug-mac-app"))
         for part in ["Plugin", "Plugin/tug-steps"] {
             _ = try await command.output(of: claude, ["plugin", "validate", own.appending(path: part).path], atMost: 60)
         }
         // As the person can in `/plugin`.
-        _ = try await command.output(of: claude, ["plugin", "disable", "tug-steps@tug"], atMost: 60)
+        _ = try await command.output(of: claude, ["plugin", "disable", "tug-steps@tug-mac-app"], atMost: 60)
         #expect(try await !plugin.isOn(claude: claude))
         try await plugin.turnOn(claude: claude)
         #expect(try await plugin.isOn(claude: claude))
@@ -54,7 +54,9 @@ private let claudePath = ProcessInfo.processInfo.environment["LIVE_SESSIONS"]
         #expect(try !settings().contains("tug"))
         // Once more, as when the person took it out first.
         try await plugin.turnOff(claude: claude)
+        // Without an answer, Tug can't know whether Claude Code has it, and asks again.
         await #expect(throws: SessionError.self) { try await plugin.turnOn(claude: "/usr/bin/false") }
+        #expect(try await !plugin.isOn(claude: claude))
         await plugin.tidyUp(open: [])
         #expect(!FileManager.default.fileExists(atPath: own.path))
     }

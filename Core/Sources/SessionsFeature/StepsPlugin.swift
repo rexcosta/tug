@@ -17,10 +17,13 @@ protocol StepsTools: Sendable {
     func tidyUp(open sessions: [ClaudeSession]) async
 }
 
+/// Claude Code gets its plugins from marketplaces, and the folder of this plugin is one. There can be only one with each name, and its plugins go with it.
+/// So nobody else may pick the same name.
+private let marketplace = "tug-mac-app"
+
 /// The plugin in a folder of Tug, and the commands of Claude Code that turn it on and off. Claude Code reads the files where they are.
 struct StepsPlugin: StepsTools {
-    private static let marketplace = "tug"
-    private static let id = "tug-steps@tug"
+    private static let id = "tug-steps@\(marketplace)"
 
     private let folder: URL
     private let command: ClaudeCommand
@@ -39,7 +42,7 @@ struct StepsPlugin: StepsTools {
     }
 
     private var plugin: URL { folder.appending(path: "Plugin", directoryHint: .isDirectory) }
-    /// It is there only while the steps are on. Without it, the script notes nothing.
+    /// It is there as long as Claude Code can have the plugin. Without it, the script notes nothing.
     private var notes: URL { folder.appending(path: "Steps", directoryHint: .isDirectory) }
     private var hasNotes: Bool { FileManager.default.fileExists(atPath: notes.path) }
 
@@ -51,9 +54,18 @@ struct StepsPlugin: StepsTools {
     /// Most people never turn the steps on, and then Tug doesn't ask Claude Code.
     func isOn(claude: String) async throws(SessionError) -> Bool {
         guard hasNotes else { return false }
-        let answer = try await run(claude, ["list", "--json"])
+        if let isEnabled = try await isEnabled(claude: claude) { return isEnabled }
+        // The person took it out in `/plugin`. The sessions that are open still run the script, and now it stops too.
+        try? FileManager.default.removeItem(at: notes)
+        return false
+    }
+
+    /// Nil when Claude Code doesn't have the plugin.
+    private func isEnabled(claude: String) async throws(SessionError) -> Bool? {
+        // The next list of the sessions waits for this answer.
+        let answer = try await run(claude, ["list", "--json"], atMost: 10)
         guard let all = (try? JSONSerialization.jsonObject(with: answer)) as? [Any] else { throw .failed("") }
-        return all.contains { ($0 as? [String: Any]).map { $0["id"] as? String == Self.id && $0["enabled"] as? Bool == true } ?? false }
+        return all.compactMap { $0 as? [String: Any] }.first { $0["id"] as? String == Self.id }.map { $0["enabled"] as? Bool == true }
     }
 
     func turnOn(claude: String) async throws(SessionError) {
@@ -63,9 +75,8 @@ struct StepsPlugin: StepsTools {
             _ = try await run(claude, ["install", Self.id])
             guard try await isOn(claude: claude) else { throw .failed("") }
         } catch {
-            // Nothing stays half done.
-            _ = try? await run(claude, ["marketplace", "remove", Self.marketplace])
-            try? FileManager.default.removeItem(at: notes)
+            // Nothing stays half done. When Claude Code doesn't answer, such as in an update, it can still have the plugin, and Tug asks again later.
+            try? await turnOff(claude: claude)
             throw error
         }
     }
@@ -73,18 +84,18 @@ struct StepsPlugin: StepsTools {
     /// The marketplace takes its plugin with it.
     func turnOff(claude: String) async throws(SessionError) {
         do throws(SessionError) {
-            _ = try await run(claude, ["marketplace", "remove", Self.marketplace])
+            _ = try await run(claude, ["marketplace", "remove", marketplace])
         } catch {
             // The person can have taken it out in `/plugin`.
-            guard try await !isOn(claude: claude) else { throw error }
+            guard try await isEnabled(claude: claude) == nil else { throw error }
         }
         // The rest goes later: see `tidyUp`.
         try? FileManager.default.removeItem(at: notes)
     }
 
     /// Claude Code would send a note about each of these commands to Anthropic, and the person didn't type them.
-    private func run(_ claude: String, _ arguments: [String]) async throws(SessionError) -> Data {
-        try await command.output(of: claude, ["plugin"] + arguments, with: ["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1"], atMost: 60)
+    private func run(_ claude: String, _ arguments: [String], atMost seconds: TimeInterval = 60) async throws(SessionError) -> Data {
+        try await command.output(of: claude, ["plugin"] + arguments, with: ["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1"], atMost: seconds)
     }
 
     // MARK: The files
@@ -168,12 +179,11 @@ func pluginFiles(in folder: URL, steps: URL) -> [String: String] {
     let purpose = "Notes what Claude does, for the Claude Sessions window of Tug."
     return [
         ".claude-plugin/marketplace.json": json([
-            "name": "tug", "owner": ["name": "Tug"], "description": "The plugin of Tug, a Mac app that shows your Claude Code sessions.",
+            "name": marketplace, "owner": ["name": "Tug"], "description": "The plugin of Tug, a Mac app that shows your Claude Code sessions.",
             "plugins": [["name": "tug-steps", "source": "./tug-steps", "description": purpose]],
         ]),
-        "tug-steps/.claude-plugin/plugin.json": json([
-            "name": "tug-steps", "version": "1.0.0", "description": purpose, "author": ["name": "Tug"], "network": ["hosts": [String]()],
-        ]),
+        // Claude Code 2.0.15 to 2.1.75 refuses a plugin with a field that it doesn't know, such as `network`.
+        "tug-steps/.claude-plugin/plugin.json": json(["name": "tug-steps", "version": "1.0.0", "description": purpose, "author": ["name": "Tug"]]),
         "tug-steps/hooks/hooks.json": json(["hooks": hooks]),
         script: noteStep,
     ]

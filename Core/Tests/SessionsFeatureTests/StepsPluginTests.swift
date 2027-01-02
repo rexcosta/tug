@@ -5,16 +5,22 @@ import TestSupport
 @testable import SessionsFeature
 
 private let claude = "/Users/me/.local/bin/claude"
+private let own = "tug-steps@tug-mac-app"
+
+/// What someone else made, with a name that fits a Mac app too.
+private let others = ["pull-requests@tug": true]
 
 /// A made-up Claude Code that knows the commands for plugins, and keeps in mind what it has.
 private final class FakeCode: CommandRunner, @unchecked Sendable {
     struct State {
-        var hasMarketplace = false
-        var hasPlugin = false
-        /// The person can turn it off in `/plugin`, and then it is still there.
-        var isEnabled = true
-        /// The command that fails, such as "install", and what it says.
-        var refusal: (command: String, words: String)?
+        /// The folders of the marketplaces, by their names. There is only one with each name.
+        var marketplaces = ["tug": "/Users/me/Projects/made-up"]
+        /// Whether they are on, by their IDs.
+        var plugins = others
+        /// Whether a new one is on.
+        var turnsOn = true
+        /// The commands that fail, such as "install", and what they say.
+        var refusal: (commands: Set<String>, words: String)?
         var commands: [[String]] = []
         /// What stands in front of `claude`, for each command.
         var calls: [(executable: String, variables: [String], timeout: TimeInterval)] = []
@@ -34,19 +40,29 @@ private final class FakeCode: CommandRunner, @unchecked Sendable {
             let variables = Array(arguments.prefix { $0 != claude }), command = Array(arguments.dropFirst(variables.count + 1))
             inside.calls.append((executable, variables, timeout))
             inside.commands.append(command)
-            if let (name, words) = inside.refusal, command.contains(name) { return CommandResult(exitCode: 1, stderr: words) }
-            switch command.prefix(3) {
-            case ["plugin", "marketplace", "add"]: inside.hasMarketplace = true
-            case ["plugin", "install", "tug-steps@tug"] where inside.hasMarketplace: inside.hasPlugin = true
-            case ["plugin", "marketplace", "remove"] where inside.hasMarketplace: (inside.hasMarketplace, inside.hasPlugin) = (false, false)
-            case ["plugin", "list", "--json"]:
-                let own = inside.hasPlugin ? [#"{"id":"tug-steps@tug","scope":"user","enabled":\#(inside.isEnabled)}"#] : []
-                let all = [#"{"id":"made-up@other","scope":"user","enabled":true}"#] + own
-                return CommandResult(exitCode: 0, stdout: Data("[\(all.joined(separator: ","))]".utf8))
+            if let (names, words) = inside.refusal, !names.isDisjoint(with: command) { return CommandResult(exitCode: 1, stderr: words) }
+            let last = command.last ?? ""
+            switch command.dropLast() {
+            case ["plugin", "marketplace", "add"]:
+                inside.marketplaces[name(in: last)] = last
+            case ["plugin", "install"] where inside.marketplaces.keys.contains { last.hasSuffix("@\($0)") }:
+                inside.plugins[last] = inside.turnsOn
+            case ["plugin", "marketplace", "remove"] where inside.marketplaces[last] != nil:
+                inside.marketplaces[last] = nil
+                inside.plugins = inside.plugins.filter { !$0.key.hasSuffix("@\(last)") }
+            case ["plugin", "list"]:
+                let all = inside.plugins.map { #"{"id":"\#($0.key)","scope":"user","enabled":\#($0.value)}"# }
+                return CommandResult(exitCode: 0, stdout: Data("[7,\(all.joined(separator: ","))]".utf8))
             default: return CommandResult(exitCode: 1, stderr: "✘ Not found\n")
             }
             return CommandResult(exitCode: 0)
         }
+    }
+
+    /// The one that the marketplace in this folder gives itself.
+    private func name(in folder: String) -> String {
+        let file = (try? Data(contentsOf: URL(filePath: folder).appending(path: ".claude-plugin/marketplace.json"))) ?? Data()
+        return ((try? JSONSerialization.jsonObject(with: file)) as? [String: Any])?["name"] as? String ?? ""
     }
 }
 
@@ -82,10 +98,12 @@ private final class FakeCode: CommandRunner, @unchecked Sendable {
     @Test func turningOn() async throws {
         try await plugin.turnOn(claude: claude)
         let place = folder.appending(path: "Plugin")
-        #expect(code.state.commands == [["plugin", "marketplace", "add", place.path], ["plugin", "install", "tug-steps@tug"], ["plugin", "list", "--json"]])
+        #expect(code.state.commands == [["plugin", "marketplace", "add", place.path], ["plugin", "install", own], ["plugin", "list", "--json"]])
         // Claude Code sends nothing about it to Anthropic.
         let variables = ["PATH=/Users/me/.local/bin:/usr/bin:/bin:/opt/homebrew/bin:/usr/local/bin", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1"]
-        #expect(code.state.calls.allSatisfy { $0 == ("/usr/bin/env", variables, 60) })
+        #expect(code.state.calls.allSatisfy { $0.executable == "/usr/bin/env" && $0.variables == variables })
+        // The list of the sessions waits for the last one.
+        #expect(code.state.calls.map(\.timeout) == [60, 60, 10])
         let files = pluginFiles(in: place, steps: steps)
         #expect(Set(files.keys) == [
             ".claude-plugin/marketplace.json", "tug-steps/.claude-plugin/plugin.json", "tug-steps/hooks/hooks.json", "tug-steps/note-step.sh",
@@ -99,20 +117,59 @@ private final class FakeCode: CommandRunner, @unchecked Sendable {
     /// Also after the person turned it off in `/plugin`.
     @Test func turningOnAgain() async throws {
         try await plugin.turnOn(claude: claude)
-        code.state.isEnabled = false
+        code.state.plugins[own] = false
         #expect(try await !plugin.isOn(claude: claude))
-        code.state.isEnabled = true
+        // Or there.
+        code.state.plugins[own] = true
+        #expect(try await plugin.isOn(claude: claude))
+        code.state.plugins[own] = false
         try await plugin.turnOn(claude: claude)
         #expect(try await plugin.isOn(claude: claude))
+    }
+
+    /// Claude Code has only one marketplace with each name, and deletes all plugins with it.
+    @Test func itLeavesThePluginsOfOthersAlone() async throws {
+        let before = code.state.marketplaces
+        try await plugin.turnOn(claude: claude)
+        #expect(code.state.marketplaces.count == 2 && code.state.marketplaces["tug"] == before["tug"])
+        try await plugin.turnOff(claude: claude)
+        #expect(code.state.marketplaces == before && code.state.plugins == others)
+    }
+
+    /// Some versions refuse a plugin with a field that they don't know, and an editor can have such a version.
+    @Test func oldVersionsKnowAllFields() throws {
+        let file = try #require(pluginFiles(in: folder, steps: steps)["tug-steps/.claude-plugin/plugin.json"])
+        let fields = try #require(JSONSerialization.jsonObject(with: Data(file.utf8)) as? [String: Any])
+        #expect(Set(fields.keys) == ["name", "version", "description", "author"])
     }
 
     /// Such as by a rule of a company.
     @Test(arguments: ["add", "install", "list"])
     func whenClaudeCodeRefusesNothingStays(command: String) async throws {
-        code.state.refusal = (command, "✘ Not allowed here\nmore\n")
+        code.state.refusal = ([command], "✘ Not allowed here\nmore\n")
         await #expect(throws: SessionError.failed("Not allowed here")) { try await plugin.turnOn(claude: claude) }
-        #expect(!code.state.hasMarketplace && !code.state.hasPlugin)
+        #expect(code.state.plugins == others && code.state.marketplaces.count == 1)
         await expectOff()
+    }
+
+    /// Such as in an update, when `claude` is gone for a moment. Tug can't take the plugin out again then, and must not forget it.
+    @Test func aPluginThatClaudeCodeStillHasIsNotForgotten() async throws {
+        code.state.refusal = (["list", "remove"], "✘ Not now\n")
+        await #expect(throws: SessionError.failed("Not now")) { try await plugin.turnOn(claude: claude) }
+        await plugin.tidyUp(open: [])
+        code.state.refusal = nil
+        #expect(try await plugin.isOn(claude: claude))
+        #expect(exists(folder.appending(path: "Plugin/tug-steps/note-step.sh")))
+    }
+
+    /// Then the sessions that are open still run the script, and it has to stop too.
+    @Test func whatThePersonTakesOutInClaudeCodeIsOver() async throws {
+        try await plugin.turnOn(claude: claude)
+        code.state.plugins = others
+        #expect(try await !plugin.isOn(claude: claude))
+        await expectOff()
+        await plugin.tidyUp(open: [])
+        #expect(!exists(folder))
     }
 
     /// Without the folder for the notes, the script notes nothing, and Tug doesn't ask Claude Code.
@@ -123,9 +180,9 @@ private final class FakeCode: CommandRunner, @unchecked Sendable {
     }
 
     @Test func aPluginThatIsNotThereAfterwardsIsNotOn() async throws {
-        code.state.isEnabled = false
+        code.state.turnsOn = false
         await #expect(throws: SessionError.failed("")) { try await plugin.turnOn(claude: claude) }
-        #expect(!code.state.hasPlugin)
+        #expect(code.state.plugins == others)
         await expectOff()
     }
 
@@ -134,7 +191,7 @@ private final class FakeCode: CommandRunner, @unchecked Sendable {
         try note("{}", for: "made-up-1")
         code.state.commands = []
         try await plugin.turnOff(claude: claude)
-        #expect(code.state.commands == [["plugin", "marketplace", "remove", "tug"]] && !code.state.hasPlugin)
+        #expect(code.state.commands == [["plugin", "marketplace", "remove", "tug-mac-app"]] && code.state.plugins == others)
         await expectOff()
     }
 
@@ -154,7 +211,7 @@ private final class FakeCode: CommandRunner, @unchecked Sendable {
     /// The person took it out in `/plugin`, and then Claude Code can't find it.
     @Test func turningOffWhatIsGoneTidiesUp() async throws {
         try await plugin.turnOn(claude: claude)
-        (code.state.hasMarketplace, code.state.hasPlugin) = (false, false)
+        (code.state.marketplaces, code.state.plugins) = ([:], others)
         try await plugin.turnOff(claude: claude)
         await expectOff()
     }
@@ -162,7 +219,7 @@ private final class FakeCode: CommandRunner, @unchecked Sendable {
     @Test func whenTurningOffFailsItStaysOn() async throws {
         try await plugin.turnOn(claude: claude)
         try note(line, for: "made-up-1")
-        code.state.refusal = ("remove", "✘ Not allowed here\n")
+        code.state.refusal = (["remove"], "✘ Not allowed here\n")
         await #expect(throws: SessionError.failed("Not allowed here")) { try await plugin.turnOff(claude: claude) }
         #expect(try await plugin.isOn(claude: claude))
         #expect(await plugin.steps(of: ["made-up-1"]).count == 1)
